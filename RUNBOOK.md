@@ -1,0 +1,185 @@
+# Signal Trader runbook
+
+Operating the multi-tenant platform: deploy, daily checks, admin tasks, MT5 bridge,
+backups and common failures. Commands assume the repository is at `/opt/signal-trader`
+and the service is managed by systemd or Compose.
+
+## 1. What runs
+
+| Piece | Where | Purpose |
+|---|---|---|
+| `signal-trader` | Linux, Docker or systemd | API, bot, WebSocket, tenant runtimes |
+| PostgreSQL | same host or managed | tenant rows, outbox, sessions, commands |
+| `bridge/agent.py` | Wine host | one MT5 terminal + worker per account |
+| Caddy/Traefik | edge | TLS and the public HTTPS origin |
+
+The Mini App and the API share one origin. The MT5 bridge only makes outbound
+HTTPS calls; it opens no inbound port.
+
+## 2. First deploy
+
+```bash
+git clone <repo> /opt/signal-trader
+cd /opt/signal-trader
+cp .env.example .env
+# fill DATABASE__URL, SST_MASTER_KEY, JWT_SECRET, TELEGRAM_*, PUBLIC_BASE_URL,
+# BRIDGE_TOKEN, ADMIN_TELEGRAM_IDS
+uv sync
+uv run alembic upgrade head
+uv run python scripts/seed.py
+uv run signal-trader
+```
+
+Set `PUBLIC_BASE_URL` to the HTTPS origin and register it with BotFather
+(`/newapp`). The bot's menu button is set at startup when the origin is HTTPS.
+
+Docker:
+
+```bash
+docker compose -f docker/compose.yml up --build -d
+docker compose -f docker/compose.yml logs -f app
+```
+
+## 3. Daily checks
+
+```bash
+curl -fsS https://<host>/api/v1/health/ready
+curl -fsS http://127.0.0.1:9090/metrics | head
+docker compose -f docker/compose.yml ps
+```
+
+- `ready` must be `ready`; `missing_env` names anything absent.
+- The event-loop lag alarm, Sentry and the dead-man's-switch ping are the
+  out-of-band checks. Verify the ping is configured (`MONITORING__PING_URL`).
+- A tenant with no running runtime shows in the admin health list. Common
+  causes: expired subscription, no connected Telegram session, no enabled
+  account, or `MAX_ACTIVE_TENANTS` reached.
+
+## 4. Admin tasks
+
+All admin routes require an `ADMIN` user. The first matching id in
+`ADMIN_TELEGRAM_IDS` is promoted at login and audited.
+
+```bash
+# list users
+curl -H "Authorization: Bearer $TOKEN" https://<host>/api/v1/admin/users
+
+# grant a month
+curl -X POST https://<host>/api/v1/admin/subscriptions \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"owner_id":12,"plan_code":"monthly","action":"GRANT","note":"manual"}'
+
+# suspend
+... -d '{"owner_id":12,"plan_code":"monthly","action":"SUSPEND","note":"chargeback"}'
+
+# record a payment (does not grant access by itself)
+curl -X POST https://<host>/api/v1/admin/payments \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"owner_id":12,"amount":"29","currency":"USD","method":"MANUAL","reference":"..."}'
+```
+
+The last active admin cannot be demoted or deleted.
+
+## 5. Telegram sessions
+
+A user connects from Settings -> Account and access -> Telegram. The server sends
+the code, verifies it and stores the encrypted `StringSession`.
+
+- `ERROR`: three consecutive connection failures. Ask the user to reconnect.
+- `DELETE /api/v1/telegram/session`: revokes and stops the listener; history stays.
+- A revoked session is never decrypted again; a stolen dump cannot use it.
+
+If a user reports "no signals", check in this order: session `connected` -> channel
+enabled -> channel routed to a trading account -> arm on -> subscription active.
+
+## 6. Hosted MT5 bridge
+
+The bridge is a separate Wine host.
+
+```bash
+export ST_CORE_URL=https://<host>
+export ST_BRIDGE_TOKEN='<same value as .env>'
+export MT5_ROOT=/srv/signal-trader/mt5
+export MT5_TERMINAL='drive_c/Program Files/MetaTrader 5/terminal64.exe'
+export MT5_PYTHON='drive_c/Python311/python.exe'
+export MT5_WORKER_SOURCE=/opt/signal-trader/bridge/worker.py
+python3 /opt/signal-trader/bridge/agent.py
+```
+
+- One prefix per account under `MT5_ROOT/link-<id>`.
+- The agent provisions credentials through the bridge API and starts the terminal
+  and worker. The worker deletes the config after `mt5.initialize`.
+- `DEGRADED`: terminal/worker exited repeatedly. Check `terminal.log` and
+  `worker.log` in the prefix. Protection remains with the broker.
+- `MT5_MAX_HOSTED_ACCOUNTS` bounds a host. Add a second host with the same
+  `BRIDGE_TOKEN` when full.
+- A netting account is refused; use a hedging account.
+- v1 supports one TP per MT5 position. The plan's first target is attached; the
+  rest are reported as unsupported.
+
+## 7. Backups and restore
+
+```bash
+pg_dump -Fc "$DATABASE_URL" > /var/backups/signal-trader/$(date +%F).dump
+sha256sum /var/backups/signal-trader/$(date +%F).dump
+```
+
+- Keep the dump and `SST_MASTER_KEY` separately; a dump without the key cannot
+  decrypt exchange keys, Telegram sessions or MT5 passwords.
+- Retain at least 14 daily and 8 weekly copies off-host.
+- Restore exercise, quarterly:
+
+```bash
+createdb signal_trader_restore
+pg_restore -d signal_trader_restore /var/backups/signal-trader/<date>.dump
+DATABASE__URL=postgresql+asyncpg://.../signal_trader_restore uv run alembic current
+```
+
+Then start a canary instance against the restored database and check
+`/health/ready` and one login. Never restore over production without a fresh dump.
+
+## 8. Incidents
+
+### Kill switch is engaged
+
+`GET /api/v1/system/state`; the reason and `engaged_by` are in the row and the
+audit. `/resume` (bot) or the hold control in the Mini App releases it. Positions
+are not closed by the kill switch; their venue stops remain.
+
+### A tenant's positions are unprotected
+
+The watchdog escalates `PROTECTION_FAILED`. Do not restart blindly. Check the
+adapter health and the venue's open orders; place or restore the stop first, then
+repair the bracket. The system never simulates a stop.
+
+### MT5 bridge is down
+
+The link is `DEGRADED`; new entries on that account are denied. Existing SL/TP sit
+at the broker. Restart the agent; if the terminal cannot log in, check the broker's
+server status and the encrypted credential (re-add the account if the password
+changed).
+
+### Database is behind the code
+
+The process refuses to trade and logs `SchemaOutOfDateError`. Run
+`alembic upgrade head`, then restart. Never use `create_all`.
+
+### Telegram session floods
+
+Stop the tenant listener (`DELETE /api/v1/telegram/session`), let the flood window
+pass, then reconnect. Never retry a code automatically.
+
+## 9. Release
+
+```bash
+uv run ruff check . && uv run ruff format --check .
+uv run mypy src
+uv run pytest tests/unit
+TEST_DATABASE_URL=... uv run pytest tests/integration
+npm --prefix miniapp ci && npm --prefix miniapp test && npm --prefix miniapp run build
+docker compose -f docker/compose.yml build
+```
+
+Tag `v1.0.0` only after the manual gates in
+`specs/001-platform-v1/verification.md` have evidence. Record the image digest,
+migration head and the exact commit in the release notes.

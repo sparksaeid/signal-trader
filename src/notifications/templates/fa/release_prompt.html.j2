@@ -1,0 +1,16 @@
+▶️ <b>معامله دوباره شروع شود؟</b>
+
+{% if p.get('since') %}
+کلید توقف از {{ since|when }} فعال است.
+{% else %}
+کلید توقف فعال است.
+{% endif %}
+{% if p.get('reason') %}
+دلیل: {{ reason|kill_reason(lang) }}
+{% endif %}
+{% if p.get('by') %}
+توسط: {% if by == 'owner' %}شما{% elif by == 'system' %}سیستم{% else %}{{ by }}{% endif %}
+
+{% endif %}
+
+با تأیید، سیگنال‌های جدید دوباره اجرا می‌شوند.

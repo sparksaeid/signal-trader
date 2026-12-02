@@ -1,0 +1,319 @@
+/* ---------------------------------------------------------------------------
+   The design system's vocabulary. Nothing in this app uses a colour, a spacing
+   value, a radius or a spring that is not defined here.
+
+   THE PALETTE IS OURS. Telegram is asked exactly one question -- light or dark
+   -- and answers nothing else. An earlier draft derived the whole palette from
+   `themeParams`; that was reversed on 2026-08-29, because a palette taken from a
+   theme we did not design cannot avoid looking like a theme we did not design,
+   and because a custom Telegram theme can make an equity curve unreadable.
+
+   COLOUR IS MEANING, NOT MOOD. The interface is a graded neutral scale. Exactly
+   one accent exists, for interactive and selected state. Green and red exist
+   only for profit and loss. Nothing else is coloured -- no coloured surfaces, no
+   tinted cards, no section accents. An interface where colour is scarce is one
+   where colour still means something on the fiftieth screen.
+--------------------------------------------------------------------------- */
+
+:root {
+  /* -- light ------------------------------------------------------------- */
+  --bg: #fbfbfd;
+  --surface-1: #ffffff;
+  --surface-2: #f4f5f8;
+  --surface-3: #eceef2;
+  --line: rgb(11 14 20 / 9%);
+  --line-strong: rgb(11 14 20 / 16%);
+
+  --fg: #0b0e14;
+  --fg-dim: #5a6474;
+  --fg-faint: #8b94a3;
+
+  /* The accent is blue, and the reason is structural rather than aesthetic:
+     in a trading interface green and red are TAKEN -- they mean profit and loss
+     and nothing else -- so the accent may not be either or anything near them.
+     An earlier draft used amber, chosen while "be distinctive" was the operative
+     instruction; saturated gold on near-black is the house style of every crypto
+     product that wants to look exciting, which is the register the client ruled
+     out. Deliberately not Telegram's exact #3390EC, so this reads as native
+     rather than as borrowed chrome. */
+  --accent: #0b5ed7;
+  --accent-fg: #ffffff;
+  --accent-wash: rgb(11 94 215 / 10%);
+
+  /* The exchange greens and reds. The client is a trader; these are the values
+     their eye reads without thinking. Colour never carries meaning alone --
+     every P&L also carries a sign, and every side also carries a word. */
+  --long: #12a76b;
+  --short: #dc2b45;
+  --long-wash: rgb(18 167 107 / 12%);
+  --short-wash: rgb(220 43 69 / 12%);
+  --warn: #b26b00;
+
+  /* Elevation in light is one soft shadow. In dark it is colour; see below. */
+  --shadow: 0 1px 2px rgb(11 14 20 / 6%), 0 8px 24px rgb(11 14 20 / 8%);
+  --shadow-lifted: 0 2px 4px rgb(11 14 20 / 8%), 0 16px 40px rgb(11 14 20 / 12%);
+
+  /* -- spacing: a 4pt grid, plus the two odd steps real layouts need ------ */
+  --space-0: 0;
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 6px;
+  --space-4: 8px;
+  --space-5: 12px;
+  --space-6: 16px;
+  --space-7: 20px;
+  --space-8: 24px;
+  --space-9: 32px;
+  --space-10: 40px;
+  --space-11: 56px;
+
+  /* -- radius: one scale, and nothing between --------------------------- */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 22px;
+  --radius-full: 999px;
+
+  /* -- type -------------------------------------------------------------- */
+  --text-2xs: 11px;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 15px;
+  --text-md: 17px;
+  --text-lg: 20px;
+  --text-xl: 28px;
+  --text-2xl: 40px;
+
+  /* Persian needs more leading than Latin at the same size: the descenders and
+     the dots below the baseline collide otherwise. One variable rather than a
+     per-component decision. */
+  --leading-tight: 1.25;
+  --leading-normal: 1.55;
+  --leading-relaxed: 1.75;
+
+  /* -- motion ------------------------------------------------------------
+     Physics for anything that moves in space; durations only for colour and
+     opacity, which have no momentum to model. The four springs are consumed by
+     `design/motion.ts`; these are here so a CSS transition can match them. */
+  --ease-out: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  /* Entering is slower than leaving. Waiting on something you have already
+     dismissed is the most common way an interface feels slow. */
+  --duration-enter: 160ms;
+  --duration-leave: 120ms;
+
+  /* -- layers: a named scale, never a literal ---------------------------- */
+  --z-content: 10;
+  --z-sticky: 20;
+  --z-nav: 30;
+  --z-sheet: 40;
+  --z-toast: 50;
+
+  /* -- glass -------------------------------------------------------------
+     Only for surfaces that genuinely float over content: the header, the nav
+     and a sheet's backdrop. A card does not get this -- a card sits *in* the
+     page, and blurring the page behind something that is part of it is the
+     cheapest-looking thing in mobile design.
+
+     Light needs more opacity than dark. `bg-white/10` over a bright page is
+     invisible; the same value over near-black reads as a pane of glass. */
+  --glass-bg: rgb(255 255 255 / 72%);
+  --glass-border: rgb(11 14 20 / 8%);
+  --glass-blur: 20px;
+  --glass-saturate: 140%;
+
+  /* -- chrome ------------------------------------------------------------ */
+  --header-height: 36px;
+  --nav-height: 62px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-top: env(safe-area-inset-top, 0px);
+}
+
+:root[data-scheme='dark'] {
+  /* Near-black rather than pure black: #000 smears on OLED while scrolling, and
+     a true black surface has nowhere to put elevation. */
+  --bg: #08090c;
+  --surface-1: #101319;
+  --surface-2: #171b23;
+  --surface-3: #1f2430;
+  --line: rgb(255 255 255 / 8%);
+  --line-strong: rgb(255 255 255 / 14%);
+
+  --fg: #f2f4f8;
+  --fg-dim: #98a1b2;
+  --fg-faint: #6b7484;
+
+  --accent: #4c8dff;
+  --accent-fg: #06070a;
+  --accent-wash: rgb(76 141 255 / 16%);
+
+  --long: #2ebd85;
+  --short: #f6465d;
+  --long-wash: rgb(46 189 133 / 16%);
+  --short-wash: rgb(246 70 93 / 16%);
+  --warn: #f5a524;
+
+  /* Elevation is colour here, not shadow: a drop shadow on a near-black surface
+     is invisible, and faking it with a lighter blur is what makes dark themes
+     look muddy. The shadows below exist only to separate floating chrome from
+     content, which is a different job. */
+  --shadow: 0 8px 30px rgb(0 0 0 / 40%);
+  --shadow-lifted: 0 16px 48px rgb(0 0 0 / 55%);
+
+  /* Darker and less opaque than light: over near-black, a low-alpha pane still
+     reads as glass, and a high-alpha one just reads as another grey box. */
+  --glass-bg: rgb(16 19 25 / 62%);
+  --glass-border: rgb(255 255 255 / 8%);
+}
+
+/* Tailwind v4 reads these, so `bg-surface` and `text-fg-dim` resolve to the
+   tokens above rather than to Tailwind's own palette -- which is not imported
+   anywhere and must never be. */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface-1);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-fg-dim: var(--fg-dim);
+  --color-fg-faint: var(--fg-faint);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-wash: var(--accent-wash);
+  --color-long: var(--long);
+  --color-short: var(--short);
+  --color-long-wash: var(--long-wash);
+  --color-short-wash: var(--short-wash);
+  --color-warn: var(--warn);
+  --color-glass: var(--glass-bg);
+  --color-glass-line: var(--glass-border);
+
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
+
+  --text-2xs: var(--text-2xs);
+  --text-xs: var(--text-xs);
+  --text-sm: var(--text-sm);
+  --text-base: var(--text-base);
+  --text-md: var(--text-md);
+  --text-lg: var(--text-lg);
+  --text-xl: var(--text-xl);
+  --text-2xl: var(--text-2xl);
+
+  /* One family, one variable file, Persian and Latin from the same design.
+     A second family is the fastest way to look like a template assembled from
+     a font-pairing list. */
+  --font-sans:
+    'Vazirmatn Variable', 'Vazirmatn', system-ui, -apple-system, 'Segoe UI', Roboto,
+    'Noto Sans Arabic', Tahoma, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, monospace;
+}
+
+/* ---------------------------------------------------------------------------
+   Sheet motion, in CSS.
+
+   A keyframe animation, not a transition. A transition needs two states applied
+   in two separate paints, which means a frame-timing dance on mount -- and the
+   animation library that was supposed to spare us that would not write the
+   value at all. A keyframe just plays when the element appears, and there is
+   nothing to get wrong.
+
+   The curve is the iOS sheet curve: fast out of the gate, long settle.
+--------------------------------------------------------------------------- */
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes sheet-out {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes veil-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.sheet-in {
+  animation: sheet-in 400ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.sheet-out {
+  animation: sheet-out 240ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+.veil-in {
+  animation: veil-in 220ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-in,
+  .sheet-out,
+  .veil-in {
+    animation-duration: 1ms;
+  }
+}
+
+/* -- switching the whole app at once ---------------------------------------
+ *
+ * Theme and language repaint or rewrite everything. `smooth()` in
+ * design/transition.ts drives both: a View Transition where the platform has
+ * one, and this class where it does not.
+ *
+ * The transition is *temporary on purpose*. Left on permanently it would put a
+ * quarter-second lag behind every hover, every press and every selected chip --
+ * the whole app would feel like it were wading. It is switched on for the one
+ * frame that needs it and switched off again.
+ */
+.is-crossfading,
+.is-crossfading *,
+.is-crossfading *::before,
+.is-crossfading *::after {
+  transition:
+    background-color 300ms var(--ease-out),
+    border-color 300ms var(--ease-out),
+    color 300ms var(--ease-out),
+    fill 300ms var(--ease-out),
+    stroke 300ms var(--ease-out),
+    box-shadow 300ms var(--ease-out) !important;
+}
+
+/* The View Transition itself: a cross-fade, not the browser's default slide.
+ * A language change flips the writing direction, and the default animation
+ * would send the old page out one side while the new one is already mirrored --
+ * two different directions of travel in one movement. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 260ms;
+  animation-timing-function: var(--ease-out);
+  mix-blend-mode: normal;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-crossfading,
+  .is-crossfading *,
+  .is-crossfading *::before,
+  .is-crossfading *::after {
+    transition: none !important;
+  }
+
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 1ms;
+  }
+}

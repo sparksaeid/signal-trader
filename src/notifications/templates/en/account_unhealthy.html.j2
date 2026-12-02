@@ -1,0 +1,9 @@
+{{ icon }} <b>{{ title }}</b>
+Account {{ account }} — status: {{ status|health(lang) }}
+{% if p.get('error') %}
+<code>{{ error }}</code>
+{% endif %}
+{% if p.get('since') %}
+Since {{ since|when }}
+{% endif %}
+No signal will be acted on for this account until it is healthy again.

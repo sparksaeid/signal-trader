@@ -1,0 +1,8 @@
+{% if p.get('manual') %}{{ icon }} <b>{% if p.get('break_even') %}Stop moved to the entry{% else %}Stop moved{% endif %}</b>{% else %}{{ icon }} <b>{{ title }}</b>{% endif %}
+
+{{ symbol }} · {{ side|side(lang) }}
+{% if p.get('from') %}From <code>{{ p['from']|num }}</code> to <code>{{ p['to']|num }}</code>{% else %}Set at <code>{{ p['to']|num }}</code>{% endif %}
+
+{% if p.get('manual') %}At your request{% else %}After target {{ tp_index }}{% if p.get('rule') %} · {{ rule|trail_rule(lang) }}{% endif %}{% endif %}
+
+id <code>#{{ trade_id }}</code>

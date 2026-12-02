@@ -1,0 +1,52 @@
+# TLS and the public origin, on the Linux VPS.
+#
+#   install -m 644 deploy/linux/Caddyfile /etc/caddy/Caddyfile
+#   caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy
+#
+# ONE ORIGIN, DELIBERATELY. The API, the WebSocket, the Telegram webhook and the
+# Mini App bundle are all served by the one process on 127.0.0.1:8080, which is
+# why there is no CORS configuration here -- there is no cross-origin request to
+# allow. Telegram's Mini App webview requires HTTPS, and this is what provides
+# it. Certificates come from Let's Encrypt over HTTP-01, so port 80 must stay
+# open for renewal.
+
+shahpasand.duckdns.org {
+	encode zstd gzip
+
+	reverse_proxy 127.0.0.1:8080 {
+		# The Mini App's WebSocket upgrades on this same origin; flushing
+		# immediately keeps its frames from being buffered.
+		flush_interval -1
+	}
+
+	header {
+		# A Mini App runs inside Telegram's webview, so it must be framable --
+		# DENY here is the single most common way to ship a blank Mini App.
+		Content-Security-Policy "frame-ancestors https://web.telegram.org https://*.telegram.org"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	log {
+		output file /var/log/caddy/sst.log {
+			roll_size 20MiB
+			roll_keep 5
+		}
+		format filter {
+			wrap console
+			fields {
+				request>headers>Authorization delete
+				request>headers>Cookie delete
+			}
+		}
+	}
+}
+
+# NOT exposed, and that is a decision rather than an omission:
+#
+#   127.0.0.1:9090/metrics
+#
+# The scrape carries position counts, realized P&L, account labels and channel
+# names. Read it over an SSH tunnel:  ssh -L 9090:127.0.0.1:9090 root@<vps>

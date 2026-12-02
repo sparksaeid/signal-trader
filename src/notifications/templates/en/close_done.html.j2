@@ -1,0 +1,7 @@
+{% if accepted %}
+✅ <b>Close sent</b> — <code>#{{ trade_id }}</code> · size <code>{{ qty|num }}</code>
+The final result arrives when the exchange confirms the fill.
+{% else %}
+⚠️ <b>Not closed</b> — <code>#{{ trade_id }}</code>
+{{ detail }}
+{% endif %}

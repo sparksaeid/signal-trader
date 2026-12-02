@@ -1,0 +1,15 @@
+{{ icon }} <b>{{ title }}</b>
+{{ symbol }}{% if p.get('side') %} · {{ side|side(lang) }}{% endif %}
+
+{% if p.get('reasons') %}
+{% for reason in reasons %}
+· {{ reason }}
+{% endfor %}
+{% endif %}
+{% if p.get('failed') %}
+Failed orders: {{ failed|join(' · ') }}
+{% endif %}
+{% if p.get('protected') %}
+The position still has its stop; only some ladder rungs were not placed.
+{% endif %}
+id <code>#{{ trade_id }}</code>

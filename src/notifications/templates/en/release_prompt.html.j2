@@ -1,0 +1,16 @@
+▶️ <b>Start trading again?</b>
+
+{% if p.get('since') %}
+The kill switch has been engaged since {{ since|when }}.
+{% else %}
+The kill switch is engaged.
+{% endif %}
+{% if p.get('reason') %}
+Reason: {{ reason|kill_reason(lang) }}
+{% endif %}
+{% if p.get('by') %}
+By: {% if by == 'owner' %}you{% elif by == 'system' %}the system{% else %}{{ by }}{% endif %}
+
+{% endif %}
+
+Confirming means new signals will be acted on again.

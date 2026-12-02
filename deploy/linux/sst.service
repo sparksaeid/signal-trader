@@ -1,0 +1,53 @@
+# The trading bot, under systemd.
+#
+#   install -m 644 deploy/linux/sst.service /etc/systemd/system/sst.service
+#   systemctl daemon-reload && systemctl enable --now sst
+#   journalctl -u sst -f
+#
+# SIGTERM is the stop signal, which is what the application's drain listens for
+# (runtime/application.py installs handlers for SIGINT and SIGTERM). The log
+# must show `app.shutting_down` then `app.stopped` on `systemctl stop sst`; a
+# process killed instead of signalled could leave an order filling at the venue
+# with nothing here to record it. That is what TimeoutStopSec is sized for.
+
+[Unit]
+Description=Shahpasand Crypto Signal Trader
+Documentation=file:///opt/sst/deploy/linux/README.md
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+# Never give up. A database still starting after a reboot fails the migration
+# below; that is a reason to try again in five seconds, not to stop trying.
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=sst
+Group=sst
+WorkingDirectory=/opt/sst
+# The process refuses to boot against a database behind the code, so the
+# migration runs on every start rather than being a step somebody forgets.
+ExecStartPre=/opt/sst/.venv/bin/alembic upgrade head
+ExecStart=/opt/sst/.venv/bin/sst
+Restart=always
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=60
+
+# Hardening. The process needs its own tree and the network, nothing else.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+# tmpfs, not true. asyncpg stats ~/.postgresql/postgresql.key on every connect;
+# under `true` that stat is EACCES, which asyncpg raises, and the service never
+# starts. An empty home answers ENOENT, which is what "no client key" means.
+ProtectHome=tmpfs
+ReadWritePaths=/opt/sst
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

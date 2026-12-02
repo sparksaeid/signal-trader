@@ -1,0 +1,14 @@
+{{ icon }} <b>{{ title }}</b>
+{% if p.get('kind') == 'adopted_position' %}
+روی صرافی پوزیشنی پیدا شد که این سیستم بازش نکرده بود: {{ symbol }} · {{ side|side(lang) }} · <code>{{ contracts|num }}</code>
+در محاسبه‌ی سقف‌ها به حساب می‌آید، ولی مدیریت نمی‌شود: نه پله‌ی سودی برایش گذاشته می‌شود نه دیده‌بان حفاظت سراغش می‌رود.
+{% elif p.get('kind') == 'revived_position' %}
+این معامله بسته ثبت شده بود چون پوزیشنش لحظه‌ای روی صرافی دیده نشد. دوباره باز شد: {{ symbol }} · {{ side|side(lang) }} · <code>{{ contracts|num }}</code>
+پوزیشن روی صرافی سر جایش بود و دوباره مدیریت می‌شود. پیام «پوزیشن بسته شد» قبلی درست نبود.
+{% else %}
+{{ p.get('kind', 'unknown') }}{% if p.get('detail') %} — {{ detail }}{% endif %}
+
+{% endif %}
+{% if p.get('trade_id') %}
+شناسه: <code>#{{ trade_id }}</code>
+{% endif %}

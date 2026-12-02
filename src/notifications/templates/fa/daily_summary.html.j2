@@ -1,0 +1,6 @@
+{{ icon }} <b>{{ title }}</b> — {{ date }}
+معاملات: <code>{{ trades }}</code> · هدف: <code>{{ tp_count }}</code> · حد ضرر: <code>{{ sl_count }}</code>
+سود/زیان: <code>{{ realized_pnl|signed }}</code> USDT · کارمزد: <code>{{ fees|money }}</code>
+{% if p.get('open_positions') %}
+پوزیشن باز در پایان روز: <code>{{ open_positions }}</code>
+{% endif %}

@@ -1,0 +1,12 @@
+{{ icon }} <b>{{ title }}</b>
+{% if symbol %}{{ symbol }}{{ (' · ' ~ side|side(lang)) if side else '' }}
+{% endif %}{{ p.message_fa }}
+{% set why = p.get('detail') %}
+{% if why %}
+جزئیات: {{ why }}
+{% endif %}
+{% set seq = p.get('entry_seq') or 0 %}
+{% if seq|int > 1 %}
+پله: {{ seq }} از {{ p.get('entry_total') }}
+{% endif %}
+شناسه سیگنال: <code>#{{ parsed_signal_id }}</code>

@@ -1,0 +1,9 @@
+{% if trailed %}🔒 <b>Trailing stop hit</b>{% else %}{{ icon }} <b>{{ title }}</b>{% endif %}
+
+{{ symbol }} · {{ side|side(lang) }}
+Stop price: <code>{{ stop_price|num }}</code>
+{% if trailed %}
+The initial stop was <code>{{ initial_stop_price|num }}</code>; this one had moved.
+{% endif %}
+Closed: <code>{{ closed_qty|num }}</code> · remaining: <code>{{ remaining_qty|num }}</code>
+id <code>#{{ trade_id }}</code>

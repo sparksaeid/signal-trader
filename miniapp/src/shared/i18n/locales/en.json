@@ -1,0 +1,877 @@
+{
+  "nav": {
+    "dashboard": "Home",
+    "positions": "Trades",
+    "signals": "Signals",
+    "reports": "Reports",
+    "settings": "Settings"
+  },
+  "common": {
+    "add": "+ Add",
+    "all": "All",
+    "cancel": "Cancel",
+    "comingSoon": "Coming soon",
+    "hold": "Hold",
+    "loading": "Loading…",
+    "off": "Off",
+    "on": "On",
+    "phase": "Phase {{n}}",
+    "range": {
+      "1d": "Today",
+      "7d": "7 days",
+      "30d": "30 days",
+      "90d": "90 days"
+    },
+    "refreshed": "Updated",
+    "retry": "Try again",
+    "save": "Save",
+    "saving": "Saving…",
+    "undo": "Undo"
+  },
+  "conn": {
+    "live": "Live",
+    "connecting": "Connecting",
+    "offline": "Offline",
+    "justNow": "just now",
+    "secondsAgo": "{{n}}s ago",
+    "minutesAgo": "{{n}}m ago",
+    "overAnHour": "over an hour ago"
+  },
+  "ready": {
+    "state": {
+      "ok": "Healthy",
+      "warn": "Warning",
+      "fail": "Failing",
+      "unknown": "Unknown"
+    },
+    "headline": {
+      "fail": "Trading is not possible",
+      "warn": "Working, with faults",
+      "unknown": "Something is unknown",
+      "ok": "Everything is ready"
+    },
+    "summary": "{{ok}} of {{total}} checks healthy",
+    "critical": "Critical"
+  },
+  "states": {
+    "errorTitle": "Something went wrong",
+    "flow": {
+      "channel": "Channel",
+      "signal": "Signal",
+      "trade": "Trade"
+    },
+    "errorBody": "That did not load. It is worth trying again.",
+    "actionFailed": "That did not go through. Try again."
+  },
+  "chart": {
+    "breakEven": "Break-even",
+    "capAria": "{{pct}} percent of the total notional cap",
+    "ofCap": "of cap",
+    "geometryInvalid": "This signal's geometry is not valid — the stop or a target sits on the wrong side",
+    "rBucket": {
+      "worse": "worse than −1R",
+      "smallLoss": "−1R to 0",
+      "smallWin": "0 to 1R",
+      "oneToTwo": "1R to 2R",
+      "twoToThree": "2R to 3R",
+      "beyond": "beyond 3R"
+    },
+    "rBroken_one": "{{n}} trade lost more than the risk planned for it — the stop did not hold there. This is the most important thing on this page.",
+    "rBroken_other": "{{n}} trades lost more than the risk planned for them — the stop did not hold there. This is the most important thing on this page."
+  },
+  "enums": {
+    "side": {
+      "long": "Long",
+      "short": "Short"
+    },
+    "sideLong": {
+      "long": "Buy / Long",
+      "short": "Sell / Short"
+    },
+    "env": {
+      "live": "Live",
+      "demo": "Demo",
+      "paper": "Paper"
+    },
+    "channelMode": {
+      "trading": "Trading",
+      "monitoring": "Monitoring"
+    },
+    "exit": {
+      "tp": "Target reached",
+      "trailing": "Trailing stop",
+      "sl": "Stop hit",
+      "manual": "Closed by hand",
+      "liquidation": "Liquidated",
+      "reconciled": "Closed on the venue",
+      "cancelled": "Cancelled",
+      "expired": "Expired"
+    },
+    "parser": {
+      "pattern": "Pattern",
+      "llm": "Language model",
+      "hybrid": "Hybrid"
+    },
+    "source": {
+      "direct": "Direct",
+      "inherited": "Inherited"
+    },
+    "margin": {
+      "isolated": "Isolated",
+      "cross": "Cross"
+    },
+    "position": {
+      "hedge": "Two-way",
+      "oneway": "One-way",
+      "hedgeLong": "Two-way (hedge)"
+    },
+    "venue": {
+      "paper": "Simulator"
+    }
+  },
+  "dashboard": {
+    "greeting": {
+      "night": "Good night",
+      "morning": "Good morning",
+      "noon": "Good afternoon",
+      "evening": "Good evening"
+    },
+    "totalBalance": "Total balance",
+    "chart": {
+      "pnl": "Cumulative P&L",
+      "daily": "Daily result",
+      "balance": "Account balance"
+    },
+    "day": {
+      "wins": "Wins",
+      "losses": "Losses",
+      "signals": "Signals",
+      "denied": "Refused",
+      "note": "Signals = wins + losses + refused. {{open}} more are still open or waiting."
+    },
+    "bot": {
+      "running": "Running",
+      "stopped": "Stopped",
+      "paused": "Paused until {{until}}",
+      "pausedBody": "No new signal is traded until the pause ends or /resume lifts it. Open positions and their stops are untouched.",
+      "runningWatch_zero": "No channel has been added yet, so nothing is being read.",
+      "runningWatch_one": "{{n}} channel is being read, and no signal reaches a live account.",
+      "runningWatch_other": "{{n}} channels are being read, and no signal reaches a live account.",
+      "runningLive_one": "{{n}} channel is set to trading, and its signals reach the live account.",
+      "runningLive_other": "{{n}} channels are set to trading, and their signals reach the live account.",
+      "stoppedBody": "No signal is being traded. Open positions and their stops are untouched on the exchange."
+    },
+    "kill": {
+      "stop": "Stop",
+      "release": "Resume",
+      "engaged": "Emergency stop engaged",
+      "resumed": "Trading resumed",
+      "failed": "The switch did not change. Try again."
+    },
+    "unprotected": {
+      "title_one": "{{symbols}} has no confirmed stop",
+      "title_other": "{{symbols}} have no confirmed stop",
+      "body": "While this notice stands, it is protected only while the bot is running"
+    },
+    "accounts": "Accounts",
+    "noHistory": "No history",
+    "demoMarket": "VST demo market — its last trade can differ slightly from the live market on TradingView.",
+    "healthy": "Healthy",
+    "unknownHealth": "Unknown",
+    "openCount": "{{n}} open",
+    "markets": {
+      "title": "Important prices",
+      "hint": "Only coins with an open position or a pending order, updated live.",
+      "waiting": "Waiting for a fresh price",
+      "synced": "Synced with the venue"
+    },
+    "openPositions": "Open positions",
+    "stop": "Stop",
+    "targetsHit": "{{hit}} of {{total}} targets",
+    "unprotectedBadge": "Unprotected",
+    "feed": "Latest messages"
+  },
+  "trades": {
+    "openPnl": "Open P&L",
+    "notional": "Total notional",
+    "ifAllStopsHit": "If every stop is hit",
+    "ifAllStopsHitHint": "What would be lost in total from here",
+    "unprotectedWarn_one": "{{n}} position has no confirmed stop, so the figure above is not guaranteed for it.",
+    "unprotectedWarn_other": "{{n}} positions have no confirmed stop, so the figure above is not guaranteed for them.",
+    "bucket": {
+      "open": "Open",
+      "pending": "Pending",
+      "closed": "Closed"
+    },
+    "sort": {
+      "risk": "Nearest the stop",
+      "pnl": "Biggest gain",
+      "new": "Newest"
+    },
+    "botHeld": "Held by the bot",
+    "unprotected": "Unprotected",
+    "toStop": "to the stop",
+    "targetsHit": "{{hit}} of {{total}} targets",
+    "waitingFor": "waiting {{age}}",
+    "priceSource": {
+      "last": "Last trade",
+      "mark": "Mark-price fallback"
+    },
+    "cell": {
+      "entry": "Entry price",
+      "mark": "Current price",
+      "distance": "Distance to entry"
+    },
+    "mustFall": "The price has to fall {{pct}}% for this order to fill. The stop goes onto the exchange at that same moment; if the signal's window closes first, the order cancels itself.",
+    "mustRise": "The price has to rise {{pct}}% for this order to fill. The stop goes onto the exchange at that same moment; if the signal's window closes first, the order cancels itself.",
+    "againstRisk": "Against the risk taken",
+    "empty": {
+      "filteredTitle": "This account has nothing here",
+      "filteredBody": "Clear the account filter.",
+      "openTitle": "No open positions",
+      "openBody": "When a signal arrives from an active channel and clears every gate, its position appears here.",
+      "pendingTitle": "No orders waiting",
+      "pendingBody": "Limit orders that have not filled yet appear here, with their distance to the entry price.",
+      "closedTitle": "No closed trades yet"
+    },
+    "sheet": {
+      "notFilled": "Not filled yet",
+      "unprotected": "The exchange has not confirmed a stop for this position. While this notice stands, the position is protected only for as long as the bot is running.",
+      "ifStopHit": "If the stop is hit",
+      "fromMark": "From the current price",
+      "breakEven": "Move the stop to break-even",
+      "breakEvenDone": "Stop moved to break-even",
+      "legs": "Legs",
+      "timeline": "What happened",
+      "rawMessage": "The channel's original message",
+      "cancelOrder": "Cancel order",
+      "close": "Close",
+      "noRawMessage": "No message is stored for this trade."
+    },
+    "field": {
+      "qty": "Size",
+      "leverage": "Leverage",
+      "entry": "Entry",
+      "exit": "Exit",
+      "now": "Now",
+      "stop": "Stop",
+      "age": "Duration",
+      "fees": "Fees",
+      "funding": "Funding"
+    },
+    "leg": {
+      "stop": "Stop",
+      "target": "Target {{n}}",
+      "filled": "{{share}}% · filled",
+      "cancelled": "Cancelled",
+      "away": "{{share}}% · {{pct}}% away"
+    },
+    "closedToast": "{{symbol}} closed",
+    "closedPartToast": "{{pct}}% of {{symbol}} closed",
+    "cancelledToast": "{{symbol}} entry order cancelled",
+    "age": {
+      "minutes": "{{n}}m",
+      "hours": "{{n}}h",
+      "days": "{{n}}d"
+    },
+    "event": {
+      "atPrice": "at {{price}}",
+      "closed": "Position closed",
+      "empty": "Nothing has happened on this trade yet.",
+      "fillDetail": "{{price}} · {{qty}}",
+      "filled": "Filled",
+      "loading": "Loading the history…",
+      "opened": "Position opened",
+      "orderPlaced": "{{purpose}} order placed",
+      "stopHit": "Stop hit",
+      "targetHit": "Target {{n}} hit"
+    },
+    "entryRung": "Rung {{n}}"
+  },
+  "signals": {
+    "ago": {
+      "minutes": "{{n}}m ago",
+      "hours": "{{n}}h ago",
+      "days": "{{n}}d ago"
+    },
+    "analysed_one": "{{n}} message analysed",
+    "analysed_other": "{{n}} messages analysed",
+    "signalLeverage": "Signal {{leverage}}x",
+    "appliedLeverage": "Applied: {{leverage}}x",
+    "capDetail": "{{used}} of {{cap}} already committed",
+    "confidenceAria": "confidence {{pct}} percent",
+    "denied": "Refused",
+    "empty": {
+      "filteredTitle": "Nothing matches this filter",
+      "filteredBody": "Clear the filters above.",
+      "clearFilters": "Clear filters",
+      "title": "No signals yet",
+      "body": "Add a channel and its messages will be analysed here. Each one shows its route and what came of it."
+    },
+    "filled": "{{qty}} at {{entry}}",
+    "hideRaw": "Hide text",
+    "notActedOn": "Not acted on yet.",
+    "notRead": "Never read",
+    "notReadHint": "This message was never read, so it is not your signal that needs fixing. Send it again once the cause is dealt with.",
+    "notTradable": "Not tradable",
+    "retried": "Sent again",
+    "retriedNothing": "It still reached no account",
+    "retry": "Try again",
+    "reward": "reward",
+    "rewardToRisk": "reward to risk",
+    "risk": "risk",
+    "marketEntry": "Market entry — the execution price is the live venue price when the order is placed.",
+    "sheet": {
+      "title": "If this signal ran",
+      "intro": "Worked out against the exchange's live rules and the current risk profile. No order is placed.",
+      "riskAgainstReward": "Risk against reward",
+      "toFirstTarget": "To the first target",
+      "qty": "Size",
+      "notional": "Position value",
+      "margin": "Margin required",
+      "leverageHint": "{{n}}x leverage",
+      "riskToStop": "Risk to the stop",
+      "riskShareHint": "{{n}}% of balance",
+      "stopDistance": "Stop distance",
+      "rounding": "The entry price is rounded onto the exchange's tick grid and the size onto its step. If the size falls below the exchange minimum the trade is refused — and that same reason appears in the list above.",
+      "invalid": "This signal has no valid geometry, so there is nothing to simulate. The stop or the targets sit on the wrong side of the entry."
+    },
+    "showRaw": "Original text",
+    "simulate": "If it ran",
+    "today": "Today",
+    "traded": "Traded",
+    "waiting": "Waiting to fill",
+    "expired": "Ended unfilled",
+    "unrouted": "Went nowhere",
+    "whyDenied": "Why they were refused"
+  },
+  "reports": {
+    "rank": {
+      "expectancy": "Return per trade",
+      "net": "Net profit",
+      "volume": "Trade count"
+    },
+    "netProfit": "Net profit",
+    "closedTrades_one": "{{n}} closed trade",
+    "closedTrades_other": "{{n}} closed trades",
+    "expectancy": "Return per trade",
+    "expectancyHint": "The average, losers included",
+    "distribution": "Outcome spread",
+    "distributionHint": "Each column counts the trades that closed with that outcome, measured in units of the risk accepted. A healthy system has a wall at −1R and a tail to the right.",
+    "stats": "Statistics",
+    "winRate": "Win rate",
+    "profitFactor": "Profit factor",
+    "drawdown": "Deepest drawdown",
+    "drawdownHint": "From the equity peak",
+    "bestWorst": "Best and worst",
+    "exits": "How they closed",
+    "scorecard": "Channel scorecard",
+    "scorecardNote": "Net profit alone sorts the channels and says nothing: {{more}} trades making more money are not necessarily better than {{fewer}}. Return per trade is that division.",
+    "rowTrades_one": "{{n}} trade",
+    "rowTrades_other": "{{n}} trades",
+    "rowWinRate": "win rate",
+    "rowPerTrade": "per trade",
+    "costs": "Costs",
+    "fees": "Fees",
+    "funding": "Funding",
+    "costsNote": "Both are already inside the net figure above and are shown separately here, because without them the equity curve does not agree with the exchange's own number.",
+    "csv": "Export CSV",
+    "csvSent": "The CSV was sent to the bot's chat",
+    "csvFailed": "The file could not be sent. Try again.",
+    "emptyTitle": "No closed trades yet",
+    "emptyBody": "A report starts to mean something once a few trades have closed."
+  },
+  "settings": {
+    "account": {
+      "connected": "Connected",
+      "disconnected": "Disconnected",
+      "fingerprint": "Key fingerprint",
+      "fingerprintHint": "Version {{n}} — the key itself is never returned",
+      "keyVersionShort": "Key version {{n}}",
+      "leverage": "Leverage",
+      "marginMode": "Margin mode",
+      "positionMode": "Position mode",
+      "positionModeHint": "The exchange wants a different order shape in each mode",
+      "rotate": "Replace key",
+      "stop": "Stop",
+      "stopHintBot": "Protects only while the bot is running",
+      "stopHintVenue": "Stays where it is even with the bot switched off",
+      "stopInBot": "In the bot",
+      "stopOnVenue": "On the exchange",
+      "stopsInBot": "Stop held by the bot",
+      "stopsOnVenue": "Stop held by the exchange",
+      "test": "Test connection",
+      "testOk": "The exchange answered — the key is valid",
+      "testOkWithBalance": "Connected -- the account holds {{balance}}",
+      "websocket": "WebSocket",
+      "zeroBalance": "This is a live account and its balance is zero. Any signal that reaches it is refused, with the reason \"The account balance is zero\"."
+    },
+    "accounts": "Accounts",
+    "addAccount": {
+      "added": "Account added",
+      "apiKey": "API key",
+      "apiSecret": "API secret",
+      "checking": "Checking with the exchange…",
+      "demoFirst": "Start with the demo environment. Same keys, no real money.",
+      "environment": "Environment",
+      "label": "Account name",
+      "labelHint": "For you only — e.g. “BingX demo”",
+      "leverage": "Default leverage",
+      "missing": "Every field is required",
+      "passphrase": "Passphrase",
+      "secrecy": "Keys are stored encrypted and no screen will show them again — not even to you. This is a place to enter them, not to read them.",
+      "submit": "Add and verify",
+      "title": "Add exchange account",
+      "venue": "Exchange"
+    },
+    "addChannel": {
+      "added": "“{{title}}” added",
+      "already": "Already added",
+      "empty": "No channels found",
+      "emptyBody": "This Telegram account is not in any channel or group. Join one in Telegram first, then come back.",
+      "intro": "Everything your Telegram account can read. Tap one to watch it.",
+      "offline": "Telegram is not connected",
+      "offlineBody": "The channel list is read from the Telegram session, and it is not running. It will appear once the bot is fully up.",
+      "private": "Private",
+      "title": "Add channel"
+    },
+    "channel": {
+      "delete": "Delete channel",
+      "deleteBody": "The channel, its routes and the messages it sent are removed. Positions already opened from it are not closed and go on being managed — they simply stop naming this channel.",
+      "deleteCta": "Yes, delete it",
+      "deleteTitle": "Delete “{{title}}”?",
+      "deleted": "Channel deleted",
+      "effective": "Now: {{mode}} on “{{account}}”",
+      "effectiveNoAccount": "Now: {{mode}} — no account chosen yet",
+      "enabled": "Enabled",
+      "enabledHint": "Turn off to stop reading its messages",
+      "follows": "Follow the defaults",
+      "followsHint": "Change the defaults and this channel changes with them.",
+      "gates": "This channel's gates",
+      "gatesHint": "Risk, leverage and caps — for this channel only",
+      "inherit": "Follow the default",
+      "messages": "messages seen",
+      "mode": "Mode",
+      "ownRules": "Its own settings",
+      "ownRulesHint": "This channel keeps its own rules, apart from the defaults.",
+      "saved": "Saved",
+      "signals": "signals parsed",
+      "stats": "Activity",
+      "title": "Channel"
+    },
+    "channels": {
+      "title": "Channels",
+      "hint": "{{account}} · {{source}} · {{n}} signals"
+    },
+    "checks": {
+      "blocked": "{{n}} of these must be fixed before anything can trade",
+      "bot": {
+        "label": "Telegram bot",
+        "ok": "Token stored",
+        "fail": "No token — no notifications will arrive"
+      },
+      "db": {
+        "label": "Database",
+        "ok": "Connected",
+        "fail": "Not reachable"
+      },
+      "jwt": {
+        "label": "Session signing key",
+        "ok": "Set",
+        "fail": "Not set"
+      },
+      "live": {
+        "label": "Live trading",
+        "off": "Off in the server's configuration — demo only",
+        "allowed": "Allowed — not armed",
+        "armed": "Armed — real money"
+      },
+      "loading": "Checking…",
+      "masterKey": {
+        "label": "Master encryption key",
+        "ok": "Stored",
+        "fail": "Missing — no credential can be read"
+      },
+      "models": {
+        "label": "Language model",
+        "ok": "Configured",
+        "fail": "No model configured -- no message gets read"
+      },
+      "owner": {
+        "label": "Owner",
+        "ok": "Set",
+        "fail": "Not set — nobody can open this app"
+      },
+      "telegram": {
+        "label": "Telegram connection",
+        "ok": "Session stored",
+        "fail": "No session — run the login script"
+      },
+      "title": "Readiness",
+      "venue": {
+        "ok": "Healthy",
+        "warn": "Degraded",
+        "fail": "Unhealthy",
+        "unknown": "Not checked yet"
+      },
+      "venueMissing": {
+        "fail": "None connected — nothing can trade until one is",
+        "label": "Exchange account"
+      }
+    },
+    "danger": "Dangerous controls",
+    "gates": {
+      "dailyLoss": {
+        "hint": "When today's loss reaches this, no new trades open until tomorrow. Zero means no cap.",
+        "label": "Daily loss cap",
+        "value": "{{n}} USDT"
+      },
+      "dailyStops": {
+        "hint": "After this many stop-outs in one day, no new trades open. The day is yours, in your timezone.",
+        "label": "Daily stop-out cap",
+        "value": "{{n}}"
+      },
+      "decrease": "Decrease",
+      "entryMode": {
+        "hint": "What to do when a signal gives several entry prices, or a range.",
+        "label": "Entry mode"
+      },
+      "increase": "Increase",
+      "intro": "Every signal passes through all of these. The first one that says no refuses the trade and writes its reason on the signals tab.",
+      "loading": "Reading your rules…",
+      "lowMargin": {
+        "hint": "When the balance will not cover the size that was calculated.",
+        "label": "If margin is short"
+      },
+      "maxEntries": {
+        "label": "Entries per signal",
+        "value": "{{n}}",
+        "hint": "How many of a signal's entry prices to use. Ladder mode with one entry allowed places a single order, the same as first-only."
+      },
+      "maxLeverage": {
+        "hint": "A signal asking for more is not refused — it is capped to this.",
+        "label": "Maximum leverage",
+        "value": "{{n}}x"
+      },
+      "maxOpen": {
+        "hint": "While this many positions are open, the next signal is refused until one closes.",
+        "label": "Open position cap",
+        "value": "{{n}}"
+      },
+      "noLimit": "No limit",
+      "note": "The total notional cap applies across <b>all accounts</b>, not per account — three accounts at one percent risk is three percent on a single signal, and this cap is exactly what that is for.",
+      "notionalCap": {
+        "label": "Total notional cap",
+        "value": "{{n}} USDT",
+        "hint": "Across all accounts, not per account. Zero means no cap."
+      },
+      "range": "{{min}} to {{max}}",
+      "riskMode": {
+        "hint": "Where the size of each trade comes from. A percentage grows with the account; a fixed amount does not.",
+        "label": "Risk mode"
+      },
+      "riskPerTrade": {
+        "hint": "Roughly what is lost if the stop is hit. The unit follows the risk mode above.",
+        "label": "Risk per trade",
+        "margin": "{{n}} USDT margin",
+        "percent": "{{n}}%",
+        "qty": "{{n}} (coin units)",
+        "usd": "{{n}} USDT"
+      },
+      "saved": "Gates saved",
+      "sideFilter": {
+        "hint": "Signals against this direction are refused.",
+        "label": "Allowed direction"
+      },
+      "templates": {
+        "title": "Quick start",
+        "applied": "Filled in below. Review it, then save.",
+        "note": "A template only fills this form. Change anything you like, and nothing is saved until you tap save."
+      },
+      "title": "Gates",
+      "unprotected": {
+        "hint": "When a position opened but the exchange did not accept its stop. Closing is the safe answer.",
+        "label": "If a position is left unprotected"
+      },
+      "maxRisk": {
+        "label": "Max risk per trade",
+        "value": "{{n}}%",
+        "hint": "A trade whose loss at the stop would exceed this share of the balance is refused. In percent mode it has to be at least the risk per trade; raising the risk raises this with it."
+      },
+      "expiry": {
+        "label": "Entry order expiry",
+        "hint": "An entry order (limit or breakout) that has not filled in this time is cancelled and no position opens. Market entries fill at once and have no expiry.",
+        "minutes": "{{n}} min",
+        "hours": "{{n}} h",
+        "days": "{{n}} d"
+      },
+      "maxOpenPerSymbol": {
+        "hint": "How many positions one symbol may hold — this rules while “Allow similar signals” is off. With the switch on, a second position on the same symbol and side no longer depends on it; the total open-position cap still applies.",
+        "label": "Per-symbol position cap",
+        "value": "{{n}}"
+      },
+      "leverageMode": {
+        "hint": "A signal that names a leverage uses its own, up to the ceiling above. A signal that names none opens at the default below.",
+        "label": "Leverage mode"
+      },
+      "leverage": {
+        "hint": "The leverage applied when a signal names none, capped by the ceiling above.",
+        "label": "Default leverage",
+        "value": "{{n}}x"
+      }
+    },
+    "key": {
+      "done": "The new key was verified and saved",
+      "doneWithBalance": "Key replaced -- the account holds {{balance}}",
+      "intro": "The old key keeps working right up to the moment the new one is settled. A typo does not interrupt trading.",
+      "note": "The key is never returned — not on this page, not from any endpoint, not even to the owner. An API that <i>could</i> return a key is an API that can leak one.",
+      "step1": "Tested with one read-only call to the exchange",
+      "step2": "Encrypted and stored",
+      "step3": "Key version raised",
+      "submit": "Verify and save",
+      "submitting": "Working",
+      "title": "Replace the API key"
+    },
+    "kill": {
+      "on": "Emergency stop engaged",
+      "off": "Emergency stop off",
+      "body": "Halts trading immediately. Open positions and their stops stay untouched on the exchange."
+    },
+    "language": "Language",
+    "live": {
+      "armed": "Live trading is armed",
+      "off": "Live trading is off",
+      "armedBody": "Channels set to trading now reach the live account. Every signal spends real money.",
+      "offBody": "While this is off, no route reaches a live account — even if a channel is set to trading. This is the safety interlock of the whole system.",
+      "arm": "Arm",
+      "disarm": "Disarm",
+      "holdHint": "Hold it down. A stray tap must not change this.",
+      "armedToast": "Live trading armed — with real money",
+      "offToast": "Live trading switched off"
+    },
+    "models": {
+      "add": "Add a model",
+      "addCta": "Add it",
+      "addNote": "It joins the end of the list. Move it up when you have seen it work.",
+      "addTitle": "Add a model",
+      "added": "Model added",
+      "addedButOff": "Added, but it did not answer, so it is switched off",
+      "answered": "Answered",
+      "answeredHint": "It answered the last time it was asked",
+      "apiKey": "API key",
+      "baseUrl": "Address",
+      "check": "Test the model",
+      "checkCta": "Test",
+      "delete": "Remove this model",
+      "deleteBody": "Its key is deleted with it. If this was the only model, the bot goes back to the one it was configured with.",
+      "deleteCta": "Yes, remove it",
+      "deleteTitle": "Remove it?",
+      "deleted": "Model removed",
+      "enabled": "In use",
+      "enabledHint": "Switched off it is skipped, and its key is kept.",
+      "intro": "The bot tries these in order, top first. If one cannot be reached it falls through to the next — which is the point: a provider can be blocked from your region without warning.",
+      "keyMissing": "No key saved yet — this model cannot answer without one.",
+      "keySaved": "Key saved",
+      "keySet": "A key is saved. Typing a new one replaces it.",
+      "label": "Name",
+      "model": "Model name",
+      "modelHint": "For example: {{example}}",
+      "moveDown": "Move down",
+      "moveUp": "Move up",
+      "neverChecked": "Not tested yet",
+      "noKey": "No key",
+      "none": "The bot is using the model it was configured with. Add one here to take that over.",
+      "noneTitle": "Nothing added yet",
+      "provider": {
+        "gemini": "Gemini",
+        "groq": "Groq",
+        "openrouter": "OpenRouter",
+        "openai_compat": "OpenAI-compatible",
+        "ollama": "Ollama"
+      },
+      "providerHint": {
+        "gemini": "Google. Checks the key's region, so a proxy may not be enough.",
+        "groq": "Fast and cheap. Refuses some regions at the network edge.",
+        "openrouter": "One key, many models. A good second choice.",
+        "openai_compat": "Any endpoint that speaks the OpenAI protocol.",
+        "ollama": "A model running on this machine. No key needed."
+      },
+      "providerLabel": "Provider",
+      "refused": "No answer",
+      "saveKey": "Save the key",
+      "title": "Models"
+    },
+    "notifications": {
+      "always": "Alerts that say money is at risk — an unprotected position, a venue that has stopped answering, the kill switch, a system error — are always sent and have no switch.",
+      "count": "{{on}} of {{total}}",
+      "loading": "Reading your preferences…",
+      "note": "Whichever is switched off stops going to Telegram — but it is still recorded, and still visible in the app.",
+      "title": "Notifications",
+      "which": "Which events send a notification"
+    },
+    "rechecked": "The checks ran again",
+    "risk": {
+      "defaultsHint": "Every channel follows these until you give it its own.",
+      "gates": "Gates",
+      "gatesHint": "Risk, leverage, caps, the time window",
+      "gatesValue_one": "{{n}} rule",
+      "gatesValue_other": "{{n}} rules",
+      "models": "Models",
+      "modelsHint": "Which model reads your messages, and in what order",
+      "shares": "Share per target",
+      "sharesHint": "They always sum to a hundred",
+      "title": "Risk profile"
+    },
+    "routes": {
+      "title": "If a signal arrived right now",
+      "noneReachLive": "No signal reaches a live account.",
+      "allMonitoring_zero": "No channel has been added yet, so nothing is being read.",
+      "allMonitoring_one": "The {{n}} channel is set to <b>monitoring</b>, so its route ends at the monitoring account, never a live one. This is the default, and the safe one.",
+      "allMonitoring_other": "All {{n}} channels are set to <b>monitoring</b>, so their routes end at the monitoring account, never a live one. This is the default, and the safe one.",
+      "unrouted_one": "{{n}} channel has no account, so its signals reach none.",
+      "unrouted_other": "{{n}} channels have no account, so their signals reach none.",
+      "someTrading_one": "{{n}} channel is set to trading, and its signals reach the live account.",
+      "someTrading_other": "{{n}} channels are set to trading, and their signals reach the live account.",
+      "channel": "Channel",
+      "mode": "Mode",
+      "account": "Account",
+      "seeChain": "See the whole chain",
+      "intro": "This table does not show the stored value; it shows the <i>resolved</i> route — after the whole settings chain has been applied, and where each value came from.",
+      "tradingAccount": "Trading account",
+      "monitoringAccount": "Monitoring account",
+      "noAccount": "No account chosen",
+      "note": "\"Inherited\" means no account is set on the channel itself and it comes from the general settings. \"Direct\" means this channel has its own account, and changing the general settings does nothing to it."
+    },
+    "routing": {
+      "account": "Account",
+      "channelHint": "This channel only. It ignores the default while it keeps its own settings.",
+      "defaults": "Default for new channels",
+      "defaultsHint": "Every channel you add follows this, unless you give it its own settings.",
+      "liveWarning": "This channel's signals trade with real money.",
+      "mode": "Mode",
+      "noneDemo": "You have not added a demo account yet.",
+      "noneLive": "You have not added a live account yet.",
+      "pick": "Choose an account",
+      "title": "Where trades go"
+    },
+    "shares": {
+      "addTarget": "Add a target",
+      "aria": "Share of target {{n}}",
+      "aria_one": "Share of target {{n}}",
+      "aria_other": "Share of target {{n}}",
+      "atCeiling": "no further room",
+      "count_one": "{{n}} target",
+      "count_other": "{{n}} targets",
+      "cumulative": "{{pct}}% of the position is closed by here",
+      "equal": "Equal",
+      "floorNote_one": "No leg goes below {{n}}%, because an order under the exchange minimum is refused — and that refusal arrives while the position is already open. A lock keeps a share you have decided out of redistribution’s reach.",
+      "floorNote_other": "No leg goes below {{n}}%, because an order under the exchange minimum is refused — and that refusal arrives while the position is already open. A lock keeps a share you have decided out of redistribution’s reach.",
+      "frontLoaded": "Front-loaded",
+      "lock": "Lock this share",
+      "mismatch": "The ladder is yours. A signal listing more targets than this uses only the first {{n}} — the rest are ignored, and the last rung closes whatever is left. A signal listing fewer uses these same shares, scaled up so the position still closes completely: 40/35/25 becomes 53/47 on a two-target signal.",
+      "mismatchLabel": "What if a signal has a different number of targets?",
+      "note": "If a share falls below the exchange's minimum size, that leg is merged into the next one so the order is not refused.",
+      "remove": "Remove this target",
+      "save": "Save the ladder",
+      "saved": "Target shares saved",
+      "target": "Target {{n}}",
+      "target_one": "Target {{n}}",
+      "target_other": "Target {{n}}",
+      "title": "Share per target",
+      "total": "The shares always sum to a hundred",
+      "unlock": "Unlock this share"
+    },
+    "theme": {
+      "label": "Theme",
+      "auto": "Auto",
+      "light": "Light",
+      "dark": "Dark",
+      "hintAuto": "Follows Telegram",
+      "hintOverride": "Your choice overrides Telegram"
+    },
+    "timezone": "Time zone",
+    "timezoneHint": "Dates are shown in the Gregorian calendar",
+    "trailing": {
+      "title": "Trailing stop",
+      "hint": "Where the stop goes as each target fills. It only ever moves towards profit.",
+      "modes": {
+        "off": "Off",
+        "breakeven": "TP1 → entry",
+        "step": "Step",
+        "custom": "Custom"
+      },
+      "when": "When target {{n}} fills, move the stop to:",
+      "stay": "Don't move",
+      "entry": "Entry",
+      "target": "Target {{n}}",
+      "rule": "TP{{n}} → {{to}}",
+      "offSummary": "The stop stays where the signal put it."
+    },
+    "parallel": {
+      "title": "Allow similar signals",
+      "hint": "When a signal arrives that is similar to one already holding a position (same symbol, same side): on opens a second position, off refuses it. The risk caps still apply.",
+      "channelHint": "This channel can follow the owner-wide default or decide for itself.",
+      "inherit": "Follow the general setting",
+      "on": "A second position opens",
+      "off": "Refused",
+      "onInherited": "A second position opens (inherited)",
+      "offInherited": "Refused (inherited)"
+    }
+  },
+  "access": {
+    "title": "Account and access",
+    "subtitle": "Your subscription, Telegram connection and execution accounts.",
+    "active": "Active",
+    "inactive": "Inactive",
+    "telegram": "Telegram account",
+    "channels": "Channels",
+    "accounts": "Execution accounts",
+    "risk": "Risk rules",
+    "connected": "Connected",
+    "notConnected": "Not connected",
+    "manage": "Manage",
+    "open": "Open",
+    "noneYet": "None yet",
+    "reviewed": "Reviewed",
+    "notReviewed": "Not reviewed",
+    "subscription": "Subscription",
+    "daysLeft": "{{n}} days left",
+    "expired": "Expired",
+    "expiredHint": "New signals are not traded. Existing stops remain with the venue.",
+    "periodEnd": "Renews on",
+    "status": "Status",
+    "limits": "Accounts / channels",
+    "renewHint": "Renewal is activated by the administrator. Contact support after payment.",
+    "telegramHint": "Connect your own Telegram account so the platform can read the channels you enable.",
+    "telegramConnectedBody": "This account is connected. The platform reads only the channels you enable.",
+    "phone": "Phone number",
+    "code": "Login code",
+    "codeHint": "Enter the code Telegram sent to your app.",
+    "password2fa": "Two-step password",
+    "sendCode": "Send code",
+    "verify": "Verify",
+    "disconnect": "Disconnect",
+    "disconnected": "Disconnected",
+    "connectFirst": "Connect your Telegram account first.",
+    "noChannels": "No channels found for this account.",
+    "private": "Private channel",
+    "add": "Add",
+    "added": "Added",
+    "addMt5": "Add MetaTrader 5",
+    "mt5Hint": "The platform runs the terminal for you. Enter the same login, password and server you use in MetaTrader.",
+    "label": "Label",
+    "login": "Login",
+    "password": "Password",
+    "server": "Server",
+    "demo": "Demo",
+    "live": "Live",
+    "save": "Save",
+    "saved": "Saved",
+    "failed": "Could not complete that"
+  },
+  "outside": {
+    "title": "Open this inside Telegram",
+    "body": "It needs to be opened from the button in Telegram so it can tell who you are.",
+    "why": "Telegram signs a statement of who you are, and that signature is the way in. A plain browser has none, so there is nothing to show — this is not an error."
+  }
+}

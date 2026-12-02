@@ -1,0 +1,88 @@
+@import 'tailwindcss';
+
+/* Vazirmatn, self-hosted from our own bundle -- no Google Fonts, nothing in the
+   path that can be blocked. One variable file covers 100 to 900, so the whole
+   type scale costs a single request. The stack in tokens.css named this font
+   since phase 0 and never loaded it, which meant Persian fell to a system font
+   on most Android devices; this line is that fix. */
+@import '@fontsource-variable/vazirmatn';
+
+@import './design/tokens.css';
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+  overscroll-behavior-y: none;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Numerals stay Latin and never mirror, even inside an RTL sentence.
+
+   A price is not prose: the owner compares it against the exchange's own app and
+   pastes it into a calculator, and Persian-Indic digits make both harder while
+   buying nothing. `unicode-bidi: isolate` is what stops a minus sign from
+   drifting to the wrong end of the number in a Persian paragraph. */
+.tnum {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/* This should feel like an app, not a page. */
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+[role='button'] {
+  user-select: none;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+button:disabled,
+[role='button'][aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+/* Focus is never removed, only restyled: a keyboard is how this gets tested and
+   how an accessibility tool navigates it. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+/* Wide content scrolls inside its own container; the page body never does. */
+.scroll-x {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

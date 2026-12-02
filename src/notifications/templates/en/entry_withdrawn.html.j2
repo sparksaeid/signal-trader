@@ -1,0 +1,8 @@
+{{ icon }} <b>{{ title }}</b>
+{{ symbol }} · {{ side|side(lang) }}
+{% if reason == 'owner' %}
+Cancelled at your request. Nothing had filled, so no position was opened.
+{% else %}
+The signal's deadline passed before the order filled; it was cancelled and no position was opened.
+{% endif %}
+id <code>#{{ trade_id }}</code>

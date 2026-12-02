@@ -1,0 +1,35 @@
+<b>وضعیت</b> · {{ s.generated_at|when }}
+
+{% if s.kill_switch %}
+⛔ کلید توقف فعال است{% if s.kill_reason %} — {{ s.kill_reason }}{% endif %}{% if s.kill_by %} ({{ s.kill_by }}){% endif %}
+
+{% elif s.paused_until %}
+⏸ تا {{ s.paused_until|when }} متوقف است
+{% elif s.trading_allowed %}
+✅ معامله فعال است
+{% else %}
+⛔ معامله خاموش است
+{% endif %}
+
+<b>حساب‌ها</b>
+{% for a in s.accounts %}
+{{ a.label }} · {{ a.environment|environment(lang) }} · {{ a.health|health(lang) }}
+   باز: <code>{{ a.open_positions }}</code> · امروز: <code>{{ a.realized_pnl_today|signed }}</code> USDT (هدف <code>{{ a.tp_today }}</code> / ضرر <code>{{ a.sl_today }}</code>)
+{% else %}
+هیچ حسابی فعال نیست.
+{% endfor %}
+
+<b>پوزیشن‌های باز</b>
+{% for pos in s.positions %}
+#{{ pos.trade_id }} {{ pos.symbol }} · {{ pos.side|side(lang) }} · {{ pos.status|trade_status(lang) }}
+   حجم <code>{{ pos.qty|num }}</code>{% if pos.avg_entry %} · ورود <code>{{ pos.avg_entry|num }}</code>{% endif %}{% if pos.stop %} · استاپ <code>{{ pos.stop|num }}</code>{% if pos.trailed %} 🔒{% endif %}{% endif %}{% if not pos.protected %} ⚠️ بدون حفاظت{% endif %}
+
+   اهداف: <code>{{ pos.targets_done }}/{{ pos.targets_total }}</code>
+{% else %}
+پوزیشن بازی وجود ندارد.
+{% endfor %}
+
+کانال‌ها: <code>{{ s.channels_trading }}</code> معامله · <code>{{ s.channels_monitoring }}</code> پایش
+{% if s.pending_notifications %}
+پیام‌های ارسال‌نشده در صف: <code>{{ s.pending_notifications }}</code>
+{% endif %}

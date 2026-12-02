@@ -1,0 +1,10 @@
+{{ icon }} <b>{{ title }}</b>
+{{ symbol }} · {{ side|side(lang) }}
+حجم: <code>{{ qty|num }}</code>
+حد ضرر: <code>{{ stop|num }}</code>
+ریسک: <code>{{ risk_usd|money }}</code> USDT
+سفارش ورود: <code>{{ entries }}</code> · هدف: <code>{{ targets }}</code>
+حساب: {{ account }} · شناسه: <code>#{{ trade_id }}</code>
+{% if p.get('warnings') %}
+⚠️ {{ warnings|map('warning', lang)|join(' · ') }}
+{% endif %}

@@ -1,0 +1,7 @@
+{{ icon }} <b>{{ title }}</b>
+{{ symbol }}{% if p.get('side') %} · {{ side|side(lang) }}{% endif %}
+
+The channel edited the signal, and the trade now follows it:
+{% for change in changes %}
+· {{ change|amendment(lang) }}
+{% endfor %}

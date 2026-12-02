@@ -1,0 +1,7 @@
+{% if accepted %}
+✅ <b>Entry order cancelled</b> — <code>#{{ trade_id }}</code>
+Nothing had filled, so no position was opened.
+{% else %}
+⚠️ <b>Not cancelled</b> — <code>#{{ trade_id }}</code>
+Either the order has just filled, or the exchange did not accept the cancel. Check the panel.
+{% endif %}

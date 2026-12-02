@@ -1,0 +1,52 @@
+default_install_hook_types: [pre-commit, commit-msg]
+default_stages: [pre-commit]
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-merge-conflict
+      - id: check-yaml
+      - id: check-toml
+      - id: check-json
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: mixed-line-ending
+        args: [--fix=lf]
+      - id: check-added-large-files
+        args: [--maxkb=512]
+      # A committed private key or Telethon session is an account takeover.
+      - id: detect-private-key
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.9.6
+    hooks:
+      - id: ruff-format
+      - id: ruff
+        args: [--fix]
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.23.3
+    hooks:
+      - id: gitleaks
+
+  - repo: local
+    hooks:
+      - id: mypy
+        name: mypy
+        entry: uv run mypy
+        language: system
+        types: [python]
+        pass_filenames: false
+
+      - id: no-env-file
+        name: refuse to commit .env
+        entry: bash -c 'echo "Refusing to commit an env file. Secrets belong in .env, which is gitignored." && exit 1'
+        language: system
+        files: '^\.env$|^\.env\..*(?<!example)$'
+
+      - id: no-session-file
+        name: refuse to commit a Telethon session
+        entry: bash -c 'echo "A .session file is a full Telegram account credential." && exit 1'
+        language: system
+        files: '\.session$'

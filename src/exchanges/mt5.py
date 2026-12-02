@@ -1,0 +1,547 @@
+"""MetaTrader 5 through the Signal Trader bridge.
+
+The adapter speaks the same :class:`~src.exchanges.port.ExchangeAdapter` contract
+as BingX. The difference is the transport: a command is written to
+``mt5_command``, the bridge polls it, executes locally and posts a result. The
+adapter waits for that result with a bounded timeout and turns a timeout into
+:class:`AmbiguousResultError` -- never into a retry.
+
+No MT5 password exists in this process. The only credential is the link token,
+stored as a hash in the database and presented by the bridge on every call.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import datetime as dt
+import hashlib
+import re
+import time
+import uuid
+from collections.abc import AsyncIterator, Sequence
+from decimal import Decimal
+from typing import Any
+
+from src.config.logging import get_logger
+from src.config.settings import Settings
+from src.db.base import utcnow
+from src.db.models.account import ExchangeAccount
+from src.db.models.mt5 import Mt5Command, Mt5Link
+from src.db.uow import UnitOfWorkFactory
+from src.domain.enums import (
+    InstrumentKind,
+    MarginMode,
+    Mt5CommandKind,
+    Mt5CommandStatus,
+    OrderPurpose,
+    OrderSide,
+    OrderStatus,
+    OrderType,
+    PositionMode,
+    Side,
+)
+from src.exchanges.capabilities import MT5, Capabilities
+from src.exchanges.errors import (
+    AmbiguousResultError,
+    ExchangeUnavailableError,
+    InvalidOrderError,
+    NotSupportedError,
+    OrderNotFoundError,
+    PositionGoneError,
+    SymbolNotSupportedError,
+)
+from src.exchanges.models import (
+    Balance,
+    FillSnapshot,
+    HealthReport,
+    OrderSnapshot,
+    PositionSnapshot,
+    RoundDir,
+    SymbolSpec,
+)
+from src.exchanges.port import (
+    AmendStopRequest,
+    BracketAck,
+    BracketRequest,
+    EntryRequest,
+    OrderAck,
+)
+
+log = get_logger(__name__)
+
+_SYMBOL_CLEAN = re.compile(r"[^A-Z0-9]")
+
+
+class Mt5Adapter:
+    """One bridge link, presented as an exchange adapter."""
+
+    code = "mt5"
+
+    def __init__(
+        self,
+        *,
+        settings: Settings,
+        uow_factory: UnitOfWorkFactory,
+        account: ExchangeAccount,
+        link: Mt5Link,
+    ) -> None:
+        self._settings = settings
+        self._uow = uow_factory
+        self._account = account
+        self.account_id = int(account.id)
+        self._link_id = int(link.id)
+        self._owner_id = uow_factory.owner_id
+        if self._owner_id is None:  # pragma: no cover - composition guarantees it
+            raise ValueError("the MT5 adapter needs a tenant-bound unit of work")
+        self.capabilities: Capabilities = MT5
+        self._specs: dict[str, SymbolSpec] = {}
+        self._started = False
+        self._link = link
+
+    # ------------------------------------------------------------------ lifecycle
+
+    async def start(self) -> None:
+        async with self._uow.read_only() as uow:
+            link = await uow.mt5_links.get(self._link_id)
+            if link is None:
+                raise ExchangeUnavailableError("the bridge link no longer exists")
+            if link.status.value == "revoked":
+                raise ExchangeUnavailableError("the bridge link is revoked")
+            self._link = link
+            self._load_specs(link)
+        self._started = True
+
+    async def close(self) -> None:
+        self._started = False
+
+    async def health_check(self) -> HealthReport:
+        async with self._uow.read_only() as uow:
+            link = await uow.mt5_links.get(self._link_id)
+        if link is None:
+            return HealthReport(ok=False, detail="bridge link missing")
+        return HealthReport(
+            ok=link.status.value == "connected",
+            detail=link.last_error or link.status.value,
+            settle_asset=link.currency,
+        )
+
+    # ------------------------------------------------------------------ markets
+
+    def _load_specs(self, link: Mt5Link) -> None:
+        self._specs.clear()
+        for raw in link.symbols_snapshot or ():
+            if not isinstance(raw, dict):
+                continue
+            name = _clean_symbol(str(raw.get("symbol") or raw.get("name") or ""))
+            if not name:
+                continue
+            spec = _spec_from_ea(raw, name, link.currency or "USD")
+            self._specs[name] = spec
+            self._specs[name.upper()] = spec
+
+    async def load_markets(self, *, reload: bool = False) -> None:
+        async with self._uow.read_only() as uow:
+            link = await uow.mt5_links.get(self._link_id)
+        if link is not None:
+            self._load_specs(link)
+
+    def spec(self, symbol: str) -> SymbolSpec:
+        key = _clean_symbol(symbol)
+        spec = self._specs.get(key) or self._specs.get(key.upper())
+        if spec is None:
+            raise SymbolNotSupportedError(f"MT5 does not report a symbol named {symbol!r}")
+        return spec
+
+    def round_price(self, symbol: str, price: Decimal, *, direction: RoundDir) -> Decimal:
+        return self.spec(symbol).round_price(price, direction)
+
+    def round_amount(self, symbol: str, amount: Decimal, *, direction: RoundDir) -> Decimal:
+        return self.spec(symbol).round_amount(amount, direction)
+
+    def validate_order(self, symbol: str, price: Decimal, amount: Decimal) -> None:
+        self.spec(symbol).validate(price, amount)
+
+    async def mark_price(self, symbol: str) -> Decimal:
+        return await self._price(symbol)
+
+    async def last_price(self, symbol: str) -> Decimal:
+        return await self._price(symbol)
+
+    async def _price(self, symbol: str) -> Decimal:
+        status, result = await self._command(
+            "ping",
+            {"symbols": [_clean_symbol(symbol)]},
+            wait_seconds=max(self._settings.mt5_command_timeout_seconds, 10),
+        )
+        if status != "ok":
+            raise ExchangeUnavailableError(f"MT5 price request failed: {result.get('message')}")
+        value = result.get("price") or result.get("ask") or result.get("bid")
+        if value is None:
+            raise ExchangeUnavailableError("the bridge did not return a price")
+        return Decimal(str(value))
+
+    # ------------------------------------------------------------------ account
+
+    async def fetch_balance(self) -> Balance:
+        async with self._uow.read_only() as uow:
+            link = await uow.mt5_links.get(self._link_id)
+        if link is None or not link.account_snapshot:
+            raise ExchangeUnavailableError("the bridge has not reported an account snapshot")
+        snap = link.account_snapshot
+        currency = str(snap.get("currency") or link.currency or "USD")
+
+        def dec(key: str) -> Decimal:
+            return Decimal(str(snap.get(key, "0")))
+
+        return Balance(
+            settle_asset=currency,
+            free=dec("margin_free"),
+            used=dec("margin_used"),
+            total=dec("balance"),
+            equity=dec("equity"),
+        )
+
+    async def fetch_positions(
+        self, symbols: Sequence[str] | None = None
+    ) -> Sequence[PositionSnapshot]:
+        async with self._uow.read_only() as uow:
+            link = await uow.mt5_links.get(self._link_id)
+        if link is None or not link.account_snapshot:
+            return ()
+        wanted = {_clean_symbol(s) for s in symbols} if symbols else None
+        out: list[PositionSnapshot] = []
+        for raw in link.account_snapshot.get("positions", []):
+            symbol = str(raw.get("symbol") or "")
+            if wanted is not None and _clean_symbol(symbol) not in wanted:
+                continue
+            side = Side.LONG if str(raw.get("type", "")).upper() == "BUY" else Side.SHORT
+            out.append(
+                PositionSnapshot(
+                    symbol=_clean_symbol(symbol),
+                    side=side,
+                    contracts=Decimal(str(raw.get("volume", "0"))),
+                    entry_price=_dec_or_none(raw.get("price_open")),
+                    mark_price=_dec_or_none(raw.get("price_current")),
+                    unrealized_pnl=_dec_or_none(raw.get("profit")),
+                )
+            )
+        return out
+
+    async def set_leverage(self, symbol: str, leverage: int) -> None:
+        # The broker owns leverage for a retail terminal; the bridge reports it.
+        return None
+
+    async def set_margin_mode(self, symbol: str, mode: MarginMode) -> None:
+        return None
+
+    async def set_position_mode(self, *, hedge: bool) -> None:
+        return None
+
+    async def fetch_position_mode(self) -> PositionMode:
+        return PositionMode.HEDGE
+
+    # ------------------------------------------------------------------ writes
+
+    async def place_entry(self, request: EntryRequest) -> OrderAck:
+        payload = {
+            "symbol": _clean_symbol(request.symbol),
+            "side": request.side.value.upper(),
+            "volume": str(request.amount),
+            "order_type": _order_type(request.order_type),
+            "price": str(request.price) if request.price is not None else None,
+            "trigger_price": (
+                str(request.trigger_price) if request.trigger_price is not None else None
+            ),
+            "sl": str(request.stop_loss.trigger_price) if request.stop_loss else None,
+            "tp": str(request.take_profit.trigger_price) if request.take_profit else None,
+            "deviation": 20,
+            "magic": _magic(request.client_order_id),
+            "comment": request.client_order_id[:31],
+            "client_order_id": request.client_order_id,
+        }
+        status, result = await self._command("open", payload)
+        if status != "ok":
+            raise InvalidOrderError(
+                f"MT5 rejected the order: {result.get('message') or result.get('retcode')}",
+                venue="mt5",
+                retcode=result.get("retcode"),
+            )
+        filled = _dec_or_none(result.get("filled_volume")) or request.amount
+        return OrderAck(
+            client_order_id=request.client_order_id,
+            exchange_order_id=str(result.get("ticket")) if result.get("ticket") else None,
+            symbol=request.symbol,
+            status=OrderStatus.FILLED if filled >= request.amount else OrderStatus.OPEN,
+            purpose=OrderPurpose.ENTRY,
+            filled=filled,
+            average=_dec_or_none(result.get("price")) or request.price,
+            stop_attached=request.stop_loss is not None,
+            submitted_at=utcnow(),
+            raw=result,
+        )
+
+    async def place_bracket(self, request: BracketRequest) -> BracketAck:
+        """MT5 v1 has one TP per position, sent on the entry; no ladder.
+
+        The bracket manager skips this call when ``multi_target_positions`` is
+        false. Returning an empty acknowledgement is the honest answer if a
+        caller reaches it anyway: there is nothing resting that we placed.
+        """
+        return BracketAck()
+
+    async def amend_stop(self, request: AmendStopRequest) -> OrderAck:
+        ticket = request.previous_exchange_order_id or await self._ticket_for(
+            request.replacement.symbol, request.replacement.side
+        )
+        if ticket is None:
+            raise PositionGoneError("no MT5 position matches this stop")
+        status, result = await self._command(
+            "modify",
+            {
+                "ticket": int(ticket),
+                "sl": str(request.replacement.trigger_price),
+                "tp": None,
+                "client_order_id": request.replacement.client_order_id,
+            },
+        )
+        if status != "ok":
+            raise InvalidOrderError(f"MT5 refused the stop change: {result.get('message')}")
+        return OrderAck(
+            client_order_id=request.replacement.client_order_id,
+            exchange_order_id=str(ticket),
+            symbol=request.replacement.symbol,
+            status=OrderStatus.OPEN,
+            purpose=OrderPurpose.SL,
+            stop_attached=True,
+            submitted_at=utcnow(),
+            raw=result,
+        )
+
+    async def close_position(
+        self,
+        symbol: str,
+        side: Side,
+        *,
+        client_order_id: str,
+        amount: Decimal | None = None,
+    ) -> OrderAck:
+        order_side = OrderSide.SELL if side is Side.LONG else OrderSide.BUY
+        ticket = await self._ticket_for(symbol, order_side)
+        if ticket is None:
+            raise PositionGoneError(f"no MT5 position in {symbol} to close")
+        status, result = await self._command(
+            "close",
+            {
+                "ticket": int(ticket),
+                "volume": str(amount) if amount is not None else "0",
+                "client_order_id": client_order_id,
+            },
+        )
+        if status != "ok":
+            raise InvalidOrderError(f"MT5 refused the close: {result.get('message')}")
+        return OrderAck(
+            client_order_id=client_order_id,
+            exchange_order_id=str(ticket),
+            symbol=symbol,
+            status=OrderStatus.FILLED,
+            purpose=OrderPurpose.CLOSE,
+            filled=_dec_or_none(result.get("filled_volume")) or amount or Decimal("0"),
+            average=_dec_or_none(result.get("price")),
+            submitted_at=utcnow(),
+            raw=result,
+        )
+
+    async def cancel_order(
+        self,
+        symbol: str,
+        *,
+        client_order_id: str,
+        exchange_order_id: str | None = None,
+    ) -> None:
+        ticket = exchange_order_id
+        if ticket is None:
+            ticket = await self._ticket_for(symbol, OrderSide.BUY)
+        if ticket is None:
+            return
+        status, result = await self._command(
+            "cancel",
+            {"ticket": int(ticket), "client_order_id": client_order_id},
+        )
+        if status != "ok":
+            log.warning("mt5.cancel_failed", symbol=symbol, result=result)
+
+    async def cancel_all(self, symbol: str) -> None:
+        return None
+
+    # ------------------------------------------------------------------ reads
+
+    async def fetch_order(
+        self,
+        symbol: str,
+        *,
+        client_order_id: str,
+        exchange_order_id: str | None = None,
+    ) -> OrderSnapshot:
+        raise OrderNotFoundError(f"MT5 order {client_order_id} is not tracked as a resting order")
+
+    async def find_order_by_client_id(
+        self, symbol: str, client_order_id: str
+    ) -> OrderSnapshot | None:
+        return None
+
+    async def fetch_open_orders(self, symbol: str | None = None) -> Sequence[OrderSnapshot]:
+        return ()
+
+    async def fetch_my_trades(
+        self, symbol: str | None = None, since: dt.datetime | None = None
+    ) -> Sequence[FillSnapshot]:
+        return ()
+
+    # ------------------------------------------------------------------ streams
+
+    def stream_orders(self) -> AsyncIterator[OrderSnapshot]:
+        raise NotSupportedError("MT5 v1 has no order stream; the reconciler polls the bridge")
+
+    def stream_fills(self) -> AsyncIterator[FillSnapshot]:
+        raise NotSupportedError("MT5 v1 has no fill stream; the reconciler polls the bridge")
+
+    def stream_positions(self) -> AsyncIterator[PositionSnapshot]:
+        raise NotSupportedError("MT5 v1 has no position stream; the reconciler polls the bridge")
+
+    def stream_balance(self) -> AsyncIterator[Balance]:
+        raise NotSupportedError("MT5 v1 has no balance stream; the reconciler polls the bridge")
+
+    # ------------------------------------------------------------------ transport
+
+    async def _command(
+        self,
+        kind: str,
+        payload: dict[str, Any],
+        *,
+        wait_seconds: int | None = None,
+    ) -> tuple[str, dict[str, Any]]:
+        command_uid = str(uuid.uuid4())
+        now = utcnow()
+        async with self._uow() as uow:
+            link = await uow.mt5_links.get_for_update(self._link_id)
+            if link is None:
+                raise ExchangeUnavailableError("the bridge link no longer exists")
+            if link.status.value == "revoked":
+                raise ExchangeUnavailableError("the bridge link is revoked")
+            seq = int(link.next_seq)
+            link.next_seq = seq + 1
+            uow.session.add(
+                Mt5Command(
+                    owner_id=self._owner_id,
+                    link_id=self._link_id,
+                    command_uid=command_uid,
+                    seq=seq,
+                    kind=Mt5CommandKind(kind),
+                    payload=payload,
+                    status=Mt5CommandStatus.PENDING,
+                    expires_at=now + dt.timedelta(seconds=self._settings.mt5_command_ttl_seconds),
+                )
+            )
+
+        deadline = time.monotonic() + (wait_seconds or self._settings.mt5_command_timeout_seconds)
+        while time.monotonic() < deadline:
+            async with self._uow.read_only() as uow:
+                row = await uow.mt5_commands.get_by_uid(command_uid)
+            if row is not None:
+                if row.status.value == "ok":
+                    return "ok", dict(row.result or {})
+                if row.status.value in ("rejected", "error"):
+                    return row.status.value, dict(row.result or {})
+                if row.status.value == "expired":
+                    raise AmbiguousResultError("the bridge did not claim the command before it expired")
+            await asyncio.sleep(0.25)
+
+        async with self._uow() as uow:
+            row = await uow.mt5_commands.get_by_uid(command_uid)
+            if row is not None:
+                row.status = Mt5CommandStatus.UNKNOWN
+                row.completed_at = utcnow()
+        raise AmbiguousResultError(
+            f"no bridge result for command {command_uid} within the timeout; not resent"
+        )
+
+    async def _ticket_for(self, symbol: str, side: OrderSide | Side) -> str | None:
+        async with self._uow.read_only() as uow:
+            link = await uow.mt5_links.get(self._link_id)
+        if link is None or not link.account_snapshot:
+            return None
+        want = _clean_symbol(symbol)
+        want_side = "BUY" if side in (OrderSide.BUY, Side.LONG) else "SELL"
+        for raw in link.account_snapshot.get("positions", []):
+            if _clean_symbol(str(raw.get("symbol") or "")) != want:
+                continue
+            if str(raw.get("type", "")).upper() != want_side:
+                continue
+            ticket = raw.get("ticket")
+            return str(ticket) if ticket is not None else None
+        return None
+
+
+def _clean_symbol(value: str) -> str:
+    return _SYMBOL_CLEAN.sub("", value.upper())
+
+
+def _dec_or_none(value: Any) -> Decimal | None:
+    if value in (None, ""):
+        return None
+    try:
+        return Decimal(str(value))
+    except Exception:
+        return None
+
+
+def _magic(client_order_id: str) -> int:
+    return int(hashlib.sha256(client_order_id.encode()).hexdigest()[:8], 16) % 2_000_000_000
+
+
+def _order_type(value: OrderType) -> str:
+    return {
+        OrderType.MARKET: "MARKET",
+        OrderType.LIMIT: "LIMIT",
+        OrderType.STOP_MARKET: "STOP",
+        OrderType.STOP_LIMIT: "STOP_LIMIT",
+    }.get(value, "MARKET")
+
+
+def _spec_from_ea(raw: dict[str, Any], name: str, settle: str) -> SymbolSpec:
+    tick = Decimal(str(raw.get("tick_size") or raw.get("point") or "0.00001"))
+    digits = int(raw.get("digits") or 5)
+    step = Decimal(str(raw.get("volume_step") or "0.01"))
+    contract = Decimal(str(raw.get("contract_size") or "100000"))
+    tick_value = _dec_or_none(raw.get("tick_value"))
+    pip = _dec_or_none(raw.get("pip_size")) or (tick * 10 if digits > 2 else tick)
+    base, quote = _split_symbol(name)
+    instrument = InstrumentKind.METAL if base in ("XAU", "XAG") else InstrumentKind.FOREX
+    return SymbolSpec(
+        symbol=name,
+        exchange_symbol=str(raw.get("symbol") or name),
+        base=base,
+        quote=quote or settle,
+        settle=settle,
+        tick_size=tick,
+        step_size=step,
+        contract_size=contract,
+        tick_value=tick_value,
+        instrument_kind=instrument,
+        pip_size=pip,
+        min_qty=_dec_or_none(raw.get("volume_min")) or Decimal("0.01"),
+        max_qty=_dec_or_none(raw.get("volume_max")),
+        max_leverage=None,
+        is_active=True,
+        fetched_at=utcnow(),
+    )
+
+
+def _split_symbol(name: str) -> tuple[str, str]:
+    if name.startswith("XAU"):
+        return "XAU", name[3:6] or "USD"
+    if name.startswith("XAG"):
+        return "XAG", name[3:6] or "USD"
+    if len(name) >= 6:
+        return name[:3], name[3:6]
+    return name, ""

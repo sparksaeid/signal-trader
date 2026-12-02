@@ -1,0 +1,6 @@
+{{ icon }} <b>{{ title }}</b> — {{ date }}
+Trades: <code>{{ trades }}</code> · targets: <code>{{ tp_count }}</code> · stops: <code>{{ sl_count }}</code>
+P&L: <code>{{ realized_pnl|signed }}</code> USDT · fees <code>{{ fees|money }}</code>
+{% if p.get('open_positions') %}
+Still open at end of day: <code>{{ open_positions }}</code>
+{% endif %}

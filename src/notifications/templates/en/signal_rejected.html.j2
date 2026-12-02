@@ -1,0 +1,12 @@
+{{ icon }} <b>{{ title }}</b>
+{% if symbol %}{{ symbol }}{{ (' · ' ~ side|side(lang)) if side else '' }}
+{% endif %}{{ p.message_en }}
+{% set why = p.get('detail') %}
+{% if why %}
+Detail: {{ why }}
+{% endif %}
+{% set seq = p.get('entry_seq') or 0 %}
+{% if seq|int > 1 %}
+Rung: {{ seq }} of {{ p.get('entry_total') }}
+{% endif %}
+Signal id: <code>#{{ parsed_signal_id }}</code>

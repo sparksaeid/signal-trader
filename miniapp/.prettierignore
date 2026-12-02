@@ -1,0 +1,9 @@
+# Build output and dependencies.
+dist
+node_modules
+../src/api/static/miniapp
+
+# The locale catalogues are laid out by hand: blank lines group the namespaces,
+# and a formatter would close them up into one four-hundred-line wall. They are
+# checked by `src/shared/i18n/catalogue.test.ts`, which cares about the keys.
+src/shared/i18n/locales

@@ -1,0 +1,11 @@
+{% if p.get('already') %}⛔ <b>The kill switch was already engaged.</b>{% else %}⛔ <b>Kill switch engaged.</b>{% endif %}
+
+No new trade will open. Open positions are untouched and their stops are held by the exchange.
+{% if p.get('since') %}
+Since {{ since|when }}
+{% endif %}
+{% if p.get('open_positions') %}
+You have <code>{{ open_positions }}</code> open position(s) — this command does not close them.
+{% endif %}
+
+To start again: /resume

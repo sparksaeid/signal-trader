@@ -1,0 +1,78 @@
+# TLS and the public origin, on Windows Server.
+#
+#   caddy run --config deploy\windows\Caddyfile
+#   caddy add-package github.com/caddy-dns/cloudflare     # only if using DNS-01
+#
+# Caddy rather than IIS or nginx: one binary, no service pack, and automatic
+# certificates from Let's Encrypt with nothing to renew by hand. On a box with
+# 2 GB of RAM it costs about 30 MB, which matters here.
+#
+# ONE ORIGIN, DELIBERATELY. The API, the WebSocket and the Mini App bundle are
+# all served by the same process on :8080, which is why this file has no CORS
+# configuration -- there is no cross-origin request to allow. Telegram's Mini
+# App webview requires HTTPS, and this is what provides it once the tunnel goes
+# away.
+#
+# The domain is the client's DuckDNS name, confirmed pointing at the VPS on
+# 2026-09-02. The email below is still a placeholder and needs a real one:
+# Let's Encrypt sends expiry warnings there if renewal ever stops working, and
+# a certificate that quietly stops renewing takes the Mini App down with it.
+
+{
+	email admin@example.com
+	# Uncomment to rehearse against the staging CA first. Its certificates are
+	# untrusted by browsers, which is the point: it has no rate limit worth
+	# hitting, and getting the DNS wrong five times against production earns a
+	# week-long ban.
+	# acme_ca https://acme-staging-v02.api.letsencrypt.org/directory
+}
+
+shahpasand.duckdns.org {
+	encode zstd gzip
+
+	# Telegram calls this path with a secret header; the application checks the
+	# header itself. Listed here only so it is obvious the webhook shares the
+	# origin rather than needing a second certificate.
+	reverse_proxy 127.0.0.1:8080 {
+		# The Mini App's WebSocket upgrades on this same origin. Caddy passes
+		# Upgrade/Connection through without configuration; the timeouts below
+		# are what stop it from being closed as idle mid-session.
+		flush_interval -1
+	}
+
+	header {
+		# A Mini App runs inside Telegram's webview, so it must be framable --
+		# DENY here is the single most common way to ship a blank Mini App.
+		# Telegram serves it from web.telegram.org and the native clients.
+		Content-Security-Policy "frame-ancestors https://web.telegram.org https://*.telegram.org"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		# One year, and only after the domain is confirmed working. Set too
+		# early it pins browsers to HTTPS for a host whose certificate is broken.
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	log {
+		output file C:\sst\logs\caddy.log {
+			roll_size 20MiB
+			roll_keep 5
+		}
+		# The health check runs every thirty seconds and says the same thing.
+		format filter {
+			wrap console
+			fields {
+				request>headers>Authorization delete
+				request>headers>Cookie delete
+			}
+		}
+	}
+}
+
+# NOT exposed, and that is a decision rather than an omission:
+#
+#   127.0.0.1:9090/metrics
+#
+# The scrape carries position counts, realized P&L, account labels and channel
+# names. It binds to loopback in src/observability/metrics.py and there is no
+# reverse_proxy for it here. Read it over an SSH tunnel or from the box itself.

@@ -1,0 +1,16 @@
+🚨 <b>{{ title }}</b>
+{{ symbol }} — پوزیشن باز است و حد ضرر تأییدشده ندارد.
+{% if p.get('action') == 'emergency_close' %}
+اقدام: <b>بستن اضطراری</b> پس از {{ attempts }} تلاش برای ثبت استاپ.
+{% elif p.get('action') == 'alert_only' %}
+اقدام: فقط هشدار — طبق تنظیمات پروفایل، پوزیشن بسته نشد.
+{% if p.get('remaining_qty') %}
+حجم باز: <code>{{ remaining_qty|num }}</code>
+{% endif %}
+{% elif p.get('failed') %}
+سفارش‌های حفاظتی ناموفق: {{ failed|join(' · ') }}
+{% endif %}
+{% if p.get('notes') %}
+{{ notes|join(' · ') }}
+{% endif %}
+شناسه: <code>#{{ trade_id }}</code>

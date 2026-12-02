@@ -1,0 +1,25 @@
+{% if p.get('partial') %}{{ icon }} <b>Part of a position closed</b>{% else %}{{ icon }} <b>{{ title }}</b>{% endif %}
+
+{{ symbol }} · {{ side|side(lang) }}
+{% if p.get('exit_reason') %}
+Reason: {{ exit_reason|exit_reason(lang) }}
+{% elif p.get('reason') %}
+Reason: {{ reason|exit_reason(lang) }}
+{% endif %}
+{% if p.get('avg_entry') %}
+Average entry: <code>{{ avg_entry|num }}</code>
+{% endif %}
+{% if p.get('qty') %}
+Size: <code>{{ qty|num }}</code>
+{% endif %}
+{% if 'realized_pnl' in p %}
+P&L: <code>{{ realized_pnl|signed }}</code> USDT{% if 'fees' in p %} · fees <code>{{ fees|money }}</code>{% endif %}
+
+{% endif %}
+{% if p.get('remaining_qty') %}
+Remaining: <code>{{ remaining_qty|num }}</code>
+{% endif %}
+{% if p.get('reconciled') %}
+Learned from reconciliation with the exchange, not from the order itself.
+{% endif %}
+id <code>#{{ trade_id }}</code>

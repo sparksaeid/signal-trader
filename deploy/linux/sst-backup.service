@@ -1,0 +1,11 @@
+# Nightly database backup, verified and pruned by scripts/backup.py.
+# Runs as root because it drives `docker exec` against the PostgreSQL container.
+[Unit]
+Description=Shahpasand Crypto Signal Trader -- database backup
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/sst
+ExecStart=/opt/sst/.venv/bin/python scripts/backup.py --docker sst-postgres-1 --dir /var/backups/sst

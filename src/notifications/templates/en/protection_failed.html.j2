@@ -1,0 +1,16 @@
+🚨 <b>{{ title }}</b>
+{{ symbol }} — the position is open with no confirmed stop.
+{% if p.get('action') == 'emergency_close' %}
+Action: <b>emergency close</b>, after {{ attempts }} attempts to place the stop.
+{% elif p.get('action') == 'alert_only' %}
+Action: alert only — the profile says not to close it.
+{% if p.get('remaining_qty') %}
+Open size: <code>{{ remaining_qty|num }}</code>
+{% endif %}
+{% elif p.get('failed') %}
+Failed protective orders: {{ failed|join(' · ') }}
+{% endif %}
+{% if p.get('notes') %}
+{{ notes|join(' · ') }}
+{% endif %}
+id <code>#{{ trade_id }}</code>

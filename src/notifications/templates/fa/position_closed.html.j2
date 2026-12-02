@@ -1,0 +1,25 @@
+{% if p.get('partial') %}{{ icon }} <b>بخشی از پوزیشن بسته شد</b>{% else %}{{ icon }} <b>{{ title }}</b>{% endif %}
+
+{{ symbol }} · {{ side|side(lang) }}
+{% if p.get('exit_reason') %}
+دلیل: {{ exit_reason|exit_reason(lang) }}
+{% elif p.get('reason') %}
+دلیل: {{ reason|exit_reason(lang) }}
+{% endif %}
+{% if p.get('avg_entry') %}
+میانگین ورود: <code>{{ avg_entry|num }}</code>
+{% endif %}
+{% if p.get('qty') %}
+حجم: <code>{{ qty|num }}</code>
+{% endif %}
+{% if 'realized_pnl' in p %}
+سود/زیان: <code>{{ realized_pnl|signed }}</code> USDT{% if 'fees' in p %} · کارمزد: <code>{{ fees|money }}</code>{% endif %}
+
+{% endif %}
+{% if p.get('remaining_qty') %}
+باقی‌مانده: <code>{{ remaining_qty|num }}</code>
+{% endif %}
+{% if p.get('reconciled') %}
+این را از تطبیق با صرافی فهمیدیم، نه از خود سفارش.
+{% endif %}
+شناسه: <code>#{{ trade_id }}</code>

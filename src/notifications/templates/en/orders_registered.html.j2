@@ -1,0 +1,10 @@
+{{ icon }} <b>{{ title }}</b>
+{{ symbol }} · {{ side|side(lang) }}
+Size: <code>{{ qty|num }}</code>
+Stop: <code>{{ stop|num }}</code>
+Risk: <code>{{ risk_usd|money }}</code> USDT
+Entries: <code>{{ entries }}</code> · targets: <code>{{ targets }}</code>
+Account: {{ account }} · id <code>#{{ trade_id }}</code>
+{% if p.get('warnings') %}
+⚠️ {{ warnings|map('warning', lang)|join(' · ') }}
+{% endif %}

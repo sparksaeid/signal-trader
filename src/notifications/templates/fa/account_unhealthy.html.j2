@@ -1,0 +1,9 @@
+{{ icon }} <b>{{ title }}</b>
+حساب {{ account }} — وضعیت: {{ status|health(lang) }}
+{% if p.get('error') %}
+<code>{{ error }}</code>
+{% endif %}
+{% if p.get('since') %}
+از {{ since|when }}
+{% endif %}
+تا زمانی که این حساب سالم نشود، سیگنالی روی آن اجرا نمی‌شود.

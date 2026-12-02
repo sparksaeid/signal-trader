@@ -1,0 +1,14 @@
+{{ icon }} <b>{{ title }}</b>
+{{ symbol }} · {{ side|side(lang) }}
+{% if p.get('channel') %}
+Channel: {{ channel }}
+{% endif %}
+{% if p.get('entries') %}
+Entry: <code>{{ entries|join(' / ') }}</code>
+{% endif %}
+{% if p.get('stop') %}
+Stop: <code>{{ stop|num }}</code>
+{% endif %}
+{% if p.get('targets') %}
+Targets: <code>{{ targets|join(' / ') }}</code>
+{% endif %}

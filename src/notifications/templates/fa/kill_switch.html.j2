@@ -1,0 +1,14 @@
+{% if engaged %}⛔ <b>کلید توقف فعال شد</b>{% else %}✅ <b>کلید توقف آزاد شد</b>{% endif %}
+
+{% if engaged %}
+هیچ معامله‌ی جدیدی باز نمی‌شود. پوزیشن‌های باز و حد ضررهایشان دست‌نخورده می‌مانند و همچنان مدیریت می‌شوند.
+{% if p.get('reason') %}
+دلیل: {{ reason|kill_reason(lang) }}
+{% endif %}
+{% if p.get('by') %}
+توسط: {% if by == 'owner' %}شما{% elif by == 'system' %}سیستم{% else %}{{ by }}{% endif %}
+
+{% endif %}
+{% else %}
+معامله دوباره مجاز است.
+{% endif %}

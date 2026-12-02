@@ -1,0 +1,8 @@
+{% if p.get('manual') %}{{ icon }} <b>{% if p.get('break_even') %}حد ضرر به نقطه‌ی ورود رفت{% else %}حد ضرر جابه‌جا شد{% endif %}</b>{% else %}{{ icon }} <b>{{ title }}</b>{% endif %}
+
+{{ symbol }} · {{ side|side(lang) }}
+{% if p.get('from') %}از <code>{{ p['from']|num }}</code> به <code>{{ p['to']|num }}</code>{% else %}روی <code>{{ p['to']|num }}</code>{% endif %}
+
+{% if p.get('manual') %}به درخواست شما{% else %}پس از هدف {{ tp_index }}{% if p.get('rule') %} · {{ rule|trail_rule(lang) }}{% endif %}{% endif %}
+
+شناسه: <code>#{{ trade_id }}</code>

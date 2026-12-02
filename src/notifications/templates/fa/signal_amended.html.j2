@@ -1,0 +1,7 @@
+{{ icon }} <b>{{ title }}</b>
+{{ symbol }}{% if p.get('side') %} · {{ side|side(lang) }}{% endif %}
+
+کانال پیامِ سیگنال را ویرایش کرد و معامله با آن هماهنگ شد:
+{% for change in changes %}
+· {{ change|amendment(lang) }}
+{% endfor %}

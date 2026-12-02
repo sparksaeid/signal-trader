@@ -1,0 +1,14 @@
+{{ icon }} <b>{{ title }}</b>
+{% if p.get('kind') == 'adopted_position' %}
+A position exists on the exchange that this system did not open: {{ symbol }} · {{ side|side(lang) }} · <code>{{ contracts|num }}</code>
+It counts towards the exposure limits, but it is not managed: no ladder is placed for it and the protection watchdog leaves it alone.
+{% elif p.get('kind') == 'revived_position' %}
+This trade was recorded as closed because its position briefly could not be seen on the exchange. It has been reopened: {{ symbol }} · {{ side|side(lang) }} · <code>{{ contracts|num }}</code>
+The position was still there and is managed again. The earlier "position closed" message was wrong.
+{% else %}
+{{ p.get('kind', 'unknown') }}{% if p.get('detail') %} — {{ detail }}{% endif %}
+
+{% endif %}
+{% if p.get('trade_id') %}
+id <code>#{{ trade_id }}</code>
+{% endif %}

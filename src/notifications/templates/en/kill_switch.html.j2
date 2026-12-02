@@ -1,0 +1,14 @@
+{% if engaged %}⛔ <b>Kill switch engaged</b>{% else %}✅ <b>Kill switch released</b>{% endif %}
+
+{% if engaged %}
+No new trade will open. Open positions and their stops are untouched and still managed.
+{% if p.get('reason') %}
+Reason: {{ reason|kill_reason(lang) }}
+{% endif %}
+{% if p.get('by') %}
+By: {% if by == 'owner' %}you{% elif by == 'system' %}the system{% else %}{{ by }}{% endif %}
+
+{% endif %}
+{% else %}
+Trading is allowed again.
+{% endif %}

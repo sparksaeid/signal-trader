@@ -1,0 +1,73 @@
+# ---- secrets & credentials (NEVER commit) ----
+.env
+.env.*
+!.env.example
+*.session
+*.session-journal
+*.key
+*.pem
+secrets/
+
+# ---- python ----
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+.hypothesis/
+
+# ---- node / miniapp ----
+node_modules/
+miniapp/dist/
+miniapp/.vite/
+*.tsbuildinfo
+npm-debug.log*
+.eslintcache
+
+# the built miniapp bundle is a build artifact, not source.
+# vite creates this directory; the app tolerates its absence.
+src/api/static/miniapp/
+
+# ---- tooling / editors ----
+.idea/
+.vscode/*
+!.vscode/settings.json.example
+*.swp
+.DS_Store
+Thumbs.db
+
+# Personal Claude Code overrides (may contain private paths) -- never commit.
+.claude/settings.local.json
+
+# ---- runtime output ----
+logs/
+*.log
+data/
+dumps/
+corpus/
+
+# Database dumps. Every one is a full copy of the owner's trading history and
+# their encrypted exchange credentials -- ciphertext, but ciphertext that only
+# needs SST_MASTER_KEY to stop being a secret. Never in a repository.
+backups/
+*.dump
+*.dump.partial
+
+# Generated on the Linux VPS by deploy/linux/install.sh; never leaves the box.
+deploy/linux/postgres.env
+
+# Local Spec Kit workspace metadata from the original checkout. Never share.
+.specify/local-workspace.json

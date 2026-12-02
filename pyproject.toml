@@ -1,0 +1,180 @@
+[project]
+name = "signal-trader"
+version = "1.0.0"
+description = "Signal Trader - multi-tenant Telegram signal execution for BingX and hosted MetaTrader 5."
+requires-python = ">=3.11,<3.12"
+readme = "README.md"
+
+dependencies = [
+    # --- config / runtime ---
+    "pydantic>=2.11,<3",
+    "pydantic-settings>=2.7,<3",
+    "python-dotenv>=1.0,<2",
+    "structlog>=25.1,<26",
+    "orjson>=3.10,<4",
+    # --- api ---
+    "fastapi>=0.115,<1",
+    "uvicorn[standard]>=0.34,<1",
+    "python-multipart>=0.0.20,<1",
+    "pyjwt>=2.10,<3",
+    "jinja2>=3.1,<4",
+    # --- database ---
+    "sqlalchemy[asyncio]>=2.0.36,<3",
+    "asyncpg>=0.30,<1",
+    "alembic>=1.14,<2",
+    # --- telegram ---
+    "aiogram>=3.17,<4",
+    "telethon>=1.38,<2",
+    # --- exchanges ---
+    "ccxt>=4.4.60",
+    # --- http / proxy ---
+    "httpx[socks]>=0.28,<1",
+    "aiohttp>=3.11,<4",
+    "aiohttp-socks>=0.10,<1",
+    "python-socks[asyncio]>=2.5,<3",
+    # --- llm ---
+    "google-genai>=1.0,<2",
+    # --- resilience ---
+    "tenacity>=9.0,<10",
+    "aiolimiter>=1.2,<2",
+    # --- security ---
+    "cryptography>=44.0,<47",
+    # --- observability ---
+    "prometheus-client>=0.21,<1",
+    "sentry-sdk[fastapi,sqlalchemy]>=2.20,<3",
+    "tzdata>=2026.3",
+]
+
+[project.scripts]
+sst = "src.__main__:cli"
+signal-trader = "src.__main__:cli"
+
+[project.optional-dependencies]
+# Windows-only, installed inside the Wine prefix for the hosted MT5 worker.
+bridge = ["MetaTrader5>=5.0.45; sys_platform == 'win32'"]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.9,<1",
+    "mypy>=1.14,<2",
+    "pytest>=8.3,<9",
+    "pytest-asyncio>=0.25,<2",
+    "pytest-cov>=6.0,<8",
+    "hypothesis>=6.124,<7",
+    "blockbuster>=1.5,<2",
+    "respx>=0.22,<1",
+    "aioresponses>=0.7,<1",
+    "testcontainers[postgres]>=4.9,<5",
+    "pre-commit>=4.0,<5",
+    "types-pyyaml",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src"]
+
+# ---------------------------------------------------------------- ruff
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = [".", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",    # pycodestyle
+    "F",         # pyflakes
+    "I",         # isort
+    "N",         # pep8-naming
+    "UP",        # pyupgrade
+    "B",         # bugbear
+    "C4",        # comprehensions
+    "DTZ",       # flake8-datetimez  -- naive datetimes caused real bugs in the reference
+    "T20",       # flake8-print      -- no print() in application code
+    "SIM",       # simplify
+    "TID",       # tidy-imports
+    "RUF",
+    "ASYNC",     # flake8-async      -- blocking calls in async defs
+    "S",         # bandit
+]
+ignore = [
+    "E501",    # line length is handled by the formatter
+    "B008",    # FastAPI Depends() in defaults is idiomatic
+    "S101",    # assert is fine (used for invariants + tests)
+    # This project is bilingual by requirement: deny reasons, notification
+    # templates and the Mini App's copy are written in Persian, and the risk
+    # docstrings use real mathematical notation. The confusable-character rules
+    # flag every Arabic letter and every sigma as a possible Latin homoglyph,
+    # which here is noise rather than signal.
+    "RUF001",  # ambiguous character in a string
+    "RUF002",  # ambiguous character in a docstring
+    "RUF003",  # ambiguous character in a comment
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "T20", "DTZ"]
+"scripts/**" = ["T20"]
+"alembic/**" = ["N", "T20"]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.lint.isort]
+known-first-party = ["src"]
+# With the package at the repo root, the sibling `alembic/` directory looks
+# first-party to isort. The `alembic` we import is the library.
+known-third-party = ["alembic"]
+
+# ---------------------------------------------------------------- mypy
+[tool.mypy]
+python_version = "3.11"
+mypy_path = "."
+packages = ["src"]
+plugins = ["pydantic.mypy"]
+warn_redundant_casts = true
+warn_unused_ignores = true
+warn_unreachable = true
+no_implicit_optional = true
+show_error_codes = true
+
+# The money/risk core and the exchange contract are held to a stricter bar:
+# a type error there is a financial bug.
+[[tool.mypy.overrides]]
+module = ["src.domain.*", "src.exchanges.port", "src.exchanges.models", "src.security.*"]
+disallow_untyped_defs = true
+disallow_any_generics = true
+strict_equality = true
+
+[[tool.mypy.overrides]]
+module = ["ccxt.*", "telethon.*", "aiolimiter.*", "blockbuster.*"]
+ignore_missing_imports = true
+
+# ---------------------------------------------------------------- pytest
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+# One event loop for the whole session. The database engine is session-scoped,
+# and an asyncpg connection created on one loop cannot be used from another.
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+addopts = "-q --strict-markers --strict-config"
+markers = [
+    "unit: fast, no I/O",
+    "integration: needs a database",
+    "contract: exchange adapter contract suite",
+    "corpus: deterministic regex parser corpus (CI-safe)",
+    "corpus_llm: parser corpus against a real LLM (opt-in, costs money)",
+    "live_testnet: hits a real exchange testnet (opt-in)",
+    "model_answer: what the stubbed model probe reports (ok | refuses | unreachable)",
+]
+filterwarnings = ["error::DeprecationWarning:sst.*"]
+
+[tool.coverage.run]
+source = ["src"]
+branch = true
+
+[tool.coverage.report]
+exclude_lines = ["pragma: no cover", "if TYPE_CHECKING:", "raise NotImplementedError"]

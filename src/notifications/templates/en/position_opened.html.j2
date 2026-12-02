@@ -1,0 +1,10 @@
+{{ icon }} <b>{{ title }}</b>
+{{ symbol }} · {{ side|side(lang) }}
+Average entry: <code>{{ avg_entry|num }}</code>
+Size: <code>{{ qty|num }}</code>{% if p.get('leverage') %} · leverage <code>{{ leverage }}x</code>{% endif %}
+
+{% if p.get('stop') %}
+Stop: <code>{{ stop|num }}</code>{% if not p.get('protected', True) %} ⚠️ not confirmed yet{% endif %}
+
+{% endif %}
+id <code>#{{ trade_id }}</code>

@@ -1,0 +1,15 @@
+{{ icon }} <b>{{ title }}</b>
+{{ symbol }}{% if p.get('side') %} · {{ side|side(lang) }}{% endif %}
+
+{% if p.get('reasons') %}
+{% for reason in reasons %}
+· {{ reason }}
+{% endfor %}
+{% endif %}
+{% if p.get('failed') %}
+سفارش‌های ناموفق: {{ failed|join(' · ') }}
+{% endif %}
+{% if p.get('protected') %}
+پوزیشن حد ضرر دارد؛ فقط بخشی از پله‌ها ثبت نشد.
+{% endif %}
+شناسه: <code>#{{ trade_id }}</code>

@@ -1,0 +1,8 @@
+{{ icon }} <b>{{ title }}</b>
+{{ symbol }} · {{ side|side(lang) }}
+Reason: {{ reason|deny_reason(lang) }}
+{% set why = reason|deny_explain(lang, p.get('details')) %}
+{% if why and why != (reason|deny_reason(lang)) %}
+{{ why }}
+{% endif %}
+Account: {{ account }} · id <code>#{{ trade_id }}</code>

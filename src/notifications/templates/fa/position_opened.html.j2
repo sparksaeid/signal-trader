@@ -1,0 +1,10 @@
+{{ icon }} <b>{{ title }}</b>
+{{ symbol }} · {{ side|side(lang) }}
+میانگین ورود: <code>{{ avg_entry|num }}</code>
+حجم: <code>{{ qty|num }}</code>{% if p.get('leverage') %} · اهرم: <code>{{ leverage }}x</code>{% endif %}
+
+{% if p.get('stop') %}
+حد ضرر: <code>{{ stop|num }}</code>{% if not p.get('protected', True) %} ⚠️ هنوز تأیید نشده{% endif %}
+
+{% endif %}
+شناسه: <code>#{{ trade_id }}</code>

@@ -1,0 +1,13 @@
+# 00:00 UTC is 03:30 in Tehran: the quietest hour, and the same slot the
+# Windows deployment used. Persistent, so a box that was off at midnight backs
+# up as soon as it is back.
+[Unit]
+Description=Nightly backup of the Shahpasand Crypto Signal Trader database
+
+[Timer]
+OnCalendar=*-*-* 00:00:00 UTC
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

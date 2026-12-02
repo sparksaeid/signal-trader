@@ -1,0 +1,25 @@
+# Development overlay: a public HTTPS URL for the Mini App, and a database GUI.
+#   docker compose -f docker/compose.yml -f docker/compose.dev.yml up
+services:
+  app:
+    environment:
+      APP_ENV: dev
+      LOG_FORMAT: console
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    depends_on:
+      - app
+    # Quick tunnel: no account needed. The URL changes on every restart and is
+    # printed in this container's logs -- give it to BotFather and set it as
+    # PUBLIC_BASE_URL.
+    command: tunnel --no-autoupdate --url http://app:8080
+
+  adminer:
+    image: adminer:latest
+    restart: unless-stopped
+    depends_on:
+      - postgres
+    ports:
+      - "127.0.0.1:8081:8080"

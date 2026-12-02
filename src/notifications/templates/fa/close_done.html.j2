@@ -1,0 +1,7 @@
+{% if accepted %}
+✅ <b>دستور بستن ارسال شد</b> — <code>#{{ trade_id }}</code> · حجم <code>{{ qty|num }}</code>
+نتیجه‌ی نهایی وقتی صرافی پر شدن سفارش را تأیید کند اعلام می‌شود.
+{% else %}
+⚠️ <b>بسته نشد</b> — <code>#{{ trade_id }}</code>
+{{ detail }}
+{% endif %}
