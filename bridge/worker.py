@@ -24,6 +24,13 @@ import urllib.parse
 import urllib.request
 from typing import Any
 
+# The embeddable Windows Python does not put the script's directory on
+# sys.path (python311._pth controls it), so the vendored patch next to this
+# file would otherwise be invisible and the IPC deadlock would remain.
+_HERE = os.path.dirname(os.path.abspath(__file__))
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+
 WINE_PATCH = False
 try:
     try:
