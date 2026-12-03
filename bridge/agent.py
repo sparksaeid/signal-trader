@@ -189,9 +189,9 @@ class Agent:
                 return
             self.write_config(account, prefix, provision)
 
-        if account.terminal is None:
-            self.start_terminal(account, prefix)
-            time.sleep(5)
+        # The worker's initialize(path=...) launches the terminal itself,
+        # which is also what logs it in. Starting one here first left a login
+        # dialog in front of the IPC and the worker could never get past it.
         if account.worker is None or account.worker.poll() is not None:
             self.start_worker(account, prefix, config_path)
 
