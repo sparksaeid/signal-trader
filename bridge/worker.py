@@ -383,8 +383,15 @@ def _account(account: Any) -> dict:
 
 
 def _symbols() -> list[dict]:
+    wanted = {
+        name.strip().upper()
+        for name in os.environ.get("ST_SYMBOLS", "").split(",")
+        if name.strip()
+    }
     out: list[dict] = []
     for info in mt5.symbols_get() or ():
+        if wanted and info.name.upper() not in wanted:
+            continue
         out.append(
             {
                 "symbol": info.name,

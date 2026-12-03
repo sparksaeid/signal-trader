@@ -56,6 +56,7 @@ class BridgeResultIn(ApiRequest):
     status: str
     retcode: int | None = None
     ticket: int | None = None
+    symbols: list[dict[str, Any]] | None = None
     order: int | None = None
     filled_volume: str | None = None
     price: str | None = None
