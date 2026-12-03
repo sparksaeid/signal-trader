@@ -161,6 +161,13 @@ class Agent:
             account.failures += 1
             account.next_start = now + min(5 * 2**account.failures, MAX_RESTART_BACKOFF)
 
+        # A worker that exited deleted its one-shot config on the way in. Clear
+        # it before the config check, or the restart starts a worker with no
+        # file to read (FileNotFoundError, forever).
+        if account.worker is not None and account.worker.poll() is not None:
+            print(f"link {account.link_id}: worker exited {account.worker.returncode}")
+            account.worker = None
+
         prefix = self.prefix(account)
         config_path = prefix / "worker-config.json"
         if not config_path.is_file() and (account.terminal is None or account.worker is None):
