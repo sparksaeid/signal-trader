@@ -1,5 +1,11 @@
+# Base images are configurable: some VPS networks cannot reach Docker Hub's
+# manifest endpoint but can reach a mirror. The defaults are the canonical
+# names; a deployment may pass public.ecr.aws/docker/library/... instead.
+ARG PYTHON_IMAGE=python:3.11-slim
+ARG NODE_IMAGE=node:24-slim
+
 # ---------------------------------------------------------------- miniapp
-FROM node:24-slim AS miniapp
+FROM ${NODE_IMAGE} AS miniapp
 WORKDIR /build
 COPY miniapp/package.json miniapp/package-lock.json* ./
 RUN npm ci
@@ -7,7 +13,7 @@ COPY miniapp/ ./
 RUN npm run build
 
 # ------------------------------------------------------------------- deps
-FROM python:3.11-slim AS deps
+FROM ${PYTHON_IMAGE} AS deps
 # From PyPI rather than a ghcr.io image: one registry fewer, and the GitHub
 # blob CDN is the flakiest hop some VPS networks have.
 RUN pip install --no-cache-dir "uv==0.13.1"
@@ -21,7 +27,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-install-project --no-dev
 
 # --------------------------------------------------------------- runtime
-FROM python:3.11-slim AS runtime
+FROM ${PYTHON_IMAGE} AS runtime
 COPY --from=deps /usr/local/bin/uv /usr/local/bin/uv
 
 RUN apt-get update \
