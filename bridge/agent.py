@@ -89,6 +89,7 @@ class Agent:
         self.core = os.environ["ST_CORE_URL"]
         self.token = os.environ["ST_BRIDGE_TOKEN"]
         self.root = Path(os.environ.get("MT5_ROOT", "/srv/signal-trader/mt5"))
+        self.template = Path(os.environ.get("MT5_TEMPLATE", str(self.root / "template")))
         self.terminal = os.environ.get(
             "MT5_TERMINAL", r"drive_c/Program Files/MetaTrader 5/terminal64.exe"
         )
@@ -169,6 +170,9 @@ class Agent:
             account.worker = None
 
         prefix = self.prefix(account)
+        if not prefix.exists() and self.template.is_dir():
+            print(f"link {account.link_id}: cloning prefix from {self.template}")
+            shutil.copytree(self.template, prefix, symlinks=True)
         config_path = prefix / "worker-config.json"
         if not config_path.is_file() and (account.terminal is None or account.worker is None):
             try:
