@@ -107,6 +107,18 @@ class Agent:
         signal.signal(signal.SIGTERM, self._stop)
         self.root.mkdir(parents=True, exist_ok=True)
         print(f"agent started: core={self.core} root={self.root}")
+        # A systemd restart leaves the previous Wine processes orphaned;
+        # two workers on one link fight over the same IPC and the link
+        # flaps between connected and degraded. Clear each prefix first.
+        for prefix in self.root.glob("link-*"):
+            if prefix.is_dir():
+                subprocess.run(
+                    ["wineserver", "-k"],
+                    env={**os.environ, "WINEPREFIX": str(prefix)},
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    check=False,
+                )
         while not self.stopping:
             try:
                 self.tick()
@@ -157,6 +169,8 @@ class Agent:
             return
         if account.terminal is not None and account.terminal.poll() is not None:
             print(f"link {account.link_id}: terminal exited {account.terminal.returncode}")
+            if account.worker is not None and account.worker.poll() is None:
+                account.worker.terminate()
             account.terminal = None
             account.worker = None
             account.failures += 1
