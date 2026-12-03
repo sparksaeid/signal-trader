@@ -845,6 +845,8 @@
     "telegramHint": "Connect your own Telegram account so the platform can read the channels you enable.",
     "telegramConnectedBody": "This account is connected. The platform reads only the channels you enable.",
     "phone": "Phone number",
+    "phoneHint": "Include the country code. For example +989121234567.",
+    "invalidPhone": "Enter the number with its country code, for example +989121234567.",
     "code": "Login code",
     "codeHint": "Enter the code Telegram sent to your app.",
     "password2fa": "Two-step password",

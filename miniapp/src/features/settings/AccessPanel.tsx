@@ -225,7 +225,13 @@ function TelegramSheet({ open, onClose }: { open: boolean; onClose: () => void }
   const requestCode = () => {
     start.mutate(phone, {
       onSuccess: (data) => setLoginId(data.login_id),
-      onError: (error) => toast.show({ message: why(error, t('access.failed')) }),
+      onError: (error) => {
+        const reason = error instanceof ApiError ? error.detail?.reason : undefined
+        toast.show({
+          message:
+            reason === 'invalid_phone' ? t('access.invalidPhone') : why(error, t('access.failed')),
+        })
+      },
     })
   }
 
@@ -292,11 +298,13 @@ function TelegramSheet({ open, onClose }: { open: boolean; onClose: () => void }
         ) : (
           <>
             <p className="text-fg-faint text-2xs leading-relaxed">{t('access.telegramHint')}</p>
+            <p className="text-fg-faint text-2xs leading-relaxed">{t('access.phoneHint')}</p>
             <Field
               label={t('access.phone')}
               value={phone}
               onChange={setPhone}
-              inputMode="numeric"
+              inputMode="tel"
+              placeholder="+989121234567"
             />
             <Button onClick={requestCode} disabled={!phone.trim() || start.isPending}>
               {t('access.sendCode')}

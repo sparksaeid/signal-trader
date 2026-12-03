@@ -201,10 +201,21 @@ class TelegramLoginManager:
 
 
 def _normalize_phone(value: str) -> str:
+    """Telegram wants the international form, and guessing is not allowed.
+
+    A number typed as ``0993...`` looks plausible and is silently wrong once a
+    ``+`` is prepended: Telegram answers with an error the owner cannot act on.
+    ``00`` is the one local convention that is unambiguous, so it is converted;
+    everything else must already start with ``+`` or is refused with a reason
+    the UI can explain.
+    """
     cleaned = "".join(ch for ch in value.strip() if ch.isdigit() or ch == "+")
-    if not cleaned.startswith("+"):
-        cleaned = "+" + cleaned
-    if len(cleaned) < 8 or len(cleaned) > 20:
+    if cleaned.startswith("00"):
+        cleaned = "+" + cleaned[2:]
+    if cleaned.count("+") != 1 or not cleaned.startswith("+"):
+        raise LoginError("invalid_phone")
+    digits = cleaned[1:]
+    if not digits.isdigit() or not 6 <= len(digits) <= 15:
         raise LoginError("invalid_phone")
     return cleaned
 

@@ -41,7 +41,7 @@ export function Field({
   placeholder?: string
   /** A credential: hidden, and with every helpful keyboard behaviour off. */
   secret?: boolean
-  inputMode?: 'text' | 'numeric'
+  inputMode?: 'text' | 'numeric' | 'tel'
   autoFocus?: boolean
   disabled?: boolean
   className?: string

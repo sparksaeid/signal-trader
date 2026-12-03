@@ -179,3 +179,21 @@ async def test_a_phone_number_that_cannot_be_right_is_refused(
         await manager.start(owner_id=7, phone="123")
     assert refused.value.reason == "invalid_phone"
     assert fake == []
+
+
+async def test_a_local_number_without_a_country_code_is_refused(
+    settings, fake: list[FakeClient]
+) -> None:
+    """The regression this test exists for: prepending a plus to 0993... sends
+    Telegram a number in no country and the owner sees only 'Telegram error'."""
+    manager = TelegramLoginManager(settings)
+    with pytest.raises(LoginError) as refused:
+        await manager.start(owner_id=7, phone="09933249154")
+    assert refused.value.reason == "invalid_phone"
+    assert fake == []
+
+
+async def test_the_international_00_prefix_is_accepted(settings, fake: list[FakeClient]) -> None:
+    manager = TelegramLoginManager(settings)
+    await manager.start(owner_id=7, phone="00989933249154")
+    assert fake[0].codes_sent == ["+989933249154"]
