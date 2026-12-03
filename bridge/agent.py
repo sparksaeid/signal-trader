@@ -58,7 +58,6 @@ def _post(base: str, token: str, path: str, body: dict) -> object:
         return json.loads(response.read() or b"null")
 
 
-@dataclass
 def _drain(proc: subprocess.Popen[bytes], path: Path) -> None:
     """Copy a child's output to a file without giving it a file handle."""
     if proc.stdout is None:  # pragma: no cover - PIPE was requested
@@ -69,6 +68,7 @@ def _drain(proc: subprocess.Popen[bytes], path: Path) -> None:
             log.flush()
 
 
+@dataclass
 class Account:
     link_id: int
     label: str
