@@ -66,7 +66,7 @@ BASE_URLS: dict[str, str] = {
 DEFAULT_MODELS: dict[str, str] = {
     "groq": "openai/gpt-oss-120b",
     "openrouter": "nvidia/nemotron-3-super-120b-a12b:free",
-    "gemini": "gemini-2.0-flash",
+    "gemini": "gemini-3.5-flash-lite",
     "ollama": "llama3.1",
 }
 
