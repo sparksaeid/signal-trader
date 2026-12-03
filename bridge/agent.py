@@ -256,7 +256,8 @@ class Agent:
             "ST_CONFIG": "Z:" + str(config_path).replace("/", "\\"),
             "ST_CORE_URL": self.core,
             "ST_BRIDGE_TOKEN": self.token,
-            "ST_SYMBOLS": os.environ.get("MT5_SYMBOLS", ""),
+            "ST_SYMBOLS": os.environ.get("ST_SYMBOLS")
+            or os.environ.get("MT5_SYMBOLS", ""),
             "PYTHONUNBUFFERED": "1",
         }
         args = [
