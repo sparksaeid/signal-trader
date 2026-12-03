@@ -49,13 +49,15 @@
     "Bridge agent and MetaTrader5 worker; Wine host documented in bridge/README.md",
     "Docker/Compose, CI, seed script, README, RUNBOOK, .env.example, NOTICE, editorconfig and gitleaks policy",
     "Unit and integration suites, frontend suite, ruff/mypy and a clean-database migration run",
-    "BingX demo acceptance attested by the owner on 2026-12-03 (trade ids and screenshots kept outside the repository)"
+    "BingX demo acceptance attested by the owner on 2026-12-03 (trade ids and screenshots kept outside the repository)",
+    "Docker image built and the API run against a fresh PostgreSQL; the smoke found and fixed the ownerless-factory readiness bug"
   ],
   "in_progress": [
     "Manual acceptance: Telegram login, hosted MT5 on Aron Groups, restore",
-    "CI image build once a runner with Docker Hub access picks up the tag"
+    "CI rebuild of the image on a runner with Docker Hub access"
   ],
   "known_issues": [
+    "The final Docker rebuild is blocked by a Docker Hub manifest 403 in this environment; the CI docker job builds the tagged tree.",
     "The Wine agent/worker is written but has not run against a real MetaTrader 5 terminal; that is a manual gate.",
     "Telegram login is unit-tested against a fake client; a real phone + code + 2FA round trip is a manual gate.",
     "alembic check reports enum-value CHECK constraints that the database enforces but model metadata does not declare; the migration-parity test ignores constraint diffs by design.",

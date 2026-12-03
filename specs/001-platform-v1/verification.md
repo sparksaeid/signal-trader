@@ -15,7 +15,8 @@
 | Alembic upgrade | `alembic upgrade head` on empty PostgreSQL | pass | revision `a1b2c3d4e5f6` from a dropped and recreated database |
 | Frontend typecheck | `npm run build` (`tsc -b`) | pass | |
 | Frontend tests | `npm test` | pass | 27 files, 355 cases |
-| Docker image | `docker build -f docker/Dockerfile .` | blocked | Docker Hub returns 403 in this environment; the CI `docker` job builds the same file |
+| Docker image | `docker build -f docker/Dockerfile .` | partial | image built (639MB) and the app ran; the final rebuild is blocked by a Docker Hub 403 in this environment, so CI's `docker` job builds the tagged tree |
+| Readiness smoke | app against a fresh PostgreSQL from `alembic upgrade head` + `scripts/seed.py` | pass | `/api/v1/health/ready` returned 200, `database.ok=true`, no missing env |
 | Bridge worker | manual on a Wine host | pending | needs a prepared MT5 prefix and an Aron demo account |
 
 ### What the suite pins down
@@ -120,9 +121,16 @@ read at startup.
 
 ## Known limits at this checkpoint
 
-- The Docker image could not be built in this environment: the registry proxy
-  answers 403 for Docker Hub manifests. The Dockerfile itself has no local
-  dependency; the CI workflow builds it on every push.
+- The Docker image built and the application ran against a fresh database, but
+  a rebuild of the final tree is blocked by a Docker Hub manifest 403 in this
+  environment. The CI `docker` job builds the same Dockerfile; the readiness
+  fix below was verified by running the tree directly.
+- **The Docker smoke found a bug the test suite could not.** `/health/ready`
+  opened a transaction on the ownerless root factory and returned 503 with
+  `this unit-of-work factory is not bound to an owner` on every probe. Tests
+  passed because their app is wired to a tenant-bound factory. It now uses
+  `read_unscoped()`, reports account and provider counts instead of tenant
+  labels, and the probe returns 200 on a fresh database.
 - The Wine agent and worker are written but not exercised here; the real
   terminal path is a manual gate and stays open.
 - The in-terminal worker is Windows-only and is deliberately absent from the
