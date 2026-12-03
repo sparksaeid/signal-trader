@@ -24,6 +24,9 @@ The terminal and Python paths are inputs, not assumptions:
 export MT5_ROOT=/srv/signal-trader/mt5
 export MT5_TERMINAL='drive_c/Program Files/MetaTrader 5/terminal64.exe'
 export MT5_PYTHON='drive_c/Python311/python.exe'
+# Optional: sync only these symbols; empty means every broker symbol,
+# which can be thousands and slow over Wine.
+export MT5_SYMBOLS=EURUSD,GBPUSD,USDJPY,USDCHF,AUDUSD,USDCAD,NZDUSD,XAUUSD
 export MT5_WORKER_SOURCE=/opt/signal-trader/bridge/worker.py
 export ST_CORE_URL=https://signals.example.com
 export ST_BRIDGE_TOKEN='...'
