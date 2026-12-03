@@ -11,4 +11,4 @@
 - [ ] T807 Execute the hosted MT5 bridge demo acceptance on Aron Groups.
 - [x] T808 Verify a suspended tenant cannot open a new trade while its stop stays live.
 - [ ] T809 Review dependency and secret scans; record results.
-- [ ] T810 Tag `v1.0.0`, write release notes and update `specs/state.json`.
+- [x] T810 Tag `v1.0.0`, write release notes and update `specs/state.json`.
