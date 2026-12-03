@@ -44,6 +44,7 @@ import type {
   Route,
   SignalSummary,
   SubscriptionState,
+  SubscriptionPlan,
   SystemState,
   TelegramSession,
   TradeDetail,
@@ -997,8 +998,7 @@ export function useVerifyTelegramLogin() {
 export function useDisconnectTelegram() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: () =>
-      api<void>('/api/v1/telegram/session', { method: 'DELETE' }),
+    mutationFn: () => api<void>('/api/v1/telegram/session', { method: 'DELETE' }),
     onSettled: () => {
       void client.invalidateQueries({ queryKey: ['telegram-session'] })
     },
@@ -1027,5 +1027,37 @@ export function useAdminUsers() {
     queryFn: () => api<AdminUser[]>('/api/v1/admin/users'),
     staleTime: 10_000,
     retry: false,
+  })
+}
+
+export function useAdminPlans() {
+  return useQuery({
+    queryKey: ['admin-plans'],
+    queryFn: () => api<SubscriptionPlan[]>('/api/v1/admin/plans'),
+    staleTime: 60_000,
+    retry: false,
+  })
+}
+
+export interface AdminSubscriptionChange {
+  owner_id: number
+  plan_code: string
+  action: 'GRANT' | 'EXTEND' | 'SUSPEND' | 'REACTIVATE' | 'CANCEL'
+}
+
+export function useAdminChangeSubscription() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (body: AdminSubscriptionChange) =>
+      api<SubscriptionState>('/api/v1/admin/subscriptions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+    onSuccess: () => {
+      // The admin list carries the plan and its end date; the subscription
+      // panel carries the acting admin's own entitlements and is untouched.
+      void client.invalidateQueries({ queryKey: ['admin-users'] })
+    },
   })
 }

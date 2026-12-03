@@ -867,7 +867,16 @@
     "live": "Live",
     "save": "Save",
     "saved": "Saved",
-    "failed": "Could not complete that"
+    "failed": "Could not complete that",
+    "admin": "Admin",
+    "users": "Users",
+    "noUsers": "No users yet",
+    "noPlan": "No plan",
+    "grant": "Grant {{plan}}",
+    "extend": "Extend {{plan}}",
+    "suspend": "Suspend",
+    "reactivate": "Reactivate",
+    "updated": "Subscription updated"
   },
   "outside": {
     "title": "Open this inside Telegram",

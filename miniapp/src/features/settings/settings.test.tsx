@@ -16,7 +16,16 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { CHANNELS, NOTIFICATION_PREFS, PROFILES, READY, drawScreen } from '@/test/server'
+import {
+  ADMIN_ME,
+  ADMIN_PLANS,
+  ADMIN_USERS,
+  CHANNELS,
+  NOTIFICATION_PREFS,
+  PROFILES,
+  READY,
+  drawScreen,
+} from '@/test/server'
 import * as telegram from '@/shared/telegram'
 import { SettingsScreen } from '@/features/settings/SettingsScreen'
 import { GATES } from '@/features/settings/gates'
@@ -57,7 +66,14 @@ function captureFetch(status = 200) {
       })
     }
     if (init.method === undefined || init.method === 'GET') {
-      return new Response(JSON.stringify(PROFILES), {
+      // Admin screens read their own lists; answering them with risk profiles
+      // crashes the sheet and turns a real assertion into a false positive.
+      const body = href.includes('/admin/users')
+        ? ADMIN_USERS
+        : href.includes('/admin/plans')
+          ? ADMIN_PLANS
+          : PROFILES
+      return new Response(JSON.stringify(body), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
       })
@@ -690,7 +706,11 @@ describe('the parallel switch', () => {
     await open(/دروازه‌ها/)
     const sheet = panel()
 
-    fireEvent.click(within(sheet).getByText(/دوم باز/).closest('button') as HTMLElement)
+    fireEvent.click(
+      within(sheet)
+        .getByText(/دوم باز/)
+        .closest('button') as HTMLElement,
+    )
 
     expect(
       calls.some((call) => call.init.method === 'PATCH'),
@@ -710,5 +730,40 @@ describe('the parallel switch', () => {
       { timeout: 4000 },
     )
     expect(JSON.parse(String(patch.init.body)).allow_parallel_same_symbol).toBe(true)
+  })
+})
+
+describe('the admin surface', () => {
+  it('does not appear for a subscriber', () => {
+    draw()
+
+    expect(screen.queryByRole('button', { name: /مدیریت کاربران/ })).toBeNull()
+  })
+
+  it('lists users and grants a plan without touching SQL', async () => {
+    const calls = captureFetch()
+    draw({ me: ADMIN_ME })
+
+    fireEvent.click(screen.getByRole('button', { name: /مدیریت کاربران/ }))
+    const sheet = await screen.findByRole('dialog')
+
+    expect(within(sheet).getByText('Sara')).toBeInTheDocument()
+    fireEvent.click(within(sheet).getByText('Sara'))
+
+    fireEvent.click(within(sheet).getByRole('button', { name: /فعال‌سازی/ }))
+
+    const post = await waitFor(() => {
+      const found = calls.find(
+        (call) => call.url.includes('/admin/subscriptions') && call.init.method === 'POST',
+      )
+      expect(found, 'granting must reach the admin route').toBeDefined()
+      return found!
+    })
+
+    expect(JSON.parse(String(post.init.body))).toMatchObject({
+      owner_id: 2,
+      plan_code: 'monthly',
+      action: 'GRANT',
+    })
   })
 })

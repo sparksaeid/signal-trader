@@ -32,13 +32,16 @@ import { type EnumCatalogue, enumKeys } from '@/shared/api/enums'
 import { keys } from '@/shared/api/queries'
 import type {
   Account,
+  AdminUser,
   Channel,
+  Me,
   Page,
   Report,
   SignalSummary,
   NotificationPrefs,
   OwnerDefaults,
   RiskProfile,
+  SubscriptionPlan,
   VenueList,
   Route,
   SystemState,
@@ -785,7 +788,75 @@ export interface Seed {
   ready: ReadyResponse
   notifications: NotificationPrefs
   defaults: OwnerDefaults
+  me: Me
+  adminUsers: AdminUser[]
+  adminPlans: SubscriptionPlan[]
 }
+
+/**
+ * The signed-in owner. `role` is what the admin sheet keys off, and the server
+ * is the authority on it -- the same fact `AdminDep` re-checks per request.
+ */
+export const ME: Me = {
+  owner: {
+    id: 1,
+    telegram_user_id: 8830977880,
+    first_name: 'Saeid',
+    username: 'saeid',
+    language: 'en',
+    timezone: 'UTC',
+    role: 'user',
+    status: 'active',
+  },
+  entitlements: {
+    status: 'active',
+    period_end: new Date(Date.now() + 20 * 86_400_000).toISOString(),
+    max_accounts: 2,
+    max_channels: 10,
+    can_trade: true,
+    can_read: true,
+    days_remaining: 20,
+  },
+}
+
+export const ADMIN_ME: Me = {
+  ...ME,
+  owner: { ...ME.owner, id: 9, telegram_user_id: 8830977881, role: 'admin' },
+}
+
+export const ADMIN_USERS: AdminUser[] = [
+  {
+    owner: {
+      id: 2,
+      telegram_user_id: 555000111,
+      first_name: 'Sara',
+      username: 'sara',
+      language: 'en',
+      timezone: 'UTC',
+      role: 'user',
+      status: 'active',
+    },
+    subscription_status: null,
+    subscription_end: null,
+    plan_code: null,
+    session_status: null,
+  },
+]
+
+export const ADMIN_PLANS: SubscriptionPlan[] = [
+  {
+    id: 2,
+    code: 'monthly',
+    name_fa: 'Mahaneh',
+    name_en: 'Monthly',
+    duration_days: 30,
+    price_usd: '29',
+    max_accounts: 2,
+    max_channels: 10,
+    is_trial: false,
+    is_active: true,
+  },
+]
 
 /**
  * Render a screen with the server's answers already cached.
@@ -811,6 +882,9 @@ export function drawScreen(node: ReactNode, overrides: Partial<Seed> = {}) {
   client.setQueryData(keys.ready, overrides.ready ?? READY)
   client.setQueryData(keys.notifications, overrides.notifications ?? NOTIFICATION_PREFS)
   client.setQueryData(keys.defaults, overrides.defaults ?? DEFAULTS)
+  client.setQueryData(['me'], overrides.me ?? ME)
+  client.setQueryData(['admin-users'], overrides.adminUsers ?? ADMIN_USERS)
+  client.setQueryData(['admin-plans'], overrides.adminPlans ?? ADMIN_PLANS)
   for (const range of ['today', '7d', '30d', '90d']) {
     client.setQueryData(keys.report(range), REPORT)
   }

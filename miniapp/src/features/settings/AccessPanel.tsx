@@ -22,6 +22,9 @@ import {
   useAccounts,
   useAddAccount,
   useAddTelegramChannel,
+  useAdminChangeSubscription,
+  useAdminPlans,
+  useAdminUsers,
   useChannels,
   useDisconnectTelegram,
   useMe,
@@ -47,7 +50,11 @@ export function AccessPanel() {
   const channels = useChannels()
   const profiles = useRiskProfiles()
 
-  const [sheet, setSheet] = useState<'telegram' | 'mt5' | 'channels' | 'subscription' | null>(null)
+  const [sheet, setSheet] = useState<
+    'telegram' | 'mt5' | 'channels' | 'subscription' | 'admin' | null
+  >(null)
+
+  const isAdmin = me.data?.owner.role === 'admin'
 
   const connected = session.data?.status === 'connected'
   const hasAccount = (accounts.data ?? []).some(
@@ -58,12 +65,10 @@ export function AccessPanel() {
   const canTrade =
     subscription.data?.entitlements?.can_trade ?? me.data?.entitlements?.can_trade ?? true
   const days =
-    subscription.data?.entitlements?.days_remaining ??
-    me.data?.entitlements?.days_remaining ??
-    0
+    subscription.data?.entitlements?.days_remaining ?? me.data?.entitlements?.days_remaining ?? 0
   const planName = subscription.data?.plan
     ? subscription.data.plan.name_en
-    : subscription.data?.status ?? '—'
+    : (subscription.data?.status ?? '—')
 
   return (
     <>
@@ -84,7 +89,11 @@ export function AccessPanel() {
           <CheckRow
             ok={connected}
             label={t('access.telegram')}
-            detail={connected ? session.data?.phone_masked ?? t('access.connected') : t('access.notConnected')}
+            detail={
+              connected
+                ? (session.data?.phone_masked ?? t('access.connected'))
+                : t('access.notConnected')
+            }
             action={t('access.manage')}
             onClick={() => setSheet('telegram')}
           />
@@ -114,9 +123,18 @@ export function AccessPanel() {
         <div className="border-line/60 mt-3 border-t pt-3">
           <Row
             label={t('access.subscription')}
-            value={canTrade ? `${planName} · ${t('access.daysLeft', { n: days })}` : t('access.expired')}
+            value={
+              canTrade ? `${planName} · ${t('access.daysLeft', { n: days })}` : t('access.expired')
+            }
             onClick={() => setSheet('subscription')}
           />
+          {isAdmin && (
+            <Row
+              label={t('access.admin')}
+              value={t('access.users')}
+              onClick={() => setSheet('admin')}
+            />
+          )}
         </div>
 
         {!canTrade && (
@@ -132,7 +150,12 @@ export function AccessPanel() {
         connected={connected}
       />
       <Mt5Sheet open={sheet === 'mt5'} onClose={() => setSheet(null)} />
-      <Sheet open={sheet === 'subscription'} onClose={() => setSheet(null)} title={t('access.subscription')}>
+      <AdminSheet open={sheet === 'admin'} onClose={() => setSheet(null)} />
+      <Sheet
+        open={sheet === 'subscription'}
+        onClose={() => setSheet(null)}
+        title={t('access.subscription')}
+      >
         <div className="space-y-3 px-1 pb-4">
           <Row label={t('access.status')} value={subscription.data?.status ?? '—'} />
           <Row
@@ -255,7 +278,12 @@ function TelegramSheet({ open, onClose }: { open: boolean; onClose: () => void }
             <p className="text-fg-faint text-2xs leading-relaxed">{t('access.codeHint')}</p>
             <Field label={t('access.code')} value={code} onChange={setCode} inputMode="numeric" />
             {needsPassword && (
-              <Field label={t('access.password2fa')} value={password} onChange={setPassword} secret />
+              <Field
+                label={t('access.password2fa')}
+                value={password}
+                onChange={setPassword}
+                secret
+              />
             )}
             <Button onClick={submit} disabled={!code.trim() || verify.isPending}>
               {t('access.verify')}
@@ -264,7 +292,12 @@ function TelegramSheet({ open, onClose }: { open: boolean; onClose: () => void }
         ) : (
           <>
             <p className="text-fg-faint text-2xs leading-relaxed">{t('access.telegramHint')}</p>
-            <Field label={t('access.phone')} value={phone} onChange={setPhone} inputMode="numeric" />
+            <Field
+              label={t('access.phone')}
+              value={phone}
+              onChange={setPhone}
+              inputMode="numeric"
+            />
             <Button onClick={requestCode} disabled={!phone.trim() || start.isPending}>
               {t('access.sendCode')}
             </Button>
@@ -305,7 +338,9 @@ function ChannelsSheet({
               className="border-line/60 flex items-center justify-between gap-3 border-b py-2 last:border-0"
             >
               <div className="min-w-0">
-                <p className="truncate text-sm">{dialog.title ?? dialog.username ?? dialog.tg_chat_id}</p>
+                <p className="truncate text-sm">
+                  {dialog.title ?? dialog.username ?? dialog.tg_chat_id}
+                </p>
                 <p className="text-fg-faint truncate text-2xs">
                   {dialog.username ? `@${dialog.username}` : t('access.private')}
                 </p>
@@ -400,6 +435,119 @@ function Mt5Sheet({ open, onClose }: { open: boolean; onClose: () => void }) {
         >
           {t('access.save')}
         </Button>
+      </div>
+    </Sheet>
+  )
+}
+
+/**
+ * Manual activation, for the operator.
+ *
+ * v1 has no payment gateway, so the admin is the gateway: they find the user,
+ * grant or extend a plan, and can suspend an account without touching SQL. The
+ * panel is deliberately not a sixth tab -- the five-tab shape is the product --
+ * and it is rendered only when the server said this account is an admin, which
+ * is the same fact `AdminDep` re-checks on every request.
+ */
+function AdminSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t } = useTranslation()
+  const toast = useToast()
+  const users = useAdminUsers()
+  const plans = useAdminPlans()
+  const change = useAdminChangeSubscription()
+  const [expanded, setExpanded] = useState<number | null>(null)
+
+  const apply = (
+    ownerId: number,
+    planCode: string,
+    action: 'GRANT' | 'EXTEND' | 'SUSPEND' | 'REACTIVATE',
+  ) => {
+    change.mutate(
+      { owner_id: ownerId, plan_code: planCode, action },
+      {
+        onSuccess: () => toast.success(t('access.updated')),
+        onError: (error) => toast.show({ message: why(error, t('access.failed')) }),
+      },
+    )
+  }
+
+  const paidPlans = (plans.data ?? []).filter((plan) => plan.is_active && !plan.is_trial)
+
+  return (
+    <Sheet open={open} onClose={onClose} title={t('access.admin')}>
+      <div className="space-y-2 px-1 pb-4">
+        {users.isLoading ? (
+          <Skeleton height={120} />
+        ) : (users.data ?? []).length === 0 ? (
+          <p className="text-fg-faint text-sm">{t('access.noUsers')}</p>
+        ) : (
+          (users.data ?? []).map((user) => {
+            const isOpen = expanded === user.owner.id
+            const planCode = user.plan_code
+            return (
+              <div key={user.owner.id} className="border-line/60 border-b py-2 last:border-0">
+                <button
+                  type="button"
+                  className="hover:bg-surface-2 flex w-full items-center justify-between gap-2 rounded-lg px-1 py-1 text-start transition-colors"
+                  onClick={() => setExpanded(isOpen ? null : user.owner.id)}
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm">
+                      {user.owner.first_name || user.owner.username || `#${user.owner.id}`}
+                    </span>
+                    <span className="text-fg-faint block truncate text-2xs">
+                      {user.plan_code
+                        ? `${user.plan_code} · ${user.subscription_status ?? '—'}`
+                        : t('access.noPlan')}
+                    </span>
+                  </span>
+                  <span className="text-fg-faint text-2xs">
+                    {user.subscription_end?.slice(0, 10) ?? '—'}
+                  </span>
+                </button>
+
+                {isOpen && (
+                  <div className="mt-2 flex flex-wrap gap-2 px-1">
+                    {paidPlans.map((plan) => (
+                      <Button
+                        key={plan.code}
+                        size="sm"
+                        variant="secondary"
+                        disabled={change.isPending}
+                        onClick={() =>
+                          apply(user.owner.id, plan.code, user.plan_code ? 'EXTEND' : 'GRANT')
+                        }
+                      >
+                        {t(user.plan_code ? 'access.extend' : 'access.grant', {
+                          plan: plan.name_en,
+                        })}
+                      </Button>
+                    ))}
+                    {planCode && user.subscription_status !== 'suspended' && (
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        disabled={change.isPending}
+                        onClick={() => apply(user.owner.id, planCode, 'SUSPEND')}
+                      >
+                        {t('access.suspend')}
+                      </Button>
+                    )}
+                    {planCode && user.subscription_status === 'suspended' && (
+                      <Button
+                        size="sm"
+                        disabled={change.isPending}
+                        onClick={() => apply(user.owner.id, planCode, 'REACTIVATE')}
+                      >
+                        {t('access.reactivate')}
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )
+          })
+        )}
       </div>
     </Sheet>
   )

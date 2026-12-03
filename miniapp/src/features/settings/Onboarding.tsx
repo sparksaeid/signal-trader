@@ -55,13 +55,15 @@ function why(error: unknown, fallback: string): string {
 // ---------------------------------------------------------------- accounts
 
 /**
- * Venues the Mini App does not offer, though the system supports them.
+ * Venues the Mini App does not offer in this sheet, though the system supports
+ * them.
  *
- * `paper` only, and only for now. It is a real adapter with real tests and the
- * scripts can still reach it; what it is not is something to explain to
- * somebody in the middle of connecting their first exchange key.
+ * `paper` because it is a test adapter, and `mt5` because a hosted terminal
+ * takes a login, a trading password and a server -- not API keys. The MT5
+ * account form lives in the access panel, where the credential is encrypted
+ * with row-bound AAD and the bridge provisions the terminal.
  */
-const HIDDEN_VENUES = new Set(['paper'])
+const HIDDEN_VENUES = new Set(['paper', 'mt5'])
 
 export function AddAccountSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const c = useCopy()
