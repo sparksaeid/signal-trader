@@ -196,6 +196,9 @@ class Agent:
         target = prefix / "drive_c" / "signal-trader" / "worker.py"
         if self.worker_source.is_file():
             shutil.copy2(self.worker_source, target)
+        patch_source = self.worker_source.with_name("wine_mt5_patch.py")
+        if patch_source.is_file():
+            shutil.copy2(patch_source, target.parent / "wine_mt5_patch.py")
         terminal_win = (
             self.terminal.replace("drive_c/", "C:/").replace("/", "\\")
             if self.terminal.startswith("drive_c/")

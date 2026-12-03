@@ -25,6 +25,12 @@ import urllib.request
 from typing import Any
 
 try:
+    try:
+        # Must be imported before MetaTrader5: it hooks the extension's
+        # ReadFile so the Wine IPC handshake can leave STATUS_INITIALIZING.
+        import wine_mt5_patch  # noqa: F401
+    except Exception:  # pragma: no cover - native Windows or an old prefix
+        pass
     import MetaTrader5 as mt5
 except Exception as exc:  # pragma: no cover - only on a misconfigured prefix
     print(f"MetaTrader5 package is not available: {exc}", file=sys.stderr)
