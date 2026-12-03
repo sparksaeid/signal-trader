@@ -24,13 +24,16 @@ import urllib.parse
 import urllib.request
 from typing import Any
 
+WINE_PATCH = False
 try:
     try:
         # Must be imported before MetaTrader5: it hooks the extension's
         # ReadFile so the Wine IPC handshake can leave STATUS_INITIALIZING.
         import wine_mt5_patch  # noqa: F401
-    except Exception:  # pragma: no cover - native Windows or an old prefix
-        pass
+
+        WINE_PATCH = True
+    except Exception as exc:  # pragma: no cover - native Windows or an old prefix
+        print(f"wine ipc patch unavailable: {exc}", file=sys.stderr)
     import MetaTrader5 as mt5
 except Exception as exc:  # pragma: no cover - only on a misconfigured prefix
     print(f"MetaTrader5 package is not available: {exc}", file=sys.stderr)
@@ -120,6 +123,7 @@ def _initialize(config: dict) -> None:
         "timeout": 60_000,
     }
     terminal = config.get("terminal")
+    print(f"initialize: wine_patch={WINE_PATCH} terminal={terminal!r}", flush=True)
     ok = mt5.initialize(terminal, **kwargs) if terminal else mt5.initialize(**kwargs)
     if not ok:
         raise SystemExit(f"mt5.initialize failed: {mt5.last_error()}")
