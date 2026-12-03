@@ -106,7 +106,7 @@ class Mt5Adapter:
                 raise ExchangeUnavailableError("the bridge link no longer exists")
             if link.status.value == "revoked":
                 raise ExchangeUnavailableError("the bridge link is revoked")
-            self._load_specs(link)
+        await self.load_markets()
         self._started = True
 
     async def close(self) -> None:
@@ -138,6 +138,21 @@ class Mt5Adapter:
             self._specs[name.upper()] = spec
 
     async def load_markets(self, *, reload: bool = False) -> None:
+        async with self._uow.read_only() as uow:
+            link = await uow.mt5_links.get(self._link_id)
+            symbols = list(link.symbols_snapshot) if link and link.symbols_snapshot else []
+        if not symbols:
+            # Nothing has populated symbols_snapshot yet; ask the terminal
+            # once and persist the answer. Without specs a signal cannot be
+            # sized, so this is the difference between connected and usable.
+            status, result = await self._command("sync_symbols", {})
+            if status != "ok":
+                raise ExchangeUnavailableError(f"MT5 symbol sync failed: {result}")
+            symbols = list(result.get("symbols") or [])
+            async with self._uow() as uow:
+                link = await uow.mt5_links.get_for_update(self._link_id)
+                if link is not None:
+                    link.symbols_snapshot = symbols
         async with self._uow.read_only() as uow:
             link = await uow.mt5_links.get(self._link_id)
             if link is not None:

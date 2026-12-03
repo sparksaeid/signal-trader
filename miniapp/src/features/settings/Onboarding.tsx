@@ -153,7 +153,11 @@ export function AddAccountSheet({ open, onClose }: { open: boolean; onClose: () 
       title={c.t('settings.addAccount.title')}
       footer={
         <Button block variant="primary" disabled={!complete || add.isPending} onClick={submit}>
-          {add.isPending ? c.t('settings.addAccount.checking') : c.t('settings.addAccount.submit')}
+          {add.isPending
+            ? isMt5
+              ? c.t('settings.addAccount.connecting')
+              : c.t('settings.addAccount.checking')
+            : c.t('settings.addAccount.submit')}
         </Button>
       }
     >

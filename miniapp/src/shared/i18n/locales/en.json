@@ -425,6 +425,7 @@
       "apiKey": "API key",
       "apiSecret": "API secret",
       "checking": "Checking with the exchange…",
+      "connecting": "Connecting to the broker…",
       "demoFirst": "Start with the demo environment. Same keys, no real money.",
       "environment": "Environment",
       "label": "Account name",
