@@ -99,7 +99,9 @@ def build_adapter(
 
     if account.exchange_code is ExchangeCode.MT5:
         if uow_factory is None or link is None:
-            raise AccountNotFoundError("an MT5 account needs its bridge link and a tenant unit of work")
+            raise AccountNotFoundError(
+                "an MT5 account needs its bridge link and a tenant unit of work"
+            )
         return Mt5Adapter(
             settings=settings,
             uow_factory=uow_factory,

@@ -1,0 +1,45 @@
+# gitleaks configuration.
+#
+# The default rules already catch a Telegram bot token, an AWS key and a PEM
+# private key. Two additions are specific to this product:
+#
+# * a Telethon session string is a full account credential even though it does
+#   not look like one -- it is base64, hundreds of characters long, and starts
+#   with the API id encoded as "1".
+# * the hosted MT5 bridge token is a deployment secret, and the same value must
+#   never appear in a Compose file, a script or a test.
+#
+# The allowlist is deliberately narrow: only the fixtures under tests/, whose
+# values are fake by construction and are documented as such. Everything else,
+# including examples, is scanned.
+
+title = "Signal Trader"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "telethon-session-string"
+description = "A Telethon session string is a live Telegram account credential."
+regex = '''\b1[A-Za-z0-9+/=_-]{300,}\b'''
+keywords = ["session"]
+tags = ["telegram", "credential"]
+
+[[rules]]
+id = "mt5-bridge-token"
+description = "The hosted MT5 bridge token must never be committed."
+regex = '''(?i)BRIDGE_TOKEN\s*=\s*["']?[A-Za-z0-9_\-]{16,}'''
+tags = ["mt5", "credential"]
+
+[allowlist]
+description = "Test fixtures use obviously fake values and must stay readable."
+paths = [
+  '''tests/''',
+  '''miniapp/src/test/''',
+]
+regexTarget = "match"
+regexes = [
+  '''AAExampleTokenForTestsOnlyNotReal''',
+  '''a-test-signing-secret-long-enough-to-be-realistic''',
+  '''bridge-test-secret''',
+]

@@ -166,7 +166,9 @@ class TelegramLoginManager:
             session_string = StringSession.save(pending.client.session)
             await self._drop(login_id)
             log.info("telegram.login_succeeded", owner_id=owner_id)
-            return LoginResult(status="CONNECTED", phone=pending.phone, session_string=session_string)
+            return LoginResult(
+                status="CONNECTED", phone=pending.phone, session_string=session_string
+            )
 
     async def cancel(self, *, owner_id: int) -> None:
         async with self._lock:

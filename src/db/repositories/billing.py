@@ -69,7 +69,9 @@ class SubscriptionRepository(OwnerScopedRepository):
         """The live row, if any. Expiry is evaluated by the service, not here."""
         stmt = (
             self.scoped()
-            .where(Subscription.status.in_((SubscriptionStatus.TRIALING, SubscriptionStatus.ACTIVE)))
+            .where(
+                Subscription.status.in_((SubscriptionStatus.TRIALING, SubscriptionStatus.ACTIVE))
+            )
             .order_by(Subscription.period_end.desc())
             .limit(1)
         )
@@ -107,9 +109,7 @@ class BillingAdminRepository(Repository):
         stmt = select(Owner).order_by(Owner.id.desc())
         if search:
             needle = f"%{search.strip()}%"
-            stmt = stmt.where(
-                Owner.username.ilike(needle) | Owner.first_name.ilike(needle)
-            )
+            stmt = stmt.where(Owner.username.ilike(needle) | Owner.first_name.ilike(needle))
         stmt = stmt.limit(min(limit, 200)).offset(max(offset, 0))
         return (await self.session.execute(stmt)).scalars().all()
 
@@ -121,9 +121,7 @@ class BillingAdminRepository(Repository):
             select(Subscription)
             .where(
                 Subscription.owner_id == owner_id,
-                Subscription.status.in_(
-                    (SubscriptionStatus.TRIALING, SubscriptionStatus.ACTIVE)
-                ),
+                Subscription.status.in_((SubscriptionStatus.TRIALING, SubscriptionStatus.ACTIVE)),
             )
             .order_by(Subscription.period_end.desc())
             .limit(1)
@@ -201,15 +199,15 @@ class BillingAdminRepository(Repository):
 
     async def list_payments(self, owner_id: int) -> Sequence[Payment]:
         stmt = (
-            select(Payment)
-            .where(Payment.owner_id == owner_id)
-            .order_by(Payment.received_at.desc())
+            select(Payment).where(Payment.owner_id == owner_id).order_by(Payment.received_at.desc())
         )
         return (await self.session.execute(stmt)).scalars().all()
 
     async def count_admins(self) -> int:
-        stmt = select(func.count()).select_from(Owner).where(
-            Owner.role == "admin", Owner.status == UserStatus.ACTIVE
+        stmt = (
+            select(func.count())
+            .select_from(Owner)
+            .where(Owner.role == "admin", Owner.status == UserStatus.ACTIVE)
         )
         return (await self.session.execute(stmt)).scalar_one()
 
@@ -226,9 +224,7 @@ class BillingAdminRepository(Repository):
             .where(
                 Owner.status == UserStatus.ACTIVE,
                 Owner.is_active.is_(True),
-                Subscription.status.in_(
-                    (SubscriptionStatus.TRIALING, SubscriptionStatus.ACTIVE)
-                ),
+                Subscription.status.in_((SubscriptionStatus.TRIALING, SubscriptionStatus.ACTIVE)),
                 Subscription.period_end > now,
             )
             .order_by(Owner.id)

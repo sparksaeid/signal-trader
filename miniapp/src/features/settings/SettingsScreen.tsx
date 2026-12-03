@@ -932,7 +932,8 @@ function GatesSheet({
       toast.error(error instanceof ApiError ? error.message : c.t('states.errorBody'))
     }
     if (!profileDirty) {
-      if (parallelNext !== undefined) routing.parallel.save(parallelNext, { onSuccess: finish, onError: fail })
+      if (parallelNext !== undefined)
+        routing.parallel.save(parallelNext, { onSuccess: finish, onError: fail })
       return
     }
     save.mutate(

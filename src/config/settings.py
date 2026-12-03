@@ -79,7 +79,7 @@ class MonitoringSettings(_EnvModel):
     """
 
     enabled: bool = False
-    ping_url: str | None = None   # e.g. https://hc-ping.com/<uuid>
+    ping_url: str | None = None  # e.g. https://hc-ping.com/<uuid>
     timeout_seconds: float = 5.0
 
 

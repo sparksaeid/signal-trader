@@ -48,17 +48,21 @@ class SubscriptionReaper:
         now = dt.datetime.now(dt.UTC)
         async with self._root.unscoped() as uow:
             rows = (
-                await uow.session.execute(
-                    select(Subscription.owner_id)
-                    .where(
-                        Subscription.status.in_(
-                            (SubscriptionStatus.TRIALING, SubscriptionStatus.ACTIVE)
-                        ),
-                        Subscription.period_end <= now,
+                (
+                    await uow.session.execute(
+                        select(Subscription.owner_id)
+                        .where(
+                            Subscription.status.in_(
+                                (SubscriptionStatus.TRIALING, SubscriptionStatus.ACTIVE)
+                            ),
+                            Subscription.period_end <= now,
+                        )
+                        .distinct()
                     )
-                    .distinct()
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
 
         expired = 0
         for owner_id in rows:

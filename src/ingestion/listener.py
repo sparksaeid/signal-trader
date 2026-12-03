@@ -146,10 +146,7 @@ class TelethonListener:
         out: list[dict[str, Any]] = []
         async for dialog in self._client.iter_dialogs(limit=limit):
             entity = dialog.entity
-            if not (
-                getattr(entity, "broadcast", False)
-                or getattr(entity, "megagroup", False)
-            ):
+            if not (getattr(entity, "broadcast", False) or getattr(entity, "megagroup", False)):
                 continue
             out.append(self._entity_view(entity))
         return out

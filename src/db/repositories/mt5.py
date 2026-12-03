@@ -93,9 +93,7 @@ class Mt5CommandRepository(OwnerScopedRepository):
 class Mt5EventRepository(OwnerScopedRepository):
     model: ClassVar[type[Mt5Event]] = Mt5Event
 
-    async def add_event(
-        self, *, link_id: int, kind: str, payload: dict
-    ) -> Mt5Event:
+    async def add_event(self, *, link_id: int, kind: str, payload: dict) -> Mt5Event:
         row = Mt5Event(link_id=link_id, kind=kind, payload=payload)
         row.owner_id = self.owner_id
         self.session.add(row)

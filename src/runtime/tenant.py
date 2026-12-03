@@ -117,15 +117,11 @@ class TenantRuntime:
         self._pool = pool
 
         if len(pool):
-            brackets = BracketManager(
-                self.uow, pool, lifecycle=self.lifecycle, locks=self._locks
-            )
+            brackets = BracketManager(self.uow, pool, lifecycle=self.lifecycle, locks=self._locks)
             trailing = TrailingEngine(self.uow, pool, brackets)
             updates = OrderUpdates(self.uow, brackets, trailing)
             reconciler = Reconciler(self.uow, pool, updates, brackets)
-            closer = Closer(
-                self.uow, pool, brackets, lifecycle=self.lifecycle, locks=self._locks
-            )
+            closer = Closer(self.uow, pool, brackets, lifecycle=self.lifecycle, locks=self._locks)
             executor = Executor(
                 self.uow,
                 pool,
@@ -344,7 +340,9 @@ class TenantRuntime:
                 backoff = min(backoff * 2, BACKOFF_MAX_SECONDS)
 
 
-def _markup(kind: NotificationKind, payload: dict, language: Language) -> InlineKeyboardMarkup | None:
+def _markup(
+    kind: NotificationKind, payload: dict, language: Language
+) -> InlineKeyboardMarkup | None:
     # Imported lazily so the runtime does not import aiogram until a bot exists.
     from src.bot import keyboards
 

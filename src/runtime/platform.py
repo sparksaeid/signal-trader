@@ -143,9 +143,7 @@ class PlatformApplication:
         await asyncio.sleep(2.0)
         try:
             await self._bot.set_chat_menu_button(
-                menu_button=MenuButtonWebApp(
-                    text="Dashboard", web_app=WebAppInfo(url=f"{base}/")
-                )
+                menu_button=MenuButtonWebApp(text="Dashboard", web_app=WebAppInfo(url=f"{base}/"))
             )
             log.info("bot.menu_set", url=base)
         except Exception as exc:

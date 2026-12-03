@@ -251,8 +251,7 @@ class UnitOfWorkFactory:
     def _require_owner(self) -> int:
         if self.owner_id is None:
             raise RuntimeError(
-                "this unit-of-work factory is not bound to an owner; "
-                "call for_owner(owner_id) first"
+                "this unit-of-work factory is not bound to an owner; call for_owner(owner_id) first"
             )
         return self.owner_id
 

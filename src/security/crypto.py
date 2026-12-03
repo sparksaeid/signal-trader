@@ -174,7 +174,9 @@ class SecretBox:
     ) -> bytes:
         return self.encrypt(
             session_string,
-            aad=telegram_session_aad(owner_id=owner_id, session_id=session_id, key_version=key_version),
+            aad=telegram_session_aad(
+                owner_id=owner_id, session_id=session_id, key_version=key_version
+            ),
         )
 
     def decrypt_telegram_session(
@@ -182,7 +184,9 @@ class SecretBox:
     ) -> str:
         return self.decrypt(
             blob,
-            aad=telegram_session_aad(owner_id=owner_id, session_id=session_id, key_version=key_version),
+            aad=telegram_session_aad(
+                owner_id=owner_id, session_id=session_id, key_version=key_version
+            ),
         )
 
     def encrypt_mt5_password(

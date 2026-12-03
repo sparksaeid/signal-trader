@@ -322,9 +322,7 @@ async def test_no_configured_owner_still_accepts_a_valid_user(
     app.state.uow = uow_factory
 
     async with _client(app) as unconfigured:
-        response = await unconfigured.post(
-            "/api/v1/auth/telegram", json={"init_data": init_data()}
-        )
+        response = await unconfigured.post("/api/v1/auth/telegram", json={"init_data": init_data()})
     assert response.status_code == 200
 
 

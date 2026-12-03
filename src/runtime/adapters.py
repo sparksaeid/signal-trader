@@ -123,7 +123,8 @@ class AdapterPool:
             for account in accounts:
                 credentials = (
                     None
-                    if account.exchange_code in (ExchangeCode.PAPER, ExchangeCode.MT5) or box is None
+                    if account.exchange_code in (ExchangeCode.PAPER, ExchangeCode.MT5)
+                    or box is None
                     else uow.accounts.credentials(account, box=box)
                 )
                 self._labels[account.id] = account.label

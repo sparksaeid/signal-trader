@@ -1,5 +1,3 @@
-# syntax=docker/dockerfile:1.7
-
 # ---------------------------------------------------------------- miniapp
 FROM node:24-slim AS miniapp
 WORKDIR /build

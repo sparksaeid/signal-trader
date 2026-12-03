@@ -272,9 +272,12 @@ class Executor:
             routes: list[ResolvedRoute]
             denial: RouteDenial | None
             if not entitlements.can_trade:
-                routes, denial = [], RouteDenial(
-                    "subscription_inactive",
-                    "the subscription is not active, so no new position is opened",
+                routes, denial = (
+                    [],
+                    RouteDenial(
+                        "subscription_inactive",
+                        "the subscription is not active, so no new position is opened",
+                    ),
                 )
             else:
                 routes, denial = await self._routes_for(uow, signal)

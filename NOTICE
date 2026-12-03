@@ -1,0 +1,18 @@
+Signal Trader
+=============
+
+Copyright (c) 2026 the Signal Trader owners. All rights reserved.
+
+This repository is proprietary and confidential. It is not published under an
+open-source license: no right to use, copy, modify, distribute or sublicense is
+granted except by a separate written agreement with the copyright holder.
+
+Third-party components keep their own licenses. The principal ones are:
+
+* FastAPI, SQLAlchemy, Alembic, aiogram, Telethon, ccxt and Microsoft's
+  MetaTrader5 package, each under the license shipped with it.
+* React, Vite and the Mini App dependencies, listed with their licenses in
+  `miniapp/package-lock.json`.
+
+The MetaTrader 5 terminal is distributed by MetaQuotes under its own terms and
+is not part of this repository; the deployment installs it from the vendor.

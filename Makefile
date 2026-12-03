@@ -7,7 +7,7 @@ help:  ## Show this help
 
 install:  ## Install python + node dependencies
 	uv sync
-	cd miniapp && npm install
+	cd miniapp && npm ci
 
 fmt:  ## Format
 	uv run ruff format src tests scripts alembic

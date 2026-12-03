@@ -90,9 +90,7 @@ async def accounts(
     out: list[BridgeAccountOut] = []
     async with factory.unscoped() as uow:
         rows = await uow.session.execute(
-            select(Mt5Link)
-            .where(Mt5Link.mode == Mt5ConnectorMode.HOSTED)
-            .order_by(Mt5Link.id)
+            select(Mt5Link).where(Mt5Link.mode == Mt5ConnectorMode.HOSTED).order_by(Mt5Link.id)
         )
         for link in rows.scalars().all():
             account = await uow.session.get(ExchangeAccount, link.exchange_account_id)
@@ -205,17 +203,21 @@ async def commands(
             if link is None:
                 raise ApiError(ErrorCode.NOT_FOUND)
             pending = (
-                await uow.session.execute(
-                    select(Mt5Command)
-                    .where(
-                        Mt5Command.link_id == link_id,
-                        Mt5Command.status == Mt5CommandStatus.PENDING,
+                (
+                    await uow.session.execute(
+                        select(Mt5Command)
+                        .where(
+                            Mt5Command.link_id == link_id,
+                            Mt5Command.status == Mt5CommandStatus.PENDING,
+                        )
+                        .order_by(Mt5Command.seq)
+                        .limit(10)
+                        .with_for_update(skip_locked=True)
                     )
-                    .order_by(Mt5Command.seq)
-                    .limit(10)
-                    .with_for_update(skip_locked=True)
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
             now = utcnow()
             out: list[BridgeCommandOut] = []
             for command in pending:
@@ -253,9 +255,7 @@ async def result(
     _authorize(settings, authorization)
     async with factory.unscoped() as uow:
         command = (
-            await uow.session.execute(
-                select(Mt5Command).where(Mt5Command.command_uid == body.id)
-            )
+            await uow.session.execute(select(Mt5Command).where(Mt5Command.command_uid == body.id))
         ).scalar_one_or_none()
         if command is None:
             raise ApiError(ErrorCode.NOT_FOUND, reason="unknown_command")
@@ -294,9 +294,7 @@ async def heartbeat(
         if link is None:
             raise ApiError(ErrorCode.NOT_FOUND)
         link.last_seen_at = utcnow()
-        link.status = (
-            Mt5LinkStatus.CONNECTED if body.terminal_connected else Mt5LinkStatus.DEGRADED
-        )
+        link.status = Mt5LinkStatus.CONNECTED if body.terminal_connected else Mt5LinkStatus.DEGRADED
         link.last_error = None if body.terminal_connected else "terminal_disconnected"
         if body.account:
             link.account_snapshot = {**body.account, "positions": body.positions[:200]}
@@ -318,9 +316,7 @@ async def heartbeat(
                 },
             )
         )
-    return BridgeHeartbeatOut(
-        status="CONNECTED" if body.terminal_connected else "DEGRADED"
-    )
+    return BridgeHeartbeatOut(status="CONNECTED" if body.terminal_connected else "DEGRADED")
 
 
 __all__ = ["router"]

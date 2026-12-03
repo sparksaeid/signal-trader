@@ -125,12 +125,8 @@ MESSAGES: dict[ErrorCode, dict[Language, str]] = {
     ErrorCode.NOT_THE_OWNER: _t("این حساب مالک سیستم نیست", "This account is not the owner"),
     ErrorCode.FORBIDDEN: _t("این عملیات برای شما مجاز نیست", "You are not allowed to do that"),
     ErrorCode.RATE_LIMITED: _t("تعداد درخواست‌ها بیش از حد مجاز است", "Too many requests"),
-    ErrorCode.SUBSCRIPTION_REQUIRED: _t(
-        "اشتراک شما فعال نیست", "Your subscription is not active"
-    ),
-    ErrorCode.PLAN_LIMIT_REACHED: _t(
-        "به سقف پلن خود رسیده‌اید", "You have reached your plan limit"
-    ),
+    ErrorCode.SUBSCRIPTION_REQUIRED: _t("اشتراک شما فعال نیست", "Your subscription is not active"),
+    ErrorCode.PLAN_LIMIT_REACHED: _t("به سقف پلن خود رسیده‌اید", "You have reached your plan limit"),
     ErrorCode.KILL_SWITCH_ENGAGED: _t("کلید توقف اضطراری فعال است", "The kill switch is engaged"),
     ErrorCode.TRADING_DISABLED: _t(
         "معامله در تنظیمات سیستم خاموش است", "Trading is switched off in system settings"

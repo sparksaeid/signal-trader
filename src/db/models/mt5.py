@@ -41,9 +41,7 @@ class Mt5Link(Base, IdMixin, OwnerScopedMixin, TimestampMixin):
 
     __tablename__ = "mt5_link"
     __table_args__ = (
-        UniqueConstraint(
-            "exchange_account_id", name="uq_mt5_link_exchange_account_id"
-        ),
+        UniqueConstraint("exchange_account_id", name="uq_mt5_link_exchange_account_id"),
         CheckConstraint("key_version >= 1", name="key_version_min"),
         Index("ix_mt5_link_status", "status"),
     )
@@ -117,9 +115,7 @@ class Mt5Command(Base, IdMixin, OwnerScopedMixin, TimestampMixin):
     link_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("mt5_link.id", ondelete="CASCADE"), nullable=False
     )
-    command_uid: Mapped[str] = mapped_column(
-        UUID(as_uuid=False), nullable=False
-    )
+    command_uid: Mapped[str] = mapped_column(UUID(as_uuid=False), nullable=False)
     seq: Mapped[int] = mapped_column(BigInteger, nullable=False)
     kind: Mapped[Mt5CommandKind] = mapped_column(
         enum_column(Mt5CommandKind, name="mt5_command_kind"), nullable=False
@@ -152,9 +148,7 @@ class Mt5Event(Base, IdMixin, OwnerScopedMixin):
     """An inbound heartbeat, position or deal report."""
 
     __tablename__ = "mt5_event"
-    __table_args__ = (
-        Index("ix_mt5_event_link_kind_received", "link_id", "kind", "received_at"),
-    )
+    __table_args__ = (Index("ix_mt5_event_link_kind_received", "link_id", "kind", "received_at"),)
 
     link_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("mt5_link.id", ondelete="CASCADE"), nullable=False

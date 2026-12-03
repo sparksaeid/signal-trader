@@ -16,16 +16,12 @@ NOW = dt.datetime(2026, 12, 2, tzinfo=dt.UTC)
 
 
 def test_an_active_row_past_its_end_is_expired_without_a_reaper() -> None:
-    status = effective_status(
-        SubscriptionStatus.ACTIVE, NOW - dt.timedelta(seconds=1), now=NOW
-    )
+    status = effective_status(SubscriptionStatus.ACTIVE, NOW - dt.timedelta(seconds=1), now=NOW)
     assert status is SubscriptionStatus.EXPIRED
 
 
 def test_suspension_is_terminal_until_an_admin_changes_it() -> None:
-    status = effective_status(
-        SubscriptionStatus.SUSPENDED, NOW + dt.timedelta(days=10), now=NOW
-    )
+    status = effective_status(SubscriptionStatus.SUSPENDED, NOW + dt.timedelta(days=10), now=NOW)
     assert status is SubscriptionStatus.SUSPENDED
 
 
