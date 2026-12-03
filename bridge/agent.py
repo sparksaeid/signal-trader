@@ -23,6 +23,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -58,6 +59,16 @@ def _post(base: str, token: str, path: str, body: dict) -> object:
 
 
 @dataclass
+def _drain(proc: subprocess.Popen[bytes], path: Path) -> None:
+    """Copy a child's output to a file without giving it a file handle."""
+    if proc.stdout is None:  # pragma: no cover - PIPE was requested
+        return
+    with open(path, "ab") as log:
+        for line in iter(proc.stdout.readline, b""):
+            log.write(line)
+            log.flush()
+
+
 class Account:
     link_id: int
     label: str
@@ -148,7 +159,7 @@ class Agent:
             account.terminal = None
             account.worker = None
             account.failures += 1
-            account.next_start = now + min(5 * 2 ** account.failures, MAX_RESTART_BACKOFF)
+            account.next_start = now + min(5 * 2**account.failures, MAX_RESTART_BACKOFF)
 
         prefix = self.prefix(account)
         config_path = prefix / "worker-config.json"
@@ -204,13 +215,10 @@ class Agent:
         log = open(prefix / "terminal.log", "ab")
         env = {**os.environ, "WINEPREFIX": str(prefix), "WINEDEBUG": "-all"}
         args = [self.wine, str(prefix / self.terminal), "/portable"]
-        account.terminal = subprocess.Popen(
-            args, stdout=log, stderr=log, env=env, cwd=str(prefix)
-        )
+        account.terminal = subprocess.Popen(args, stdout=log, stderr=log, env=env, cwd=str(prefix))
         self.set_status(account, "PROVISIONING")
 
     def start_worker(self, account: Account, prefix: Path, config_path: Path) -> None:
-        log = open(prefix / "worker.log", "ab")
         env = {
             **os.environ,
             "WINEPREFIX": str(prefix),
@@ -223,7 +231,17 @@ class Agent:
             str(prefix / self.python),
             r"C:\signal-trader\worker.py",
         ]
-        account.worker = subprocess.Popen(args, stdout=log, stderr=log, env=env, cwd=str(prefix))
+        # A pipe, not a file: the embedded Windows Python under Wine fails to
+        # initialize its standard streams when they are regular files
+        # (WinError 6), and a pipe is read by a thread below so it cannot fill.
+        account.worker = subprocess.Popen(
+            args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env, cwd=str(prefix)
+        )
+        threading.Thread(
+            target=_drain,
+            args=(account.worker, prefix / "worker.log"),
+            daemon=True,
+        ).start()
         self.set_status(account, "CONNECTED")
 
     def set_status(self, account: Account, status: str) -> None:
@@ -241,9 +259,9 @@ class Agent:
             print(f"link {account.link_id}: status update failed: {exc}", file=sys.stderr)
 
     def report_if_changed(self, account: Account) -> None:
-        if account.terminal is not None and account.terminal.poll() is not None:
-            self.set_status(account, "DEGRADED")
-        elif account.worker is not None and account.worker.poll() is not None:
+        if (account.terminal is not None and account.terminal.poll() is not None) or (
+            account.worker is not None and account.worker.poll() is not None
+        ):
             self.set_status(account, "DEGRADED")
 
     def stop_account(self, account: Account, *, status: str | None) -> None:
