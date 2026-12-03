@@ -44,7 +44,7 @@ import {
   useUpdateChannel,
   useVenues,
 } from '@/shared/api/queries'
-import type { Channel } from '@/shared/api/types'
+import type { AccountCreate, Channel } from '@/shared/api/types'
 import { useCopy } from '@/shared/i18n/useCopy'
 
 /** The server's sentence when it refuses, or a generic one when it could not. */
@@ -72,12 +72,17 @@ export function AddAccountSheet({ open, onClose }: { open: boolean; onClose: () 
   const { data: venues } = useVenues()
   const { data: catalogue } = useEnums()
 
+  const [kind, setKind] = useState<'exchange' | 'mt5'>('exchange')
   const [label, setLabel] = useState('')
   const [exchange, setExchange] = useState('bingx')
   const [environment, setEnvironment] = useState('testnet')
   const [apiKey, setApiKey] = useState('')
   const [apiSecret, setApiSecret] = useState('')
   const [passphrase, setPassphrase] = useState('')
+  const [login, setLogin] = useState('')
+  const [password, setPassword] = useState('')
+  const [server, setServer] = useState('')
+  const isMt5 = kind === 'mt5'
 
   // Paper is built, tested and reachable from the scripts; it is hidden here
   // on purpose. The owner's question on day one is "does this trade my signals
@@ -94,38 +99,51 @@ export function AddAccountSheet({ open, onClose }: { open: boolean; onClose: () 
 
   const complete =
     label.trim() !== '' &&
-    apiKey.trim() !== '' &&
-    apiSecret.trim() !== '' &&
-    (!wantsPassphrase || passphrase.trim() !== '')
+    (isMt5
+      ? login.trim() !== '' && password.trim() !== '' && server.trim() !== ''
+      : apiKey.trim() !== '' &&
+        apiSecret.trim() !== '' &&
+        (!wantsPassphrase || passphrase.trim() !== ''))
 
   const reset = () => {
     setLabel('')
     setApiKey('')
     setApiSecret('')
     setPassphrase('')
+    setLogin('')
+    setPassword('')
+    setServer('')
   }
 
   const submit = () => {
-    add.mutate(
-      {
-        label: label.trim(),
-        exchange,
-        environment,
-        api_key: apiKey.trim(),
-        api_secret: apiSecret.trim(),
-        ...(wantsPassphrase ? { passphrase: passphrase.trim() } : {}),
+    const body: AccountCreate = isMt5
+      ? {
+          label: label.trim(),
+          exchange: 'mt5',
+          environment,
+          venue_kind: 'mt5',
+          login: Number(login),
+          password,
+          server: server.trim(),
+        }
+      : {
+          label: label.trim(),
+          exchange,
+          environment,
+          api_key: apiKey.trim(),
+          api_secret: apiSecret.trim(),
+          ...(wantsPassphrase ? { passphrase: passphrase.trim() } : {}),
+        }
+    add.mutate(body, {
+      onSuccess: () => {
+        toast.success(c.t('settings.addAccount.added'))
+        reset()
+        onClose()
       },
-      {
-        onSuccess: () => {
-          toast.success(c.t('settings.addAccount.added'))
-          reset()
-          onClose()
-        },
-        // The venue's own words. "Incorrect apiKey" and "IP not allowed" send
-        // an operator to completely different places.
-        onError: (error) => toast.error(why(error, c.t('states.errorBody'))),
-      },
-    )
+      // The venue's own words. "Incorrect apiKey" and "IP not allowed" send
+      // an operator to completely different places.
+      onError: (error) => toast.error(why(error, c.t('states.errorBody'))),
+    })
   }
 
   return (
@@ -140,6 +158,18 @@ export function AddAccountSheet({ open, onClose }: { open: boolean; onClose: () 
       }
     >
       <div className="space-y-4">
+        <div className="space-y-1.5">
+          <p className="text-fg-dim text-xs">{c.t('settings.addAccount.kind')}</p>
+          <ChipGroup
+            value={kind}
+            onChange={(value) => setKind(value === 'mt5' ? 'mt5' : 'exchange')}
+            options={[
+              { value: 'exchange', label: c.t('settings.addAccount.kindExchange') },
+              { value: 'mt5', label: c.t('settings.addAccount.kindMt5') },
+            ]}
+          />
+        </div>
+
         <Field
           label={c.t('settings.addAccount.label')}
           hint={c.t('settings.addAccount.labelHint')}
@@ -147,64 +177,105 @@ export function AddAccountSheet({ open, onClose }: { open: boolean; onClose: () 
           onChange={setLabel}
         />
 
-        {venue && offered.length > 1 ? (
-          <div className="space-y-1.5">
-            <p className="text-fg-dim text-xs">{c.t('settings.addAccount.venue')}</p>
-            <ChipGroup
-              value={exchange}
-              onChange={setExchange}
-              options={offered.map((v) => ({
-                value: v.code,
-                label: c.lang === 'en' ? v.en : v.fa,
-              }))}
-            />
-          </div>
-        ) : null}
-
-        <div className="space-y-1.5">
-          <p className="text-fg-dim text-xs">{c.t('settings.addAccount.environment')}</p>
-          <ChipGroup
-            value={environment}
-            onChange={setEnvironment}
-            // The words are the server's, like the venue names beside them.
-            // A copy key here would be a second Persian for "testnet", kept in
-            // step with `notifications/labels.py` by hand.
-            options={(venue?.environments ?? []).map((env) => ({
-              value: env,
-              label: labelFor(catalogue, 'environment', env, c.lang),
-            }))}
-          />
-          {environment !== 'live' ? (
+        {isMt5 ? (
+          <>
             <p className="text-fg-faint text-[10px] leading-relaxed">
-              {c.t('settings.addAccount.demoFirst')}
+              {c.t('settings.addAccount.mt5Hint')}
             </p>
-          ) : null}
-        </div>
+            <Field
+              label={c.t('settings.addAccount.mt5Login')}
+              value={login}
+              onChange={setLogin}
+              inputMode="numeric"
+            />
+            <Field
+              label={c.t('settings.addAccount.mt5Password')}
+              value={password}
+              onChange={setPassword}
+              secret
+            />
+            <Field
+              label={c.t('settings.addAccount.mt5Server')}
+              value={server}
+              onChange={setServer}
+              placeholder="AronMarkets-Demo"
+            />
+            <div className="space-y-1.5">
+              <p className="text-fg-dim text-xs">{c.t('settings.addAccount.environment')}</p>
+              <ChipGroup
+                value={environment}
+                onChange={setEnvironment}
+                options={['testnet', 'live'].map((env) => ({
+                  value: env,
+                  label: labelFor(catalogue, 'environment', env, c.lang),
+                }))}
+              />
+              {environment !== 'live' ? (
+                <p className="text-fg-faint text-[10px] leading-relaxed">
+                  {c.t('settings.addAccount.demoFirst')}
+                </p>
+              ) : null}
+            </div>
+          </>
+        ) : (
+          <>
+            {venue && offered.length > 1 ? (
+              <div className="space-y-1.5">
+                <p className="text-fg-dim text-xs">{c.t('settings.addAccount.venue')}</p>
+                <ChipGroup
+                  value={exchange}
+                  onChange={setExchange}
+                  options={offered.map((v) => ({
+                    value: v.code,
+                    label: c.lang === 'en' ? v.en : v.fa,
+                  }))}
+                />
+              </div>
+            ) : null}
 
-        <Field
-          label={c.t('settings.addAccount.apiKey')}
-          value={apiKey}
-          onChange={setApiKey}
-          secret
-        />
-        <Field
-          label={c.t('settings.addAccount.apiSecret')}
-          value={apiSecret}
-          onChange={setApiSecret}
-          secret
-        />
-        {wantsPassphrase ? (
-          <Field
-            label={c.t('settings.addAccount.passphrase')}
-            value={passphrase}
-            onChange={setPassphrase}
-            secret
-          />
-        ) : null}
+            <div className="space-y-1.5">
+              <p className="text-fg-dim text-xs">{c.t('settings.addAccount.environment')}</p>
+              <ChipGroup
+                value={environment}
+                onChange={setEnvironment}
+                options={(venue?.environments ?? []).map((env) => ({
+                  value: env,
+                  label: labelFor(catalogue, 'environment', env, c.lang),
+                }))}
+              />
+              {environment !== 'live' ? (
+                <p className="text-fg-faint text-[10px] leading-relaxed">
+                  {c.t('settings.addAccount.demoFirst')}
+                </p>
+              ) : null}
+            </div>
 
-        <p className="text-fg-faint text-[10px] leading-relaxed">
-          {c.t('settings.addAccount.secrecy')}
-        </p>
+            <Field
+              label={c.t('settings.addAccount.apiKey')}
+              value={apiKey}
+              onChange={setApiKey}
+              secret
+            />
+            <Field
+              label={c.t('settings.addAccount.apiSecret')}
+              value={apiSecret}
+              onChange={setApiSecret}
+              secret
+            />
+            {wantsPassphrase ? (
+              <Field
+                label={c.t('settings.addAccount.passphrase')}
+                value={passphrase}
+                onChange={setPassphrase}
+                secret
+              />
+            ) : null}
+
+            <p className="text-fg-faint text-[10px] leading-relaxed">
+              {c.t('settings.addAccount.secrecy')}
+            </p>
+          </>
+        )}
       </div>
     </Sheet>
   )

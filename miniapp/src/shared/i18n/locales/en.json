@@ -408,6 +408,13 @@
     },
     "accounts": "Accounts",
     "addAccount": {
+      "kind": "Account type",
+      "kindExchange": "Exchange (API)",
+      "kindMt5": "MetaTrader 5",
+      "mt5Hint": "Use the account number, trading password and server name from your broker. The platform connects them and stores the password encrypted.",
+      "mt5Login": "Account number",
+      "mt5Password": "Trading password",
+      "mt5Server": "Server name",
       "added": "Account added",
       "apiKey": "API key",
       "apiSecret": "API secret",
@@ -421,7 +428,7 @@
       "passphrase": "Passphrase",
       "secrecy": "Keys are stored encrypted and no screen will show them again — not even to you. This is a place to enter them, not to read them.",
       "submit": "Add and verify",
-      "title": "Add exchange account",
+      "title": "Add account",
       "venue": "Exchange"
     },
     "addChannel": {

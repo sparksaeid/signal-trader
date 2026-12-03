@@ -20,7 +20,6 @@ import { Skeleton } from '@/components/ui/Skeleton'
 import { useToast } from '@/components/ui/Toast'
 import {
   useAccounts,
-  useAddAccount,
   useAddTelegramChannel,
   useAdminChangeSubscription,
   useAdminPlans,
@@ -35,6 +34,7 @@ import {
   useTelegramSession,
   useVerifyTelegramLogin,
 } from '@/shared/api/queries'
+import { AddAccountSheet } from '@/features/settings/Onboarding'
 import { ApiError } from '@/shared/api/client'
 
 function why(error: unknown, fallback: string): string {
@@ -51,7 +51,7 @@ export function AccessPanel() {
   const profiles = useRiskProfiles()
 
   const [sheet, setSheet] = useState<
-    'telegram' | 'mt5' | 'channels' | 'subscription' | 'admin' | null
+    'telegram' | 'accounts' | 'channels' | 'subscription' | 'admin' | null
   >(null)
 
   const isAdmin = me.data?.owner.role === 'admin'
@@ -109,7 +109,7 @@ export function AccessPanel() {
             label={t('access.accounts')}
             detail={hasAccount ? String((accounts.data ?? []).length) : t('access.noneYet')}
             action={t('access.manage')}
-            onClick={() => setSheet('mt5')}
+            onClick={() => setSheet('accounts')}
           />
           <CheckRow
             ok={hasRisk}
@@ -149,7 +149,7 @@ export function AccessPanel() {
         onClose={() => setSheet(null)}
         connected={connected}
       />
-      <Mt5Sheet open={sheet === 'mt5'} onClose={() => setSheet(null)} />
+      <AddAccountSheet open={sheet === 'accounts'} onClose={() => setSheet(null)} />
       <AdminSheet open={sheet === 'admin'} onClose={() => setSheet(null)} />
       <Sheet
         open={sheet === 'subscription'}
@@ -377,87 +377,7 @@ function ChannelsSheet({
   )
 }
 
-function Mt5Sheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { t } = useTranslation()
-  const toast = useToast()
-  const add = useAddAccount()
-
-  const [label, setLabel] = useState('')
-  const [login, setLogin] = useState('')
-  const [password, setPassword] = useState('')
-  const [server, setServer] = useState('')
-  const [environment, setEnvironment] = useState('testnet')
-
-  const complete = label.trim() && login.trim() && password.trim() && server.trim()
-
-  return (
-    <Sheet open={open} onClose={onClose} title={t('access.addMt5')}>
-      <div className="space-y-3 px-1 pb-4">
-        <p className="text-fg-faint text-2xs leading-relaxed">{t('access.mt5Hint')}</p>
-        <Field label={t('access.label')} value={label} onChange={setLabel} />
-        <Field label={t('access.login')} value={login} onChange={setLogin} inputMode="numeric" />
-        <Field label={t('access.password')} value={password} onChange={setPassword} secret />
-        <Field label={t('access.server')} value={server} onChange={setServer} />
-        <div className="flex gap-2">
-          <Button
-            size="sm"
-            variant={environment === 'testnet' ? 'primary' : 'secondary'}
-            onClick={() => setEnvironment('testnet')}
-          >
-            {t('access.demo')}
-          </Button>
-          <Button
-            size="sm"
-            variant={environment === 'live' ? 'primary' : 'secondary'}
-            onClick={() => setEnvironment('live')}
-          >
-            {t('access.live')}
-          </Button>
-        </div>
-        <Button
-          disabled={!complete || add.isPending}
-          onClick={() =>
-            add.mutate(
-              {
-                label: label.trim(),
-                exchange: 'mt5',
-                environment,
-                venue_kind: 'mt5',
-                login: Number(login),
-                password,
-                server: server.trim(),
-              },
-              {
-                onSuccess: () => {
-                  toast.success(t('access.saved'))
-                  setLabel('')
-                  setLogin('')
-                  setPassword('')
-                  setServer('')
-                  onClose()
-                },
-                onError: (error) => toast.show({ message: why(error, t('access.failed')) }),
-              },
-            )
-          }
-        >
-          {t('access.save')}
-        </Button>
-      </div>
-    </Sheet>
-  )
-}
-
-/**
- * Manual activation, for the operator.
- *
- * v1 has no payment gateway, so the admin is the gateway: they find the user,
- * grant or extend a plan, and can suspend an account without touching SQL. The
- * panel is deliberately not a sixth tab -- the five-tab shape is the product --
- * and it is rendered only when the server said this account is an admin, which
- * is the same fact `AdminDep` re-checks on every request.
- */
-function AdminSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function AdminSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useTranslation()
   const toast = useToast()
   const users = useAdminUsers()

@@ -20,6 +20,7 @@ from src import __version__
 from src.api.app import create_app
 from src.api.hub import Hub
 from src.billing.service import ensure_plans
+from src.bot.platform import build_platform_dispatcher, run_polling
 from src.config.logging import configure_logging, get_logger
 from src.config.settings import Settings, get_settings
 from src.db.uow import UnitOfWorkFactory
@@ -78,6 +79,29 @@ class PlatformApplication:
                 await ensure_plans(uow)
 
             self._bot = await self._build_bot()
+            if self._bot is not None:
+                bot_dispatcher = build_platform_dispatcher(
+                    settings=self.settings,
+                    root_factory=factory,
+                    renderer=self.renderer,
+                )
+                secret = self.settings.telegram_webhook_secret
+                if secret is not None and self.settings.public_base_url.startswith("https://"):
+                    from src.bot.dispatcher import mount_webhook, register_webhook
+
+                    mount_webhook(
+                        self.api, self._bot, bot_dispatcher, secret=secret.get_secret_value()
+                    )
+                    await register_webhook(
+                        self._bot,
+                        base_url=self.settings.public_base_url,
+                        secret=secret.get_secret_value(),
+                    )
+                else:
+                    bot = self._bot
+                    self.supervisor.add(
+                        "bot", lambda: run_polling(bot, bot_dispatcher), critical=False
+                    )
             tenants = TenantSupervisor(
                 settings=self.settings,
                 root_factory=factory,
