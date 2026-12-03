@@ -800,7 +800,7 @@ export interface Seed {
 export const ME: Me = {
   owner: {
     id: 1,
-    telegram_user_id: 8830977880,
+    telegram_user_id: 123456789,
     first_name: 'Saeid',
     username: 'saeid',
     language: 'en',
