@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_on": "2026-12-03",
+  "updated_on": "2026-12-04",
   "product": "Signal Trader",
   "version": "1.0.0",
   "baseline": "specs/001-platform-v1",
@@ -50,16 +50,18 @@
     "Docker/Compose, CI, seed script, README, RUNBOOK, .env.example, NOTICE, editorconfig and gitleaks policy",
     "Unit and integration suites, frontend suite, ruff/mypy and a clean-database migration run",
     "BingX demo acceptance attested by the owner on 2026-12-03 (trade ids and screenshots kept outside the repository)",
-    "Docker image built and the API run against a fresh PostgreSQL; the smoke found and fixed the ownerless-factory readiness bug"
+    "Docker image built and the API run against a fresh PostgreSQL; the smoke found and fixed the ownerless-factory readiness bug",
+    "Hosted MT5 bridge running on the deployment host: Wine 11 staging, IPC patch, Aron demo connected (balance 100.13), 575 symbols synced, account healthy after a forced terminal kill"
   ],
   "in_progress": [
-    "Manual acceptance: Telegram login, hosted MT5 on Aron Groups, restore",
+    "Manual acceptance: a market signal with SL/TP, a pending signal, and a restart with an open position",
+    "Mini App UI review with the owner's lent browser tab",
     "CI rebuild of the image on a runner with Docker Hub access"
   ],
   "known_issues": [
-    "The final Docker rebuild is blocked by a Docker Hub manifest 403 in this environment; the CI docker job builds the tagged tree.",
-    "The Wine agent/worker is written but has not run against a real MetaTrader 5 terminal; that is a manual gate.",
-    "Telegram login is unit-tested against a fake client; a real phone + code + 2FA round trip is a manual gate.",
+    "The MT5 worker's auto-login takes 60-90 seconds after a terminal start; the worker waits up to 120s for the account.",
+    "The Docker Hub manifest 403 blocks a local image rebuild; the CI docker job builds the tagged tree.",
+    "Telegram login is unit-tested against a fake client; a real phone + code + 2FA round trip was completed manually on 2026-12-03.",
     "alembic check reports enum-value CHECK constraints that the database enforces but model metadata does not declare; the migration-parity test ignores constraint diffs by design.",
     "The frontend admin surface is deliberately inside Settings rather than a sixth tab, matching the five-tab product shape."
   ],
