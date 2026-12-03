@@ -477,6 +477,19 @@ export function useDeleteChannel() {
  * encrypted at rest under a key the database does not hold, and no endpoint
  * will ever return them -- not even to the owner, not even masked.
  */
+export function useDeleteAccount() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (accountId: number) =>
+      api<void>(`/api/v1/accounts/${accountId}`, { method: 'DELETE' }),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: keys.accounts })
+      void client.invalidateQueries({ queryKey: keys.ready })
+      void client.invalidateQueries({ queryKey: keys.system })
+    },
+  })
+}
+
 export function useAddAccount() {
   const client = useQueryClient()
   return useMutation({

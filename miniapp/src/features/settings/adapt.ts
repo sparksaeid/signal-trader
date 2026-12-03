@@ -20,7 +20,7 @@ import type { Account, Channel, OwnerDefaults, Route } from '@/shared/api/types'
 export interface AdaptedAccount {
   id: number
   label: string
-  venue: 'BingX' | 'paper'
+  venue: 'BingX' | 'mt5' | 'paper'
   env: 'live' | 'demo' | 'paper'
   health: 'long' | 'neutral' | 'short'
   balance: number
@@ -59,7 +59,7 @@ export function adaptAccounts(accounts: Account[] | undefined): AdaptedAccount[]
   if (!accounts) return []
   return accounts.map((account) => ({
     id: account.account_id,
-    venue: account.exchange === 'paper' ? 'paper' : 'BingX',
+    venue: account.exchange === 'paper' ? 'paper' : account.exchange === 'mt5' ? 'mt5' : 'BingX',
     label: account.label,
     env: ENVIRONMENTS[account.environment] ?? 'paper',
     // Three tones for four states: healthy is good, unhealthy is bad, and

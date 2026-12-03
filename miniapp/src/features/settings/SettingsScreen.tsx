@@ -84,6 +84,7 @@ import type { Channel as ServerChannel, RiskProfile } from '@/shared/api/types'
 import { useEnums } from '@/shared/api/enums'
 import {
   useAccounts,
+  useDeleteAccount,
   useChannels,
   useArmLiveTrading,
   useUpdateChannel,
@@ -663,7 +664,11 @@ function AccountCard({
       </div>
 
       <div className="text-fg-faint flex items-center gap-2 text-2xs">
-        <span>{account.venue === 'paper' ? c.t('enums.venue.paper') : account.venue}</span>
+        <span>
+          {account.venue === 'BingX'
+            ? account.venue
+            : c.t(account.venue === 'paper' ? 'enums.venue.paper' : 'enums.venue.mt5')}
+        </span>
         <span>·</span>
         <span className="tnum" dir="ltr">
           {account.fingerprint}
@@ -1392,6 +1397,9 @@ function AccountSheet({
   const toast = useToast()
   const c = useCopy()
   const test = useTestAccount()
+  const remove = useDeleteAccount()
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  useEffect(() => setConfirmDelete(false), [account?.id])
 
   return (
     <Sheet open={Boolean(account)} onClose={onClose} title={account?.label}>
@@ -1401,7 +1409,9 @@ function AccountSheet({
             <span className="flex items-center gap-2">
               <Badge tone={ENV_TONE[account.env]}>{c.t(`enums.env.${account.env}`)}</Badge>
               <Badge tone="neutral">
-                {account.venue === 'paper' ? c.t('enums.venue.paper') : account.venue}
+                {account.venue === 'BingX'
+                  ? account.venue
+                  : c.t(account.venue === 'paper' ? 'enums.venue.paper' : 'enums.venue.mt5')}
               </Badge>
             </span>
             <Money value={account.balance} className="text-md font-semibold" />
@@ -1496,9 +1506,48 @@ function AccountSheet({
             >
               {c.t('settings.account.test')}
             </Button>
-            {account.version > 0 && (
+            {account.venue !== 'mt5' && account.version > 0 && (
               <Button block variant="secondary" onClick={onRotate}>
                 {c.t('settings.account.rotate')}
+              </Button>
+            )}
+            {confirmDelete ? (
+              <>
+                <p className="text-warn text-2xs leading-relaxed">
+                  {c.t('settings.account.deleteWarning')}
+                </p>
+                <Button
+                  block
+                  variant="destructive"
+                  disabled={remove.isPending}
+                  onClick={() =>
+                    remove.mutate(account.id, {
+                      onSuccess: () => {
+                        toast.success(c.t('settings.account.deleted'))
+                        onClose()
+                      },
+                      onError: (error) => {
+                        const reason = error instanceof ApiError ? error.detail?.reason : undefined
+                        toast.error(
+                          reason === 'account_has_trades'
+                            ? c.t('settings.account.deleteBlocked')
+                            : error instanceof ApiError
+                              ? error.message
+                              : c.t('states.errorBody'),
+                        )
+                      },
+                    })
+                  }
+                >
+                  {c.t('settings.account.deleteConfirm')}
+                </Button>
+                <Button block variant="ghost" onClick={() => setConfirmDelete(false)}>
+                  {c.t('common.cancel')}
+                </Button>
+              </>
+            ) : (
+              <Button block variant="destructive" onClick={() => setConfirmDelete(true)}>
+                {c.t('settings.account.delete')}
               </Button>
             )}
           </div>

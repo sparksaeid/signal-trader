@@ -29,7 +29,8 @@ import datetime as dt
 from collections.abc import Sequence
 from typing import Any
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Response, status
+from sqlalchemy import func, select
 
 from src.api.deps import ClaimsDep, ReadDep, SettingsDep, WriteDep
 from src.api.errors import ApiError, ErrorCode
@@ -46,6 +47,7 @@ from src.config.settings import Settings
 from src.db.base import utcnow
 from src.db.models.account import ExchangeAccount
 from src.db.models.mt5 import Mt5Link
+from src.db.models.trade import Trade
 from src.db.repositories.accounts import Credentials
 from src.domain.enums import (
     AuditActor,
@@ -389,3 +391,39 @@ async def update_account(
 
 #: Wire name -> column, for the handful that differ.
 _COLUMN = {"exchange": "exchange_code"}
+
+
+@router.delete("/{account_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_account(account_id: int, _claims: ClaimsDep, uow: WriteDep) -> Response:
+    """Remove an account the owner no longer wants.
+
+    Trades are the account's history and their FK is RESTRICT on purpose; an
+    account that has any is refused in words rather than deleted with its
+    history or turned into a 500. A fresh MT5 or demo account, which is the
+    common case here, deletes cleanly and cascades its bridge link.
+    """
+    account = await uow.accounts.get(account_id)
+    if account is None:
+        raise ApiError(ErrorCode.NOT_FOUND)
+
+    trades = await uow.session.scalar(
+        select(func.count())
+        .select_from(Trade)
+        .where(Trade.owner_id == uow.owner_id, Trade.exchange_account_id == account_id)
+    )
+    if trades:
+        raise ApiError(
+            ErrorCode.CONFLICT,
+            reason="account_has_trades",
+            trades=int(trades),
+        )
+
+    await uow.audit.record(
+        actor=AuditActor.OWNER,
+        action="account.deleted",
+        entity_type="exchange_account",
+        entity_id=account_id,
+        before={"label": account.label, "exchange": account.exchange_code.value},
+    )
+    await uow.session.delete(account)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

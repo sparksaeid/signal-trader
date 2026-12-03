@@ -126,6 +126,7 @@
       "hedgeLong": "Two-way (hedge)"
     },
     "venue": {
+      "mt5": "MetaTrader 5",
       "paper": "Simulator"
     }
   },
@@ -393,6 +394,11 @@
       "positionMode": "Position mode",
       "positionModeHint": "The exchange wants a different order shape in each mode",
       "rotate": "Replace key",
+      "delete": "Delete account",
+      "deleteConfirm": "Yes, delete it",
+      "deleteWarning": "The account and its bridge link are removed. Accounts that already have trades cannot be deleted, so their history stays intact.",
+      "deleted": "Account deleted",
+      "deleteBlocked": "This account has trades, so it cannot be deleted. Disable it instead.",
       "stop": "Stop",
       "stopHintBot": "Protects only while the bot is running",
       "stopHintVenue": "Stays where it is even with the bot switched off",

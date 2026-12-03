@@ -356,3 +356,22 @@ class TestSettings:
 
         assert [a["label"] for a in body] == ["bingx-testnet"]
         assert body[0]["is_enabled"] is False
+
+
+class TestDeleting:
+    async def test_an_account_with_no_trades_is_removed(self, app, factory, auth) -> None:
+        async with client(app, factory) as http:
+            created = await http.post(
+                "/api/v1/accounts",
+                headers=auth,
+                json={"label": "scratch", "exchange": "paper", "environment": "paper"},
+            )
+            assert created.status_code == 201, created.text
+            account_id = created.json()["account_id"]
+
+            deleted = await http.delete(f"/api/v1/accounts/{account_id}", headers=auth)
+            assert deleted.status_code == 204, deleted.text
+
+            listed = await http.get("/api/v1/accounts", headers=auth)
+            assert all(row["account_id"] != account_id for row in listed.json())
+
