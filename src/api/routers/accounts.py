@@ -25,11 +25,13 @@ exactly where ``open_adapter`` keeps it too.
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
+import time
 from collections.abc import Sequence
 from typing import Any
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Request, Response, status
 from sqlalchemy import func, select
 
 from src.api.deps import ClaimsDep, ReadDep, SettingsDep, WriteDep
@@ -164,7 +166,11 @@ async def list_accounts(_claims: ClaimsDep, uow: ReadDep) -> list[AccountOut]:
 
 @router.post("", response_model=AccountOut, status_code=status.HTTP_201_CREATED)
 async def add_account(
-    body: AccountCreate, _claims: ClaimsDep, uow: WriteDep, settings: SettingsDep
+    body: AccountCreate,
+    request: Request,
+    _claims: ClaimsDep,
+    uow: WriteDep,
+    settings: SettingsDep,
 ) -> AccountOut:
     """Add a venue, credentials first-class.
 
@@ -250,6 +256,43 @@ async def add_account(
         after={"label": account.label, "exchange": account.exchange_code.value},
     )
     await uow.flush()
+
+    if body.exchange is ExchangeCode.MT5:
+        # An account is only "added" once the bridge has actually logged the
+        # terminal in. The row has to be committed for the agent to see it, so
+        # the verification is a wait followed by either the normal response or
+        # a compensating delete -- a rejected login leaves nothing behind.
+        await uow.commit()
+        factory = request.app.state.uow
+        deadline = time.monotonic() + 150.0
+        status_now = Mt5LinkStatus.PENDING
+        while time.monotonic() < deadline:
+            async with factory.unscoped() as probe:
+                row = await probe.mt5_lookup.by_id(link.id)
+                status_now = row.status if row is not None else Mt5LinkStatus.PENDING
+                last_error = row.last_error if row is not None else None
+            if status_now is Mt5LinkStatus.CONNECTED:
+                break
+            await asyncio.sleep(3.0)
+        if status_now is not Mt5LinkStatus.CONNECTED:
+            async with factory.for_owner(uow.owner_id)() as cleanup:
+                stale = await cleanup.accounts.get(int(account.id))
+                if stale is not None:
+                    await cleanup.session.delete(stale)
+            raise ApiError(
+                ErrorCode.CONFLICT,
+                reason="mt5_not_connected",
+                detail=last_error or "the terminal did not log in",
+            )
+        async with factory.for_owner(uow.owner_id).read_only() as fresh:
+            saved = await fresh.accounts.get(int(account.id))
+            if saved is None:  # pragma: no cover - deleted by another request
+                raise ApiError(ErrorCode.NOT_FOUND)
+            log.info(
+                "api.account_added", label=saved.label, venue=saved.exchange_code.value
+            )
+            return _out(saved)
+
     log.info("api.account_added", label=account.label, venue=account.exchange_code.value)
     return _out(account)
 
