@@ -130,27 +130,37 @@ def _initialize(config: dict) -> None:
         "timeout": 60_000,
     }
     terminal = config.get("terminal")
-    print(f"initialize: wine_patch={WINE_PATCH} terminal={terminal!r}", flush=True)
-    ok = mt5.initialize(terminal, **kwargs) if terminal else mt5.initialize(**kwargs)
-    if not ok:
-        raise SystemExit(f"mt5.initialize failed: {mt5.last_error()}")
-    # The Wine IPC patch lets initialize return before the terminal has
-    # authenticated. Wait for the trade server, then make sure it is *our*
-    # account; otherwise a dead login looks like a healthy bridge.
-    deadline = time.time() + 120.0
-    account = None
-    while time.time() < deadline:
-        account = mt5.account_info()
-        if account is not None and account.login == int(config["login"]):
-            if account.server == config["server"]:
-                break
-        time.sleep(2.0)
-    else:
-        mt5.shutdown()
-        raise SystemExit("MT5 did not log in to the broker")
-    if account is None:
-        mt5.shutdown()
-        raise SystemExit("MT5 connected but no account is logged in")
+    login = int(config["login"])
+    server = config["server"]
+
+    def matches() -> bool:
+        info = mt5.account_info()
+        return info is not None and info.login == login and info.server == server
+
+    # First attach to a terminal the agent already started; a saved account
+    # there logs itself in. Only a fresh prefix needs the credentials.
+    ok = mt5.initialize(terminal, portable=True, timeout=60_000) if terminal else mt5.initialize()
+    if ok:
+        deadline = time.time() + 45.0
+        while time.time() < deadline and not matches():
+            time.sleep(1.0)
+    if not ok or not matches():
+        if ok:
+            mt5.shutdown()
+        ok = (
+            mt5.initialize(terminal, login=login, password=config["password"], server=server, portable=True, timeout=60_000)
+            if terminal
+            else mt5.initialize(login=login, password=config["password"], server=server, timeout=60_000)
+        )
+        if not ok:
+            raise SystemExit(f"mt5.initialize failed: {mt5.last_error()}")
+        deadline = time.time() + 120.0
+        while time.time() < deadline and not matches():
+            time.sleep(2.0)
+        if not matches():
+            mt5.shutdown()
+            raise SystemExit("MT5 did not log in to the broker")
+    account = mt5.account_info()
 
 
 def _retcode(result: Any) -> int | None:
