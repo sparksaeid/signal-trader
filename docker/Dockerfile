@@ -8,7 +8,9 @@ RUN npm run build
 
 # ------------------------------------------------------------------- deps
 FROM python:3.11-slim AS deps
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+# From PyPI rather than a ghcr.io image: one registry fewer, and the GitHub
+# blob CDN is the flakiest hop some VPS networks have.
+RUN pip install --no-cache-dir "uv==0.13.1"
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
     UV_PYTHON_DOWNLOADS=never
@@ -20,7 +22,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 # --------------------------------------------------------------- runtime
 FROM python:3.11-slim AS runtime
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+COPY --from=deps /usr/local/bin/uv /usr/local/bin/uv
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends curl tini \
