@@ -96,7 +96,6 @@ class Mt5Adapter:
         self.capabilities: Capabilities = MT5
         self._specs: dict[str, SymbolSpec] = {}
         self._started = False
-        self._link = link
 
     # ------------------------------------------------------------------ lifecycle
 
@@ -107,7 +106,6 @@ class Mt5Adapter:
                 raise ExchangeUnavailableError("the bridge link no longer exists")
             if link.status.value == "revoked":
                 raise ExchangeUnavailableError("the bridge link is revoked")
-            self._link = link
             self._load_specs(link)
         self._started = True
 
@@ -117,13 +115,13 @@ class Mt5Adapter:
     async def health_check(self) -> HealthReport:
         async with self._uow.read_only() as uow:
             link = await uow.mt5_links.get(self._link_id)
-        if link is None:
-            return HealthReport(ok=False, detail="bridge link missing")
-        return HealthReport(
-            ok=link.status.value == "connected",
-            detail=link.last_error or link.status.value,
-            settle_asset=link.currency,
-        )
+            if link is None:
+                return HealthReport(ok=False, detail="bridge link missing")
+            return HealthReport(
+                ok=link.status.value == "connected",
+                detail=link.last_error or link.status.value,
+                settle_asset=link.currency,
+            )
 
     # ------------------------------------------------------------------ markets
 
@@ -142,8 +140,8 @@ class Mt5Adapter:
     async def load_markets(self, *, reload: bool = False) -> None:
         async with self._uow.read_only() as uow:
             link = await uow.mt5_links.get(self._link_id)
-        if link is not None:
-            self._load_specs(link)
+            if link is not None:
+                self._load_specs(link)
 
     def spec(self, symbol: str) -> SymbolSpec:
         key = _clean_symbol(symbol)
@@ -185,10 +183,12 @@ class Mt5Adapter:
     async def fetch_balance(self) -> Balance:
         async with self._uow.read_only() as uow:
             link = await uow.mt5_links.get(self._link_id)
-        if link is None or not link.account_snapshot:
+            snapshot = dict(link.account_snapshot) if link and link.account_snapshot else None
+            currency = str(link.currency or "USD") if link is not None else "USD"
+        if snapshot is None:
             raise ExchangeUnavailableError("the bridge has not reported an account snapshot")
-        snap = link.account_snapshot
-        currency = str(snap.get("currency") or link.currency or "USD")
+        snap = snapshot
+        currency = str(snap.get("currency") or currency)
 
         def dec(key: str) -> Decimal:
             return Decimal(str(snap.get(key, "0")))
@@ -206,11 +206,14 @@ class Mt5Adapter:
     ) -> Sequence[PositionSnapshot]:
         async with self._uow.read_only() as uow:
             link = await uow.mt5_links.get(self._link_id)
-        if link is None or not link.account_snapshot:
-            return ()
+            positions = (
+                list(link.account_snapshot.get("positions", []))
+                if link is not None and link.account_snapshot
+                else []
+            )
         wanted = {_clean_symbol(s) for s in symbols} if symbols else None
         out: list[PositionSnapshot] = []
-        for raw in link.account_snapshot.get("positions", []):
+        for raw in positions:
             symbol = str(raw.get("symbol") or "")
             if wanted is not None and _clean_symbol(symbol) not in wanted:
                 continue
@@ -447,15 +450,16 @@ class Mt5Adapter:
         while time.monotonic() < deadline:
             async with self._uow.read_only() as uow:
                 row = await uow.mt5_commands.get_by_uid(command_uid)
-            if row is not None:
-                if row.status.value == "ok":
-                    return "ok", dict(row.result or {})
-                if row.status.value in ("rejected", "error"):
-                    return row.status.value, dict(row.result or {})
-                if row.status.value == "expired":
-                    raise AmbiguousResultError(
-                        "the bridge did not claim the command before it expired"
-                    )
+                state = row.status.value if row is not None else None
+                result = dict(row.result or {}) if row is not None else {}
+            if state == "ok":
+                return "ok", result
+            if state in ("rejected", "error"):
+                return state, result
+            if state == "expired":
+                raise AmbiguousResultError(
+                    "the bridge did not claim the command before it expired"
+                )
             await asyncio.sleep(0.25)
 
         async with self._uow() as uow:
@@ -470,11 +474,14 @@ class Mt5Adapter:
     async def _ticket_for(self, symbol: str, side: OrderSide | Side) -> str | None:
         async with self._uow.read_only() as uow:
             link = await uow.mt5_links.get(self._link_id)
-        if link is None or not link.account_snapshot:
-            return None
+            positions = (
+                list(link.account_snapshot.get("positions", []))
+                if link is not None and link.account_snapshot
+                else []
+            )
         want = _clean_symbol(symbol)
         want_side = "BUY" if side in (OrderSide.BUY, Side.LONG) else "SELL"
-        for raw in link.account_snapshot.get("positions", []):
+        for raw in positions:
             if _clean_symbol(str(raw.get("symbol") or "")) != want:
                 continue
             if str(raw.get("type", "")).upper() != want_side:
