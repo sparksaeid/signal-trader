@@ -145,7 +145,7 @@ class Mt5Adapter:
             # Nothing has populated symbols_snapshot yet; ask the terminal
             # once and persist the answer. Without specs a signal cannot be
             # sized, so this is the difference between connected and usable.
-            status, result = await self._command("sync_symbols", {})
+            status, result = await self._command("sync_symbols", {}, wait_seconds=180)
             if status != "ok":
                 raise ExchangeUnavailableError(f"MT5 symbol sync failed: {result}")
             symbols = list(result.get("symbols") or [])
