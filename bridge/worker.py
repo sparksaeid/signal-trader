@@ -137,15 +137,14 @@ def _initialize(config: dict) -> None:
     # The Wine IPC patch lets initialize return before the terminal has
     # authenticated. Wait for the trade server, then make sure it is *our*
     # account; otherwise a dead login looks like a healthy bridge.
-    deadline = time.time() + 30.0
+    deadline = time.time() + 120.0
     account = None
     while time.time() < deadline:
-        info = mt5.terminal_info()
         account = mt5.account_info()
-        if info is not None and info.connected and account is not None:
-            if account.login == int(config["login"]):
+        if account is not None and account.login == int(config["login"]):
+            if account.server == config["server"]:
                 break
-        time.sleep(1.0)
+        time.sleep(2.0)
     else:
         mt5.shutdown()
         raise SystemExit("MT5 did not log in to the broker")
