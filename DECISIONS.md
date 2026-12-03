@@ -11,12 +11,16 @@ Trader v1.
 
 ## ADR-001 - One process, supervised tasks
 
+> Superseded in part by ADR-025: one process still, but one `TenantRuntime` per admitted
+> user rather than one owner-wide runtime. The rest of this record stands.
+
 **Decision.** The API, the Telegram userbot, the bot, the workers, and the exchange
 streams all run in a single asyncio process under a task supervisor.
 
-**Why.** The system has exactly one owner; peak load is a handful of messages per minute.
-Splitting into services would buy independent scaling nobody needs, at the price of a
-message broker, deployment complexity, and distributed-state bugs.
+**Why.** Peak load is a handful of messages per minute per tenant; the number of tenants is
+bounded by the host's capacity, not by a service mesh. Splitting into services would buy
+independent scaling nobody needs yet, at the price of a message broker, deployment
+complexity, and distributed-state bugs.
 
 **Cost.** One blocking call stalls everything. Mitigated structurally: `blockbuster` fails
 any test that blocks the loop, and an event-loop lag probe alerts in production.

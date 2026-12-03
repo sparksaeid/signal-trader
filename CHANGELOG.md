@@ -1,0 +1,61 @@
+# Changelog
+
+All notable changes are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.0.0] - 2026-12-03
+
+The first product release: one deployment serves many subscribers, each with
+their own Telegram account, channels, BingX or MetaTrader 5 accounts and risk
+rules. `trading_enabled` and `production_ready` stay false until the manual
+demo gates in `specs/001-platform-v1/verification.md` have evidence.
+
+### Added
+
+- Multi-tenant identity: an `owner` row per subscriber, repository-enforced
+  isolation, admin roles and audited admin actions.
+- Subscription catalog (trial, monthly, quarterly), entitlements computed from
+  the clock, and a reaper that records expiry once.
+- A billing gate that blocks new entries only; protective orders and closing
+  stay ungated.
+- Per-user Telegram login (phone, code, optional 2FA), encrypted Telethon
+  sessions, one listener per active tenant and channel discovery.
+- Hosted MetaTrader 5 execution: encrypted trading password with row-bound
+  AAD, a provisioning/command/result/heartbeat bridge API, a Wine agent and a
+  `MetaTrader5` worker. No EA on the subscriber's machine.
+- BingX execution through ccxt, unchanged in its Decimal and venue-stop rules.
+- MT5 lot sizing from the broker's tick value, with safety rounding and a
+  below-minimum denial.
+- Account & Access panel in the Mini App: subscription, Telegram, channels,
+  MT5 and an admin sheet for grants, suspensions and payments. Persian-first,
+  RTL, same five tabs and visual language as the source product.
+- Per-owner WebSocket hub, per-tenant notification outbox routing, tenant
+  runtime and supervisor.
+- Docker/Compose, CI (backend, frontend, migration, image), Makefile, seed and
+  healthcheck scripts, Windows and Linux deploy assets.
+- Tests for entitlements, MT5 sizing, hub isolation, the subscription gate,
+  the bridge protocol, admin routes and the Telegram login state machine.
+
+### Fixed
+
+- Admin requests used two units of work; the read one unwound last and rolled
+  back the committed write. They now share one transaction, and a grant is
+  visible to the tenant's next request.
+- `PaymentCreate.method` defaulted to `MANUAL` while the enum spells `manual`,
+  so a payment without an explicit method was a 422. The default is `manual`
+  and the route is covered.
+- Enum CHECK constraints in the multi-tenant migration were double-prefixed
+  (`ck_owner_ck_owner_role`) because they carried the final name through the
+  naming convention. They now use the short name and match the models.
+- The Trade model now declares the `entry_seq >= 1` constraint the database
+  already enforced.
+- The Mini App no longer offers `mt5` in the API-key account sheet; the hosted
+  MT5 form is the only path and takes login, password and server.
+
+### Removed
+
+- The per-user EA architecture, its download endpoint and its bridge token
+  columns. MetaAPI is the planned v1.1 scale-out path, not a v1 dependency.
+- Source-project residue: worktrees, local workspace metadata and the old
+  single-owner environment file.

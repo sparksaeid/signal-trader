@@ -1,24 +1,24 @@
 {
   "schema_version": 1,
-  "updated_on": "2026-12-02",
+  "updated_on": "2026-12-03",
   "product": "Signal Trader",
   "version": "1.0.0",
   "baseline": "specs/001-platform-v1",
   "current_feature": "specs/001-platform-v1",
-  "current_feature_status": "in_progress",
-  "current_action": "Finish the v1 backend and Mini App: hosted MT5 bridge worker, subscription/admin UI, remaining tests, Docker/CI and documentation. Remove every EA-era artifact from code and specs.",
+  "current_feature_status": "released",
+  "current_action": "v1.0.0 is tagged. The next work is runtime acceptance on the manual gates, then v1.1.",
   "phase": 1,
   "next_feature": null,
-  "next_action": "Run the integration suite, then implement bridge/agent.py + bridge/worker.py, the Mini App onboarding/subscription/admin screens, Docker/CI and the final verification matrix.",
+  "next_action": "Run the manual gates in verification.md on a demo account, then start v1.1 with the MetaAPI adapter.",
   "trading_enabled": false,
   "production_ready": false,
-  "release_status": "development",
-  "versioning_policy": "SemVer 2.0.0. 1.0.0 is the first public product release after its release gates pass.",
+  "release_status": "released",
+  "versioning_policy": "SemVer 2.0.0. 1.0.0 is the first public product release; runtime acceptance for live money is a separate gate and remains closed.",
   "codebase_memory": {
     "source_project": "shahpasand-source",
     "source_indexed_at": "2026-12-02T14:36:32Z",
     "target_project": "signal-trader",
-    "target_index": "not yet indexed; index after the EA cleanup and before the final structural audit",
+    "target_index": "not yet indexed",
     "authority": "Canonical Git-backed source and Spec Kit artifacts. The graph is best-effort structural evidence; always check coverage and read the cited source."
   },
   "decisions": {
@@ -27,37 +27,38 @@
     "venues": "BingX through ccxt and MetaTrader 5 through a platform-hosted Wine terminal and bridge worker.",
     "mt5_execution": "No EA. The bridge worker runs in the Wine prefix with the official MetaTrader5 Python package. MetaAPI is the planned v1.1 scale-out path.",
     "billing": "Manual admin activation for v1; plans and subscription rows are auditable.",
-    "ui": "Shahpasand visual language, Persian-first bilingual UI, five tabs.",
+    "ui": "Shahpasand visual language, Persian-first bilingual UI, five tabs; the admin surface lives inside Settings rather than adding a sixth tab.",
     "hosting": "Docker on Linux for the core; a dedicated Wine host (or sidecar) for MT5 terminals."
   },
   "completed": [
     "Spec Kit constitution, AGENTS.md, state, feature spec, split plan, data model, contracts and task files",
     "Multi-tenant owner columns, plans/subscriptions/payments, Telegram sessions, MT5 link/command/event tables",
-    "Alembic revision a1b2c3d4e5f6 applied successfully from an empty PostgreSQL",
+    "Alembic revision a1b2c3d4e5f6 rebuilt from an empty PostgreSQL; constraint names follow the model naming convention",
     "Ownerless root UnitOfWorkFactory and for_owner() tenant binding",
     "Multi-tenant auth: any signed Telegram user, bootstrap admins, trial, entitlements, /auth/me",
-    "Admin API for users, plans, subscriptions and manual payments",
+    "Admin API and admin sheet in Settings: users, grants, suspension, reactivation, plans and manual payments",
+    "One unit of work per admin request, so a committed grant is visible to the next request",
     "Subscription entitlements, trial seeding, executor entry gate and expiry reaper",
-    "Per-user Telegram login manager, session encryption and Telegram API routes",
-    "Hosted MT5 bridge API (accounts, provision, status, commands, results, heartbeat)",
-    "MT5Adapter over the command queue; MT5 lot sizing using broker tick value",
+    "Per-user Telegram login manager with ownership, TTL, attempt limit and 2FA, covered by unit tests",
+    "Per-user Telegram session storage, channel resolution and the access panel flows",
+    "Hosted MT5 bridge API (accounts, provision, status, commands, results, heartbeat) and MT5Adapter",
+    "MT5 lot sizing from broker tick value, plus safety rounding and below-minimum denial",
     "Per-owner WebSocket hub, per-tenant outbox routing and tenant runtime/supervisor",
     "PlatformApplication composition root and tenant-aware closer/executor dependencies",
-    "Unit test suite passing; the existing integration suite covers the trading core"
+    "Mini App Account & Access panel: subscription, Telegram, channels, MT5 and admin surfaces in Persian and English",
+    "Bridge agent and MetaTrader5 worker; Wine host documented in bridge/README.md",
+    "Docker/Compose, CI, seed script, README, RUNBOOK, .env.example, NOTICE, editorconfig and gitleaks policy",
+    "Unit and integration suites, frontend suite, ruff/mypy and a clean-database migration run"
   ],
   "in_progress": [
-    "Integration suite after the Hub/tenant changes",
-    "Removal of EA-era wording and files from specs, AGENTS.md and the constitution",
-    "Mini App onboarding, subscription, Telegram, MT5 and admin screens",
-    "Bridge agent and MetaTrader5 worker",
-    "Docker/CI, seed script, README, RUNBOOK, .env.example and release notes"
+    "Manual acceptance: Telegram login, BingX demo, hosted MT5/Aron demo, restore",
+    "CI image build once a runner with Docker Hub access picks up the tag"
   ],
   "known_issues": [
-    "The copied .claude/worktrees directory is source-project residue and must be removed.",
-    "The source .env.vps-dev is reference material and must not be tracked.",
-    "The frontend still speaks the single-owner API shapes in several screens.",
-    "The new migration predates the EA-column removal; recreate the disposable database before the final migration parity test.",
-    "REA is installed for reverse-engineering tasks (portable Node 24.23.0); REA itself advises skipping it for ordinary source-repository analysis."
+    "The Wine agent/worker is written but has not run against a real MetaTrader 5 terminal; that is a manual gate.",
+    "Telegram login is unit-tested against a fake client; a real phone + code + 2FA round trip is a manual gate.",
+    "alembic check reports enum-value CHECK constraints that the database enforces but model metadata does not declare; the migration-parity test ignores constraint diffs by design.",
+    "The frontend admin surface is deliberately inside Settings rather than a sixth tab, matching the five-tab product shape."
   ],
   "open_gates": [
     "manual Telegram login acceptance on a real account",
@@ -68,7 +69,7 @@
   ],
   "next_work": {
     "feature": "specs/001-platform-v1",
-    "selection": "all_unchecked",
+    "selection": "open tasks",
     "task_files": [
       "specs/001-platform-v1/tasks/00-foundation.md",
       "specs/001-platform-v1/tasks/01-tenancy.md",

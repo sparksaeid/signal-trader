@@ -12,15 +12,16 @@ into a platform that can serve many users without changing those rules.
 
 ## Status
 
-Version 1.0.0 is under development. The trading path, multi-tenant identity,
-subscriptions, per-user Telegram ingestion and the hosted MT5 bridge contract are
-implemented; the Wine worker, the remaining UI acceptance and the release gates
-are tracked in [the specification](specs/001-platform-v1/spec.md) and
-[state](specs/state.json).
+Version 1.0.0 is the first product release. The trading path, multi-tenant
+identity, subscriptions, per-user Telegram ingestion, the hosted MT5 bridge and
+the Mini App access surface are implemented. What is **not** claimed is runtime
+acceptance on live money: `TRADING__LIVE_ENABLED` and
+`specs/state.json:trading_enabled` stay false until the demo gates in
+[verification](specs/001-platform-v1/verification.md) have evidence. Real-money
+trading is explicitly out of scope for v1.
 
-`TRADING__LIVE_ENABLED` and `specs/state.json:trading_enabled` stay false until
-the demo gates in [verification](specs/001-platform-v1/verification.md) pass.
-Real-money trading is explicitly out of scope for v1.
+See [CHANGELOG.md](CHANGELOG.md) for what shipped and
+[the specification](specs/001-platform-v1/spec.md) for the behavior it promises.
 
 ## Architecture
 
@@ -104,6 +105,7 @@ never touch the development database.
 - [contracts](specs/001-platform-v1/contracts/tenancy.md) - tenancy, auth, Telegram, bridge, billing, trading
 - [tasks](specs/001-platform-v1/tasks/00-foundation.md) - the executable work list
 - [DECISIONS.md](DECISIONS.md) - architecture decisions and their costs
+- [CHANGELOG.md](CHANGELOG.md) - what shipped in each release
 - [RUNBOOK.md](RUNBOOK.md) - operating, deploying and recovering
 
 ## Ground rules
