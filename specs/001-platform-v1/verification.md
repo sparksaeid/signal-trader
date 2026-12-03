@@ -17,7 +17,7 @@
 | Frontend tests | `npm test` | pass | 27 files, 355 cases |
 | Docker image | `docker build -f docker/Dockerfile .` | partial | image built (639MB) and the app ran; the final rebuild is blocked by a Docker Hub 403 in this environment, so CI's `docker` job builds the tagged tree |
 | Readiness smoke | app against a fresh PostgreSQL from `alembic upgrade head` + `scripts/seed.py` | pass | `/api/v1/health/ready` returned 200, `database.ok=true`, no missing env |
-| Bridge worker | manual on a Wine host | pending | needs a prepared MT5 prefix and an Aron demo account |
+| Bridge worker | live Wine host, Aron demo 300165 | partial | Wine 11 staging + IPC patch; link connected, balance 100.13, 575 symbols synced, healthy after a forced terminal kill. A market signal and SL/TP are not yet exercised |
 
 ### What the suite pins down
 
@@ -131,8 +131,9 @@ read at startup.
   passed because their app is wired to a tenant-bound factory. It now uses
   `read_unscoped()`, reports account and provider counts instead of tenant
   labels, and the probe returns 200 on a fresh database.
-- The Wine agent and worker are written but not exercised here; the real
-  terminal path is a manual gate and stays open.
+- The Wine agent and worker now run on the deployment host and the Aron demo
+  logs in; the remaining manual gate is a market signal with SL/TP, a pending
+  signal and a restart with an open position.
 - The in-terminal worker is Windows-only and is deliberately absent from the
   Linux test suite.
 - `alembic check` still reports the enum-value CHECK constraints as present in
