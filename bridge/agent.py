@@ -225,6 +225,7 @@ class Agent:
             "ST_CONFIG": "Z:" + str(config_path).replace("/", "\\"),
             "ST_CORE_URL": self.core,
             "ST_BRIDGE_TOKEN": self.token,
+            "PYTHONUNBUFFERED": "1",
         }
         args = [
             self.wine,
