@@ -115,7 +115,7 @@ QUESTIONS = [
     Ask(
         "PUBLIC_BASE_URL",
         "Public HTTPS origin",
-        default="https://shahpasand.duckdns.org",
+        default="https://signal.example.com",
         note="What BotFather is given, and what Caddy serves.",
     ),
     Ask("_DB_USER", "PostgreSQL user", default="sst"),

@@ -21,9 +21,9 @@ from src.config.settings import Settings
 from src.db.uow import UnitOfWorkFactory
 from src.security import jwt as tokens
 
-BOT_TOKEN = "8830977880:AAExampleTokenForTestsOnlyNotReal"
+BOT_TOKEN = "123456789:AAExampleTokenForTestsOnlyNotReal"
 JWT_SECRET = "a-test-signing-secret-long-enough-to-be-realistic"
-OWNER_TG = 8830977880
+OWNER_TG = 123456789
 
 
 def api_settings(**overrides: object) -> Settings:

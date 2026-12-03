@@ -11,7 +11,7 @@
 # with nothing here to record it. That is what TimeoutStopSec is sized for.
 
 [Unit]
-Description=Shahpasand Crypto Signal Trader
+Description=Signal Trader
 Documentation=file:///opt/sst/deploy/linux/README.md
 After=network-online.target docker.service
 Wants=network-online.target

@@ -25,7 +25,7 @@ def a_token(**over: object) -> str:
     """
     token, _ = tokens.mint(
         owner_id=int(over.pop("owner_id", 1)),  # type: ignore[arg-type]
-        telegram_user_id=int(over.pop("telegram_user_id", 8830977880)),  # type: ignore[arg-type]
+        telegram_user_id=int(over.pop("telegram_user_id", 123456789)),  # type: ignore[arg-type]
         secret=str(over.pop("secret", SECRET)),
         ttl_seconds=int(over.pop("ttl_seconds", 900)),  # type: ignore[arg-type]
         now=over.pop("now", None),  # type: ignore[arg-type]
@@ -45,7 +45,7 @@ def _now() -> dt.datetime:
 def test_a_minted_token_verifies_and_carries_both_ids() -> None:
     claims = tokens.verify(a_token(), secret=SECRET)
     assert claims.owner_id == 1
-    assert claims.telegram_user_id == 8830977880
+    assert claims.telegram_user_id == 123456789
 
 
 def test_the_claims_come_back_without_decoding_what_was_just_encoded() -> None:
@@ -85,7 +85,7 @@ def test_the_none_algorithm_is_refused() -> None:
     forged = pyjwt.encode(
         {
             "sub": "1",
-            "tg": 8830977880,
+            "tg": 123456789,
             "iat": int(_now().timestamp()),
             "exp": int((_now() + dt.timedelta(hours=1)).timestamp()),
             "jti": "forged",

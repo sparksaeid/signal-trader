@@ -26,7 +26,7 @@
 [CmdletBinding()]
 param(
     [string]$Root = "C:\sst",
-    [string]$Domain = "shahpasand.duckdns.org"
+    [string]$Domain = "signal.example.com"
 )
 
 # Not $ErrorActionPreference = Stop: this script's whole job is to keep going

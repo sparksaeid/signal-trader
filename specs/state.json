@@ -15,7 +15,7 @@
   "release_status": "released",
   "versioning_policy": "SemVer 2.0.0. 1.0.0 is the first public product release; runtime acceptance for live money is a separate gate and remains closed.",
   "codebase_memory": {
-    "source_project": "shahpasand-source",
+    "source_project": "source-bot",
     "source_indexed_at": "2026-12-02T14:36:32Z",
     "target_project": "signal-trader",
     "target_index": "not yet indexed",
@@ -27,7 +27,7 @@
     "venues": "BingX through ccxt and MetaTrader 5 through a platform-hosted Wine terminal and bridge worker.",
     "mt5_execution": "No EA. The bridge worker runs in the Wine prefix with the official MetaTrader5 Python package. MetaAPI is the planned v1.1 scale-out path.",
     "billing": "Manual admin activation for v1; plans and subscription rows are auditable.",
-    "ui": "Shahpasand visual language, Persian-first bilingual UI, five tabs; the admin surface lives inside Settings rather than adding a sixth tab.",
+    "ui": "Persian-first bilingual UI in the established visual language, five tabs; the admin surface lives inside Settings rather than adding a sixth tab.",
     "hosting": "Docker on Linux for the core; a dedicated Wine host (or sidecar) for MT5 terminals."
   },
   "completed": [

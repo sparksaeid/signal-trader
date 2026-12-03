@@ -5,7 +5,7 @@ futures** and **MetaTrader 5 brokers** (including Aron Groups). Subscribers
 connect their own Telegram account, choose channels, connect trading accounts,
 set risk rules and arm execution from a Telegram Mini App.
 
-The trading core is inherited from the Shahpasand Crypto Signal Trader: pure
+The trading core is inherited from the original single-owner bot: pure
 `Decimal` risk sizing, venue-held stops, a sequential take-profit ladder, intent
 before send, reconciliation and a bilingual Mini App. This repository turns it
 into a platform that can serve many users without changing those rules.

@@ -10,7 +10,7 @@
 # it. Certificates come from Let's Encrypt over HTTP-01, so port 80 must stay
 # open for renewal.
 
-shahpasand.duckdns.org {
+signal.example.com {
 	encode zstd gzip
 
 	reverse_proxy 127.0.0.1:8080 {

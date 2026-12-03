@@ -10,7 +10,7 @@
 | C-1 | How are a user's channels read? | Each user connects their own Telegram account with phone, code and optional 2FA. | One Telethon listener per active user; session strings encrypted at rest; a session supervisor is required. |
 | C-2 | How is Aron Groups reached? | Version 1 hosts MetaTrader 5 terminals under Wine on the platform's Linux host. The user supplies login, password and server; the platform encrypts the password, starts one terminal per account and runs a preconfigured in-terminal connector. MetaAPI is deferred to a later version. | New encrypted MT5 credential, hosted terminal lifecycle, bridge agent and per-account Wine prefix. The bridge protocol is reused inside the hosted terminal. |
 | C-3 | How is a subscription activated in v1? | Manually by an admin. | Plan, subscription and manual payment rows; no gateway integration. |
-| C-4 | What is the UI language? | Exactly the Shahpasand Signal Trader UI: Persian-first bilingual, RTL, five tabs. | The existing design tokens and copy stay; new screens reuse them. |
+| C-4 | What is the UI language? | Exactly the original product's UI: Persian-first bilingual, RTL, five tabs. | The existing design tokens and copy stay; new screens reuse them. |
 | C-5 | Where does v1 run? | Docker on a Linux host. MT5 terminals run under Wine on a dedicated host (or sidecar) managed by the platform. | Core and database in Docker; a Wine bridge host runs one terminal per MT5 account; no MetaAPI dependency in v1. |
 | C-6 | What does "everything English" mean? | Project documentation, specifications, code, comments, identifiers and commit messages are English. The product UI remains Persian-first bilingual. | Do not translate user-facing copy to English-only. |
 

@@ -3,7 +3,7 @@
 **Feature**: `001-platform-v1`
 **Created**: 2026-12-02
 **Status**: In progress
-**Input**: The owner asked for a multi-tenant clone of the single-owner Shahpasand Crypto
+**Input**: The owner asked for a multi-tenant rebuild of a single-owner signal
 Signal Trader, supporting crypto (BingX) and forex brokers (Aron Groups / MetaTrader 5),
 with subscriptions, a strong extensible architecture, Docker, Git and a v1 release.
 
@@ -24,7 +24,7 @@ discipline:
 - Each user can connect BingX accounts and MetaTrader 5 accounts. MT5 is reached through
   an hosted Wine bridge installed on the user's terminal; no MT5 password is stored.
 - An admin manages plans, subscriptions and users manually in v1.
-- The UI keeps the Shahpasand visual language and the existing five-tab structure.
+- The UI keeps the established visual language and the existing five-tab structure.
 
 ## User scenarios
 

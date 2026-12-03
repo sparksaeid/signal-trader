@@ -118,7 +118,7 @@ executes on the subscriber's accounts and reports every event in the app and in 
 
 The v1 venue set is BingX USDT-M perpetual futures (ccxt) and MetaTrader 5 brokers,
 including Aron Groups, through a platform-hosted Wine terminal and bridge worker. The UI
-keeps the Shahpasand visual language, Persian-first bilingual copy, RTL support and the
+keeps the established visual language, Persian-first bilingual copy, RTL support and the
 existing five-tab structure.
 
 The runtime is a single asyncio process per deployment in v1, with tenant runtimes

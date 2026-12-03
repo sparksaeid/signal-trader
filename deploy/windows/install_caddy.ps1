@@ -178,7 +178,7 @@ Write-Host @"
   Then, from anywhere:
 
     [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
-    (Invoke-WebRequest https://shahpasand.duckdns.org/health -UseBasicParsing).Content
+    (Invoke-WebRequest https://signal.example.com/health -UseBasicParsing).Content
 
   If the certificate does not issue, port 80 is the usual reason: Let's Encrypt
   reaches it from outside, so the provider's own firewall matters as much as

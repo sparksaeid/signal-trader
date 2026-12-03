@@ -16,8 +16,8 @@ from src.security.initdata import InitDataError, sign, verify
 
 pytestmark = pytest.mark.unit
 
-BOT_TOKEN = "8830977880:AAExampleTokenForTestsOnlyNotReal"
-OWNER = 8830977880
+BOT_TOKEN = "123456789:AAExampleTokenForTestsOnlyNotReal"
+OWNER = 123456789
 STRANGER = 12345678
 
 NOW = dt.datetime(2026, 8, 29, 12, 0, tzinfo=dt.UTC)
@@ -181,7 +181,7 @@ def test_a_payload_with_no_user_object_is_refused() -> None:
 
 
 def test_a_user_object_with_a_string_id_is_refused() -> None:
-    """``"8830977880" != 8830977880`` in Python, and the check must not coerce."""
+    """``"123456789" != 123456789`` in Python, and the check must not coerce."""
     fields = {
         "auth_date": str(int(NOW.timestamp())),
         "user": json.dumps({"id": str(OWNER)}),

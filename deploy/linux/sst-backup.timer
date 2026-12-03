@@ -2,7 +2,7 @@
 # Windows deployment used. Persistent, so a box that was off at midnight backs
 # up as soon as it is back.
 [Unit]
-Description=Nightly backup of the Shahpasand Crypto Signal Trader database
+Description=Nightly backup of the Signal Trader database
 
 [Timer]
 OnCalendar=*-*-* 00:00:00 UTC

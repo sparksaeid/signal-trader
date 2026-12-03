@@ -1,7 +1,7 @@
 # Nightly database backup, verified and pruned by scripts/backup.py.
 # Runs as root because it drives `docker exec` against the PostgreSQL container.
 [Unit]
-Description=Shahpasand Crypto Signal Trader -- database backup
+Description=Signal Trader -- database backup
 After=docker.service
 Requires=docker.service
 

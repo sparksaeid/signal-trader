@@ -31,9 +31,9 @@ from tests.support.billing import seed_subscription
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
-BOT_TOKEN = "8830977880:AAExampleTokenForTestsOnlyNotReal"
+BOT_TOKEN = "123456789:AAExampleTokenForTestsOnlyNotReal"
 JWT_SECRET = "a-test-signing-secret-long-enough-to-be-realistic"
-OWNER_TG = 8830977880
+OWNER_TG = 123456789
 STRANGER_TG = 12345678
 
 

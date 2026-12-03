@@ -107,7 +107,7 @@ difference is whether an in-flight order gets to finish.
     }
 
     & $NssmExe set $ServiceName AppDirectory $Root
-    & $NssmExe set $ServiceName DisplayName "Shahpasand Signal Trader"
+    & $NssmExe set $ServiceName DisplayName "Signal Trader"
     & $NssmExe set $ServiceName Description "Telegram signal ingestion and risk-managed execution on BingX."
     & $NssmExe set $ServiceName Start SERVICE_AUTO_START
 

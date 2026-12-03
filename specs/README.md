@@ -7,7 +7,7 @@ Every agent starts with [AGENTS](../AGENTS.md), the
 
 [001 Platform v1](001-platform-v1/spec.md) is the baseline release: multi-tenant
 identity, subscriptions, per-user Telegram ingestion, BingX and MetaTrader 5 execution,
-and the Shahpasand Mini App adapted for many users.
+and the original Mini App adapted for many users.
 
 Read in this order:
 

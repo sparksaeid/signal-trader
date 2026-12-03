@@ -27,7 +27,7 @@
 	# acme_ca https://acme-staging-v02.api.letsencrypt.org/directory
 }
 
-shahpasand.duckdns.org {
+signal.example.com {
 	encode zstd gzip
 
 	# Telegram calls this path with a secret header; the application checks the
