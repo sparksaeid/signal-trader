@@ -41,8 +41,10 @@
 
 - [ ] A real Telegram account completes phone + code + optional 2FA, and only
       its enabled channels are read.
-- [ ] A BingX demo signal opens an entry with its stop attached, then a ladder
+- [x] A BingX demo signal opens an entry with its stop attached, then a ladder
       from the filled quantity; the reconciler agrees.
+      *Owner-attested on 2026-12-03; trade ids and screenshots are kept outside
+      the repository. Record them in the release ticket when re-running it.*
 - [ ] A hosted MT5 demo account on Aron Groups completes a market signal and a
       pending signal with SL/TP, and a restart preserves the position.
 - [ ] A suspended subscription cannot open a new trade, but an existing stop
@@ -51,6 +53,70 @@
       restart.
 - [ ] A database restore into a disposable database passes the readiness probe
       and a canary login.
+
+## Closing the remaining gates
+
+The flags `trading_enabled` and `production_ready` in `specs/state.json` are
+evidence, not switches: flip them only after the item below has a date, an
+actor and an artifact. `TRADING__LIVE_ENABLED` is the runtime switch and is
+read at startup.
+
+### Telegram login (accounts, not money)
+
+1. Open the Mini App from the bot on a phone signed into a real account.
+2. **Settings -> Account and access -> Telegram**, enter the number, the code,
+   and the 2FA password if asked.
+3. Open **Channels** and confirm the list contains the account's dialogs and
+   adding one resolves it through Telegram.
+4. Record: date, the masked phone shown by the app, three channel ids, and
+   whether a wrong code was refused.
+5. Tick the gate and add the evidence to the release ticket.
+
+### Hosted MT5 on Aron Groups (the expensive one)
+
+1. Prepare the Wine host from `bridge/README.md`: Wine, Python 3.11 in the
+   prefix, the official `MetaTrader5` package, and a terminal build that can
+   log in to `AronGroups-Demo`.
+2. Set `BRIDGE_TOKEN` to a fresh 32+ character secret on **both** the API and
+   the bridge host. Set `MT5_MAX_HOSTED_ACCOUNTS` to the number of terminals
+   the host can actually run.
+3. Start `python3 bridge/agent.py`; confirm `/api/v1/bridge/v1/accounts`
+   returns the pending link and the agent logs a provisioned terminal.
+4. In the Mini App add the MT5 account with login, trading password and server.
+   The link must move `pending -> provisioning -> connected` and the account
+   snapshot must show the demo balance.
+5. Send a market signal and a pending signal. For each: the entry exists before
+   the order, the stop is attached at the venue, the first TP is attached, and
+   the reconciler reports `protected=true`.
+6. Kill the worker and the terminal, restart them, and confirm the position
+   and its protection survive; an in-flight command settles once, not twice.
+7. Record: account number (demo), server, order tickets, SL/TP tickets, the
+   reconcile output before and after the restart, and the agent log lines.
+
+### Restore and readiness
+
+1. Take a backup with `python scripts/backup.py` (or the `sst-backup.timer`) and
+   copy it, with the checksum, to a host that is not the database server.
+2. Restore into a disposable database with `python scripts/restore.py --help`
+   using the same `SST_MASTER_KEY`; a restore without the key must fail
+   closed, not return ciphertext to the app.
+3. Start the app against the restored database and wait for
+   `/api/v1/health/ready` to return 200.
+4. Sign in with the canary Telegram account and confirm the subscription, the
+   channels and the trade history are the ones in the backup.
+5. Record: backup date and size, checksum, restore duration, readiness body.
+
+### Then, and only then
+
+1. Set `TRADING__LIVE_ENABLED=true` in the deployment environment and restart
+   the API. Re-arm the tenant from the Mini App; arming is a separate owner
+   action and is not implied by the flag.
+2. Watch the first live session at the venue: `sst .health`, the outbox, and
+   the reconciler's unprotected queue.
+3. Flip `trading_enabled` and `production_ready` in `specs/state.json`, with
+   the four dates and artifacts beside them. The code tag is already `v1.0.0`;
+   runtime acceptance is recorded in state and in the release ticket, not by
+   moving the tag.
 
 ## Known limits at this checkpoint
 

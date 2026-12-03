@@ -9,7 +9,7 @@
   "current_action": "v1.0.0 is tagged. The next work is runtime acceptance on the manual gates, then v1.1.",
   "phase": 1,
   "next_feature": null,
-  "next_action": "Run the manual gates in verification.md on a demo account, then start v1.1 with the MetaAPI adapter.",
+  "next_action": "Close the three remaining gates in verification.md, then set TRADING__LIVE_ENABLED=true and flip trading_enabled/production_ready with the recorded evidence.",
   "trading_enabled": false,
   "production_ready": false,
   "release_status": "released",
@@ -48,10 +48,11 @@
     "Mini App Account & Access panel: subscription, Telegram, channels, MT5 and admin surfaces in Persian and English",
     "Bridge agent and MetaTrader5 worker; Wine host documented in bridge/README.md",
     "Docker/Compose, CI, seed script, README, RUNBOOK, .env.example, NOTICE, editorconfig and gitleaks policy",
-    "Unit and integration suites, frontend suite, ruff/mypy and a clean-database migration run"
+    "Unit and integration suites, frontend suite, ruff/mypy and a clean-database migration run",
+    "BingX demo acceptance attested by the owner on 2026-12-03 (trade ids and screenshots kept outside the repository)"
   ],
   "in_progress": [
-    "Manual acceptance: Telegram login, BingX demo, hosted MT5/Aron demo, restore",
+    "Manual acceptance: Telegram login, hosted MT5 on Aron Groups, restore",
     "CI image build once a runner with Docker Hub access picks up the tag"
   ],
   "known_issues": [
@@ -62,7 +63,6 @@
   ],
   "open_gates": [
     "manual Telegram login acceptance on a real account",
-    "BingX demo execution acceptance",
     "hosted MT5 bridge acceptance on an Aron Groups demo account",
     "restore exercise for the production database",
     "real-money trading is explicitly out of scope"
