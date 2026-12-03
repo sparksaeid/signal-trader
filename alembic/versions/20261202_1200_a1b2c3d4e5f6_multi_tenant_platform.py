@@ -34,16 +34,10 @@ def upgrade() -> None:
     )
     op.add_column("owner", sa.Column("photo_url", sa.String(length=512), nullable=True))
     op.add_column("owner", sa.Column("last_seen_at", sa.DateTime(timezone=True), nullable=True))
-    op.add_column(
-        "owner", sa.Column("trial_started_at", sa.DateTime(timezone=True), nullable=True)
-    )
+    op.add_column("owner", sa.Column("trial_started_at", sa.DateTime(timezone=True), nullable=True))
     op.add_column("owner", sa.Column("trial_ends_at", sa.DateTime(timezone=True), nullable=True))
-    op.create_check_constraint(
-        "ck_owner_role", "owner", "role IN ('user', 'admin')"
-    )
-    op.create_check_constraint(
-        "ck_owner_status", "owner", "status IN ('active', 'suspended', 'deleted')"
-    )
+    op.create_check_constraint("role", "owner", "role IN ('user', 'admin')")
+    op.create_check_constraint("status", "owner", "status IN ('active', 'suspended', 'deleted')")
 
     # ------------------------------------------------------------ audit actor
     op.add_column("audit_log", sa.Column("actor_owner_id", sa.BigInteger(), nullable=True))
@@ -66,12 +60,12 @@ def upgrade() -> None:
         sa.Column("instrument_kind", sa.String(length=32), nullable=True),
     )
     op.create_check_constraint(
-        "ck_exchange_account_venue_kind",
+        "venue_kind",
         "exchange_account",
         "venue_kind IN ('crypto_perp', 'mt5')",
     )
     op.create_check_constraint(
-        "ck_exchange_account_instrument_kind",
+        "instrument_kind",
         "exchange_account",
         "instrument_kind IS NULL OR instrument_kind IN ('crypto_perp', 'forex', 'metal', 'index')",
     )
@@ -97,10 +91,10 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("id", name="pk_subscription_plan"),
         sa.UniqueConstraint("code", name="uq_subscription_plan_code"),
-        sa.CheckConstraint("duration_days > 0", name="ck_subscription_plan_duration_positive"),
-        sa.CheckConstraint("price_usd >= 0", name="ck_subscription_plan_price_non_negative"),
-        sa.CheckConstraint("max_accounts > 0", name="ck_subscription_plan_max_accounts_positive"),
-        sa.CheckConstraint("max_channels > 0", name="ck_subscription_plan_max_channels_positive"),
+        sa.CheckConstraint("duration_days > 0", name="duration_positive"),
+        sa.CheckConstraint("price_usd >= 0", name="price_non_negative"),
+        sa.CheckConstraint("max_accounts > 0", name="max_accounts_positive"),
+        sa.CheckConstraint("max_channels > 0", name="max_channels_positive"),
     )
 
     # ---------------------------------------------------------- subscription
@@ -138,10 +132,10 @@ def upgrade() -> None:
             ondelete="SET NULL",
             name="fk_subscription_created_by_owner",
         ),
-        sa.CheckConstraint("period_end > period_start", name="ck_subscription_period_ordered"),
+        sa.CheckConstraint("period_end > period_start", name="period_ordered"),
         sa.CheckConstraint(
             "status IN ('trialing', 'active', 'expired', 'suspended', 'canceled')",
-            name="ck_subscription_status",
+            name="status",
         ),
     )
     op.create_index("ix_subscription_owner_id", "subscription", ["owner_id"])
@@ -191,7 +185,7 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(
             ["recorded_by"], ["owner.id"], ondelete="SET NULL", name="fk_payment_recorded_by_owner"
         ),
-        sa.CheckConstraint("amount >= 0", name="ck_payment_amount_non_negative"),
+        sa.CheckConstraint("amount >= 0", name="amount_non_negative"),
     )
     op.create_index("ix_payment_owner_id", "payment", ["owner_id"])
     op.create_index("ix_payment_owner_received", "payment", ["owner_id", "received_at"])
@@ -225,7 +219,7 @@ def upgrade() -> None:
         ),
         sa.CheckConstraint(
             "status IN ('pending', 'connected', 'error', 'revoked')",
-            name="ck_telegram_session_status",
+            name="status",
         ),
     )
     op.create_index("ix_telegram_session_owner_id", "telegram_session", ["owner_id"])
@@ -278,12 +272,12 @@ def upgrade() -> None:
             name="fk_mt5_link_exchange_account_id_exchange_account",
         ),
         sa.UniqueConstraint("exchange_account_id", name="uq_mt5_link_exchange_account_id"),
-        sa.CheckConstraint("key_version >= 1", name="ck_mt5_link_key_version_min"),
+        sa.CheckConstraint("key_version >= 1", name="key_version_min"),
         sa.CheckConstraint(
             "status IN ('pending', 'provisioning', 'connected', 'degraded', 'revoked')",
-            name="ck_mt5_link_status",
+            name="status",
         ),
-        sa.CheckConstraint("mode IN ('hosted', 'metaapi')", name="ck_mt5_link_mode"),
+        sa.CheckConstraint("mode IN ('hosted', 'metaapi')", name="mode"),
     )
     op.create_index("ix_mt5_link_owner_id", "mt5_link", ["owner_id"])
     op.create_index("ix_mt5_link_status", "mt5_link", ["status"])
@@ -334,14 +328,14 @@ def upgrade() -> None:
         ),
         sa.UniqueConstraint("link_id", "seq", name="uq_mt5_command_link_id_seq"),
         sa.UniqueConstraint("command_uid", name="uq_mt5_command_command_uid"),
-        sa.CheckConstraint("attempts >= 0", name="ck_mt5_command_attempts_non_negative"),
+        sa.CheckConstraint("attempts >= 0", name="attempts_non_negative"),
         sa.CheckConstraint(
             "status IN ('pending', 'sent', 'ok', 'rejected', 'error', 'unknown', 'expired')",
-            name="ck_mt5_command_status",
+            name="status",
         ),
         sa.CheckConstraint(
             "kind IN ('open', 'modify', 'close', 'cancel', 'sync_account', 'sync_symbols', 'ping')",
-            name="ck_mt5_command_kind",
+            name="kind",
         ),
     )
     op.create_index("ix_mt5_command_owner_id", "mt5_command", ["owner_id"])
@@ -376,7 +370,7 @@ def upgrade() -> None:
         ),
         sa.CheckConstraint(
             "kind IN ('heartbeat', 'position', 'deal', 'account', 'symbol', 'error')",
-            name="ck_mt5_event_kind",
+            name="kind",
         ),
     )
     op.create_index("ix_mt5_event_owner_id", "mt5_event", ["owner_id"])
@@ -394,9 +388,7 @@ def downgrade() -> None:
     op.drop_table("subscription")
     op.drop_table("subscription_plan")
 
-    op.drop_constraint(
-        "ck_exchange_account_instrument_kind", "exchange_account", type_="check"
-    )
+    op.drop_constraint("ck_exchange_account_instrument_kind", "exchange_account", type_="check")
     op.drop_constraint("ck_exchange_account_venue_kind", "exchange_account", type_="check")
     op.drop_column("exchange_account", "instrument_kind")
     op.drop_column("exchange_account", "venue_kind")

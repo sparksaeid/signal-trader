@@ -22,7 +22,6 @@ from fastapi import Depends, Request
 from src.api.errors import ApiError, ErrorCode
 from src.billing.service import entitlements_of
 from src.config.settings import Settings
-from src.db.models.owner import Owner
 from src.db.uow import UnitOfWork, UnitOfWorkFactory
 from src.domain.entitlements import Entitlements
 from src.domain.enums import Language, Role
@@ -57,9 +56,7 @@ def get_uow_factory(request: Request) -> UnitOfWorkFactory:
 UowFactoryDep = Annotated[UnitOfWorkFactory, Depends(get_uow_factory)]
 
 
-async def read_only(
-    factory: UowFactoryDep, claims: ClaimsDep
-) -> AsyncIterator[UnitOfWork]:
+async def read_only(factory: UowFactoryDep, claims: ClaimsDep) -> AsyncIterator[UnitOfWork]:
     """A transaction that cannot commit, bound to the token's owner."""
     async with factory.for_owner(claims.owner_id).read_only() as uow:
         await _assert_usable(uow, claims)
@@ -175,23 +172,30 @@ def current_claims(
 ClaimsDep = Annotated[tokens.Claims, Depends(current_claims)]
 
 
-async def current_owner(uow: ReadDep, claims: ClaimsDep) -> Owner:
-    owner = await uow.owners.get(claims.owner_id)
-    if owner is None:
-        raise ApiError(ErrorCode.UNAUTHENTICATED, reason="user_missing")
-    return owner
+async def _require_admin(uow: UnitOfWork) -> UnitOfWork:
+    """The role is re-read inside the transaction the handler will use.
 
-
-OwnerDep = Annotated[Owner, Depends(current_owner)]
-
-
-async def require_admin(owner: OwnerDep) -> Owner:
-    if owner.role is not Role.ADMIN:
+    Two units of work in one admin request (a read to check the role, a write to
+    do the work) is two connections in production and two savepoints in tests --
+    and the read one unwinds last, which is how a committed admin write used to
+    disappear in the suite. One transaction is both cheaper and honest.
+    """
+    owner = await uow.owners.get(uow.owner_id)
+    if owner is None or owner.role is not Role.ADMIN:
         raise ApiError(ErrorCode.FORBIDDEN, reason="admin_required")
-    return owner
+    return uow
 
 
-AdminDep = Annotated[Owner, Depends(require_admin)]
+async def admin_read(uow: ReadDep) -> UnitOfWork:
+    return await _require_admin(uow)
+
+
+async def admin_write(uow: WriteDep) -> UnitOfWork:
+    return await _require_admin(uow)
+
+
+AdminReadDep = Annotated[UnitOfWork, Depends(admin_read)]
+AdminWriteDep = Annotated[UnitOfWork, Depends(admin_write)]
 
 
 async def current_entitlements(uow: ReadDep) -> Entitlements:
@@ -218,13 +222,13 @@ LanguageDep = Annotated[Language, Depends(current_language)]
 
 
 __all__ = [
-    "AdminDep",
+    "AdminReadDep",
+    "AdminWriteDep",
     "ClaimsDep",
     "CloserDep",
     "EntitlementsDep",
     "ExecutorDep",
     "LanguageDep",
-    "OwnerDep",
     "ReadDep",
     "SettingsDep",
     "UowFactoryDep",
@@ -232,10 +236,8 @@ __all__ = [
     "current_claims",
     "current_entitlements",
     "current_language",
-    "current_owner",
     "get_closer",
     "get_executor",
     "get_settings",
     "get_uow_factory",
-    "require_admin",
 ]

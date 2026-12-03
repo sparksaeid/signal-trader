@@ -77,7 +77,7 @@ class PaymentCreate(ApiRequest):
     owner_id: int
     amount: Decimal = Field(ge=0)
     currency: str = "USD"
-    method: str = "MANUAL"
+    method: str = "manual"
     reference: str | None = Field(default=None, max_length=200)
     note: str | None = Field(default=None, max_length=2000)
     subscription_id: int | None = None

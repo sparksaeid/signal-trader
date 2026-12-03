@@ -1,6 +1,6 @@
 """Admin operations: users, plans, subscriptions and manual payments.
 
-Every route is protected by :data:`AdminDep`, which re-reads the role from the
+Every route is protected by an admin dependency that re-reads the role from the
 database. A hidden tab is not a permission. Each mutation writes an audit row
 naming the acting admin, and the last-admin guard prevents a lockout.
 """
@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Query
 
-from src.api.deps import AdminDep, ReadDep, WriteDep
+from src.api.deps import AdminReadDep, AdminWriteDep
 from src.api.errors import ApiError, ErrorCode
 from src.api.schemas.auth import EntitlementsOut, OwnerProfile
 from src.api.schemas.subscriptions import (
@@ -84,7 +84,9 @@ async def _subscription_out(uow: UnitOfWork, owner_id: int) -> SubscriptionOut:
     latest = await uow.billing_admin.latest_subscription(owner_id)
     plan = await uow.plans.get(latest.plan_id) if latest else None
     return SubscriptionOut(
-        status=entitlements.status.value if entitlements.status else (latest.status.value if latest else None),
+        status=entitlements.status.value
+        if entitlements.status
+        else (latest.status.value if latest else None),
         plan=_plan_out(plan) if plan else None,
         period_start=latest.period_start if latest else None,
         period_end=latest.period_end if latest else None,
@@ -94,8 +96,7 @@ async def _subscription_out(uow: UnitOfWork, owner_id: int) -> SubscriptionOut:
 
 @router.get("/users", response_model=list[AdminUserOut])
 async def list_users(
-    admin: AdminDep,
-    uow: ReadDep,
+    uow: AdminReadDep,
     search: str | None = Query(default=None, max_length=100),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
@@ -120,8 +121,7 @@ async def list_users(
 async def update_user(
     owner_id: int,
     body: UserPatch,
-    admin: AdminDep,
-    uow: WriteDep,
+    uow: AdminWriteDep,
 ) -> AdminUserOut:
     target = await uow.owners.get(owner_id)
     if target is None:
@@ -146,7 +146,7 @@ async def update_user(
         target.status = status
     await uow.audit.record(
         actor=AuditActor.ADMIN,
-        actor_owner_id=admin.id,
+        actor_owner_id=uow.owner_id,
         action="user.updated",
         entity_type="owner",
         entity_id=target.id,
@@ -164,12 +164,12 @@ async def update_user(
 
 
 @router.get("/plans", response_model=list[PlanOut])
-async def list_plans(admin: AdminDep, uow: ReadDep) -> list[PlanOut]:
+async def list_plans(uow: AdminReadDep) -> list[PlanOut]:
     return [_plan_out(plan) for plan in await uow.plans.list_all()]
 
 
 @router.post("/plans", response_model=PlanOut, status_code=201)
-async def create_plan(body: PlanCreate, admin: AdminDep, uow: WriteDep) -> PlanOut:
+async def create_plan(body: PlanCreate, uow: AdminWriteDep) -> PlanOut:
     existing = await uow.plans.get_by_code(body.code)
     if existing is not None:
         raise ApiError(ErrorCode.CONFLICT, reason="plan_code_exists")
@@ -178,7 +178,7 @@ async def create_plan(body: PlanCreate, admin: AdminDep, uow: WriteDep) -> PlanO
     await uow.flush()
     await uow.audit.record(
         actor=AuditActor.ADMIN,
-        actor_owner_id=admin.id,
+        actor_owner_id=uow.owner_id,
         action="plan.created",
         entity_type="subscription_plan",
         entity_id=plan.id,
@@ -188,7 +188,7 @@ async def create_plan(body: PlanCreate, admin: AdminDep, uow: WriteDep) -> PlanO
 
 
 @router.patch("/plans/{plan_id}", response_model=PlanOut)
-async def patch_plan(plan_id: int, body: PlanPatch, admin: AdminDep, uow: WriteDep) -> PlanOut:
+async def patch_plan(plan_id: int, body: PlanPatch, uow: AdminWriteDep) -> PlanOut:
     plan = await uow.plans.get(plan_id)
     if plan is None:
         raise ApiError(ErrorCode.NOT_FOUND)
@@ -198,7 +198,7 @@ async def patch_plan(plan_id: int, body: PlanPatch, admin: AdminDep, uow: WriteD
             setattr(plan, key, value)
     await uow.audit.record(
         actor=AuditActor.ADMIN,
-        actor_owner_id=admin.id,
+        actor_owner_id=uow.owner_id,
         action="plan.updated",
         entity_type="subscription_plan",
         entity_id=plan.id,
@@ -209,9 +209,7 @@ async def patch_plan(plan_id: int, body: PlanPatch, admin: AdminDep, uow: WriteD
 
 
 @router.post("/subscriptions", response_model=SubscriptionOut)
-async def change_subscription(
-    body: SubscriptionAction, admin: AdminDep, uow: WriteDep
-) -> SubscriptionOut:
+async def change_subscription(body: SubscriptionAction, uow: AdminWriteDep) -> SubscriptionOut:
     await ensure_plans(uow)
     target = await uow.owners.get(body.owner_id)
     if target is None:
@@ -225,7 +223,7 @@ async def change_subscription(
             uow,
             owner_id=body.owner_id,
             plan=plan,
-            admin_id=admin.id,
+            admin_id=uow.owner_id,
             action=body.action,
             note=body.note,
         )
@@ -235,7 +233,7 @@ async def change_subscription(
         uow,
         action=f"subscription.{body.action.lower()}",
         owner_id=body.owner_id,
-        admin_id=admin.id,
+        admin_id=uow.owner_id,
         before={"status": before.status.value, "period_end": before.period_end.isoformat()}
         if before
         else None,
@@ -245,7 +243,7 @@ async def change_subscription(
 
 
 @router.post("/payments", response_model=SubscriptionOut)
-async def record_payment(body: PaymentCreate, admin: AdminDep, uow: WriteDep) -> SubscriptionOut:
+async def record_payment(body: PaymentCreate, uow: AdminWriteDep) -> SubscriptionOut:
     target = await uow.owners.get(body.owner_id)
     if target is None:
         raise ApiError(ErrorCode.NOT_FOUND)
@@ -260,14 +258,14 @@ async def record_payment(body: PaymentCreate, admin: AdminDep, uow: WriteDep) ->
         method=method,
         reference=body.reference,
         received_at=utcnow(),
-        recorded_by=admin.id,
+        recorded_by=uow.owner_id,
         subscription_id=body.subscription_id,
         note=body.note,
     )
     await uow.flush()
     await uow.audit.record(
         actor=AuditActor.ADMIN,
-        actor_owner_id=admin.id,
+        actor_owner_id=uow.owner_id,
         action="payment.recorded",
         entity_type="payment",
         entity_id=payment.id,

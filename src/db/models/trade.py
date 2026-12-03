@@ -89,6 +89,7 @@ class Trade(Base, IdMixin, OwnerScopedMixin, TimestampMixin):
             postgresql_where=text("status IN ('open', 'scaling_out') AND sl_confirmed = false"),
         ),
         CheckConstraint("leverage >= 1", name="leverage_min"),
+        CheckConstraint("entry_seq >= 1", name="entry_seq_min"),
         CheckConstraint("filled_qty >= 0 AND closed_qty >= 0", name="quantities_non_negative"),
         CheckConstraint("closed_qty <= filled_qty", name="closed_not_more_than_filled"),
         # A denied trade must say why, and a trade that is not denied must not
