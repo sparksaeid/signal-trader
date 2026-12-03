@@ -13,6 +13,7 @@ composes this one.
 from __future__ import annotations
 
 import asyncio
+from dataclasses import dataclass
 
 from aiogram import Bot
 from aiogram.types import InlineKeyboardMarkup
@@ -22,7 +23,6 @@ from src.billing.service import entitlements_of
 from src.config.logging import get_logger
 from src.config.settings import Settings
 from src.db.base import utcnow
-from src.db.models.telegram import TelegramSession
 from src.db.uow import UnitOfWorkFactory
 from src.domain.enums import (
     Language,
@@ -61,6 +61,21 @@ log = get_logger(__name__)
 
 #: How long a failed tenant task waits before its next attempt.
 BACKOFF_MAX_SECONDS = 60.0
+
+
+@dataclass(frozen=True, slots=True)
+class SessionSnapshot:
+    """The fields the listener needs, copied before the read transaction ends.
+
+    An ORM row is expired when its session rolls back; touching it afterwards
+    raised ``Instance <Owner> is not bound to a Session`` and every tenant
+    stopped one cycle after it started.
+    """
+
+    id: int
+    session_ct: bytes
+    key_version: int
+    status: TelegramSessionStatus
 
 
 class TenantRuntime:
@@ -106,11 +121,22 @@ class TenantRuntime:
             owner = await uow.owners.get(self.owner_id)
             session = await uow.telegram.current()
             entitlements = await entitlements_of(uow)
-        if owner is None:
+            chat_id = int(owner.telegram_user_id) if owner is not None else None
+            snapshot = (
+                SessionSnapshot(
+                    id=int(session.id),
+                    session_ct=bytes(session.session_ct),
+                    key_version=int(session.key_version),
+                    status=session.status,
+                )
+                if session is not None
+                else None
+            )
+        if chat_id is None:
             raise RuntimeError(f"tenant {self.owner_id} has no owner row")
         if not entitlements.can_trade:
             raise RuntimeError(f"tenant {self.owner_id} has no active subscription")
-        self.set_chat_id(int(owner.telegram_user_id))
+        self.set_chat_id(chat_id)
 
         pool = AdapterPool(self.settings, self.uow)
         await pool.start()
@@ -161,9 +187,9 @@ class TenantRuntime:
         self._add("parse", self._parse_worker.run)
         self._add("outbox", self._dispatcher.run)
 
-        if self._can_start_listener(session):
-            assert session is not None
-            self._start_listener(session)
+        if self._can_start_listener(snapshot):
+            assert snapshot is not None
+            self._start_listener(snapshot)
 
         self._started = True
         log.info(
@@ -173,7 +199,7 @@ class TenantRuntime:
             telegram=bool(self.listener),
         )
 
-    def _can_start_listener(self, session: TelegramSession | None) -> bool:
+    def _can_start_listener(self, session: SessionSnapshot | None) -> bool:
         return (
             session is not None
             and session.status is TelegramSessionStatus.CONNECTED
@@ -182,7 +208,7 @@ class TenantRuntime:
             and self.settings.telegram_api_hash is not None
         )
 
-    def _start_listener(self, session: TelegramSession) -> None:
+    def _start_listener(self, session: SessionSnapshot) -> None:
         try:
             box = SecretBox.from_settings_value(self.settings.sst_master_key.get_secret_value())  # type: ignore[union-attr]
             session_string = box.decrypt_telegram_session(
