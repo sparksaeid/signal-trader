@@ -274,6 +274,20 @@ class UnitOfWorkFactory:
                 raise
 
     @asynccontextmanager
+    async def read_unscoped(self) -> AsyncIterator[UnitOfWork]:
+        """A read-only transaction with no tenant.
+
+        For health checks and operator screens that ask about the deployment
+        rather than one owner. It cannot use a scoped repository, by
+        construction: ``owner_id`` is 0 and every scoped query returns nothing.
+        """
+        async with self._session_factory() as session:
+            try:
+                yield UnitOfWork(session, 0)
+            finally:
+                await session.rollback()
+
+    @asynccontextmanager
     async def __call__(self) -> AsyncIterator[UnitOfWork]:
         """Open a transaction that commits on success and rolls back on anything else."""
         owner_id = self._require_owner()

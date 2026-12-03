@@ -24,11 +24,13 @@ import time
 from typing import Any
 
 from fastapi import APIRouter, Request, Response, status
-from sqlalchemy import text
+from sqlalchemy import func, select, text
 
 from src import __version__
 from src.api.deps import SettingsDep
 from src.config.logging import get_logger
+from src.db.models.account import ExchangeAccount
+from src.db.models.llm import LlmProvider
 from src.db.uow import UnitOfWorkFactory
 from src.domain.enums import HealthStatus
 
@@ -65,7 +67,7 @@ async def _database(factory: UnitOfWorkFactory | None) -> dict[str, Any]:
     if factory is None:
         return {"ok": False, "detail": "not opened yet"}
     try:
-        async with asyncio.timeout(_DB_TIMEOUT_SECONDS), factory.read_only() as uow:
+        async with asyncio.timeout(_DB_TIMEOUT_SECONDS), factory.read_unscoped() as uow:
             await uow.session.execute(text("SELECT 1"))
     except TimeoutError:
         return {"ok": False, "detail": f"no answer within {_DB_TIMEOUT_SECONDS}s"}
@@ -79,34 +81,44 @@ async def _database(factory: UnitOfWorkFactory | None) -> dict[str, Any]:
 
 
 async def _exchanges(factory: UnitOfWorkFactory | None) -> dict[str, Any]:
-    """What the last health check found, per account.
+    """How many enabled accounts the deployment has, and how many are unwell.
 
     Read from the rows rather than by calling the venue: this endpoint is polled
     by a container health check, and a probe that made a network request to
     BingX every thirty seconds would be both slow and rate-limited. The
     scheduler does the asking; this reports the answer.
+
+    It counts, it does not name. The probe is unauthenticated, and an account
+    label is tenant data; an operator who needs the names reads the admin API.
     """
     if factory is None:
         return {"ok": None, "detail": "database not opened yet"}
     try:
-        async with factory.read_only() as uow:
-            accounts = [
-                (account.label, account.health_status)
-                for account in await uow.accounts.list_enabled()
-            ]
+        async with factory.read_unscoped() as uow:
+            rows = (
+                (
+                    await uow.session.execute(
+                        select(ExchangeAccount.health_status).where(
+                            ExchangeAccount.is_enabled.is_(True)
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            )
     except Exception as exc:
         return {"ok": None, "detail": type(exc).__name__}
 
-    if not accounts:
+    if not rows:
         # Not a failure. A box with no account configured is a box that has not
         # been set up yet, and saying "unhealthy" would send an operator looking
         # for a broken venue instead of an empty table.
         return {"ok": None, "detail": "no exchange account configured"}
 
-    unhealthy = [label for label, health in accounts if health is not HealthStatus.HEALTHY]
+    unhealthy = sum(1 for health in rows if health is not HealthStatus.HEALTHY)
     return {
-        "ok": not unhealthy,
-        "accounts": len(accounts),
+        "ok": unhealthy == 0,
+        "accounts": len(rows),
         "unhealthy": unhealthy,
     }
 
@@ -129,20 +141,13 @@ async def _models(factory: UnitOfWorkFactory | None, settings: Any) -> dict[str,
     owner_models: int | None = None
     try:
         if factory is not None:
-            from sqlalchemy import func, select
-
-            from src.db.models.llm import LlmProvider
-
-            async with factory.read_only() as uow:
+            async with factory.read_unscoped() as uow:
                 owner_models = int(
                     (
                         await uow.session.execute(
                             select(func.count())
                             .select_from(LlmProvider)
-                            .where(
-                                LlmProvider.owner_id == uow.owner_id,
-                                LlmProvider.is_enabled.is_(True),
-                            )
+                            .where(LlmProvider.is_enabled.is_(True))
                         )
                     ).scalar_one()
                 )

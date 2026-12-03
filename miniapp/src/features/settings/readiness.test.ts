@@ -22,7 +22,7 @@ function ready(overrides: Partial<ReadyResponse['checks']> = {}): ReadyResponse 
       proxy: { enabled: false, telegram: false, exchanges: false, llm: false },
       trading: { live_enabled: false },
       database: { ok: true },
-      exchanges: { ok: true, accounts: 1, unhealthy: [] },
+      exchanges: { ok: true, accounts: 1, unhealthy: 0 },
       ...overrides,
     },
   }

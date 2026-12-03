@@ -456,7 +456,7 @@ export const READY: ReadyResponse = {
     proxy: { enabled: false, telegram: false, exchanges: false, llm: false },
     trading: { live_enabled: false },
     database: { ok: true },
-    exchanges: { ok: true, accounts: 2, unhealthy: [] },
+    exchanges: { ok: true, accounts: 2, unhealthy: 0 },
   },
 }
 

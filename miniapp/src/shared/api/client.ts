@@ -143,7 +143,7 @@ export interface ReadyResponse {
     proxy: { enabled: boolean; telegram: boolean; exchanges: boolean; llm: boolean }
     trading: { live_enabled: boolean }
     database: { ok: boolean | null; detail?: string }
-    exchanges: { ok: boolean | null; detail?: string; accounts?: number; unhealthy?: string[] }
+    exchanges: { ok: boolean | null; detail?: string; accounts?: number; unhealthy?: number }
     /**
      * Whether anything is configured that could read a message.
      *

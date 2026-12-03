@@ -92,6 +92,8 @@ async def test_a_database_that_answers_makes_it_ready(app) -> None:
         def read_only(self):
             return Uow()
 
+        read_unscoped = read_only
+
     app.state.uow = Factory()
     try:
         async with _client(app) as client:
@@ -116,6 +118,8 @@ async def test_a_broken_database_never_puts_the_dsn_in_the_response(app) -> None
     class Factory:
         def read_only(self):
             raise OSError(f"could not connect to {secret}")
+
+        read_unscoped = read_only
 
     app.state.uow = Factory()
     try:
