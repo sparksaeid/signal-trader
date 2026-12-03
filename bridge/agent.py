@@ -257,7 +257,10 @@ class Agent:
             args=(account.worker, prefix / "worker.log"),
             daemon=True,
         ).start()
-        self.set_status(account, "CONNECTED")
+        # Not CONNECTED yet: the worker has not authenticated. Its first
+        # heartbeat is what promotes the link, so a refused password cannot
+        # look alive.
+        self.set_status(account, "PROVISIONING")
 
     def set_status(self, account: Account, status: str) -> None:
         if account.last_status == status:
