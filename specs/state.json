@@ -55,10 +55,12 @@
     "MT5 balance sampling: the bridge heartbeat now writes a five-minute balance_snapshot sample, so the dashboard and account sheet show the hosted account instead of zero",
     "MT5 settings are truthful: bridge status instead of WebSocket, an encrypted-password row instead of a key fingerprint, and no API-key test or rotation actions",
     "Settings access rows navigate to the section they name, and the owner's Unlimited (Owner) plan is live and visible without a reload",
-    "Mini App settings pass: localized subscription status and Jalali renewal date, localized admin plan/status rows, and an MT5 demo no longer labelled VST"
+    "Mini App settings pass: localized subscription status and Jalali renewal date, localized admin plan/status rows, and an MT5 demo no longer labelled VST",
+    "Hosted MT5 market acceptance on Aron demo 300165: EURUSD long 0.01 filled at 1.08414 with SL 1.08330/TP 1.08650 confirmed at the venue; the position and its protection survived an agent/terminal restart, then closed manually and reconciled",
+    "MT5 order-path fixes found by the live test: the terminal's AutoTrading was enabled, the bridge accepts the worker's nested result, canonical symbols map to the broker's suffixed names, and a close uses its own deal id"
   ],
   "in_progress": [
-    "Manual acceptance: a market signal with SL/TP, a pending signal, and a restart with an open position",
+    "Manual acceptance: a pending MT5 entry with SL/TP (the market and restart halves are evidenced)",
     "Mini App UI review: add-account, channel-add and Telegram-connect flows still need a live pass",
     "Broker/exchange parity audit: reconciliation by venue ticket, close deals, fills, notifications, reports and streams must work for MT5 as well as BingX (tasks/09-broker-parity.md)"
   ],

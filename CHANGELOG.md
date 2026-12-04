@@ -25,6 +25,18 @@ All notable changes are recorded here. The format follows
 - The readiness headline said "Everything is ready" while onboarding was
   incomplete; it now says "The system is ready", which is what the nine checks
   actually cover.
+- The hosted MT5 terminal's AutoTrading was off, so every order returned
+  `10027 AutoTrading disabled by client`. It is enabled in the hosted prefix and
+  in the template.
+- The bridge request model forbade the worker's nested `result`, so every open
+  result was a 422: the order could fill while the core timed out and cancelled
+  the trade. The model accepts and stores the terminal's own answer now.
+- MT5 signal symbols are canonicalised as ccxt pairs (`EUR/USD:USDT`), while
+  Aron publishes `EURUSD.`. The adapter resolves base+quote/base+USD/bare-base
+  candidates and sends the broker's exact name, suffix included.
+- An MT5 close reused the entry position's ticket and looked for the closing
+  side, so the unique order index rejected it and the close rolled back. A close
+  now carries its own deal/order id and the position's side.
 
 ## [1.0.0] - 2026-12-03
 
