@@ -518,6 +518,11 @@ class Executor:
                 intent,
                 Denial(DenyCode.UNKNOWN_SYMBOL, {"symbol": intent.symbol}),
             )
+        # Carry the venue's own symbol from here on. MT5 reports `EURUSD` while
+        # the parser canonicalises `EUR/USD:USDT`; trade rows, positions and
+        # bracket lookups all have to speak one name or the reconciler sees a
+        # position it cannot match. For BingX the two are already identical.
+        intent = replace(intent, symbol=spec.symbol)
 
         try:
             mark_price = await adapter.mark_price(intent.symbol)

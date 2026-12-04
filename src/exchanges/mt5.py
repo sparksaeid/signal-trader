@@ -18,7 +18,7 @@ import hashlib
 import re
 import time
 import uuid
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Mapping, Sequence
 from decimal import Decimal
 from typing import Any
 
@@ -159,11 +159,7 @@ class Mt5Adapter:
                 self._load_specs(link)
 
     def spec(self, symbol: str) -> SymbolSpec:
-        key = _clean_symbol(symbol)
-        spec = self._specs.get(key) or self._specs.get(key.upper())
-        if spec is None:
-            raise SymbolNotSupportedError(f"MT5 does not report a symbol named {symbol!r}")
-        return spec
+        return self._specs[_resolve_symbol(self._specs, symbol)]
 
     def round_price(self, symbol: str, price: Decimal, *, direction: RoundDir) -> Decimal:
         return self.spec(symbol).round_price(price, direction)
@@ -183,7 +179,7 @@ class Mt5Adapter:
     async def _price(self, symbol: str) -> Decimal:
         status, result = await self._command(
             "ping",
-            {"symbols": [_clean_symbol(symbol)]},
+            {"symbols": [_resolve_symbol(self._specs, symbol)]},
             wait_seconds=max(self._settings.mt5_command_timeout_seconds, 10),
         )
         if status != "ok":
@@ -226,11 +222,16 @@ class Mt5Adapter:
                 if link is not None and link.account_snapshot
                 else []
             )
-        wanted = {_clean_symbol(s) for s in symbols} if symbols else None
+        wanted: set[str] = set()
+        for symbol in symbols or ():
+            try:
+                wanted.add(_resolve_symbol(self._specs, symbol))
+            except SymbolNotSupportedError:
+                continue
         out: list[PositionSnapshot] = []
         for raw in positions:
             symbol = str(raw.get("symbol") or "")
-            if wanted is not None and _clean_symbol(symbol) not in wanted:
+            if symbols and _clean_symbol(symbol) not in wanted:
                 continue
             side = Side.LONG if str(raw.get("type", "")).upper() == "BUY" else Side.SHORT
             out.append(
@@ -262,7 +263,7 @@ class Mt5Adapter:
 
     async def place_entry(self, request: EntryRequest) -> OrderAck:
         payload = {
-            "symbol": _clean_symbol(request.symbol),
+            "symbol": _resolve_symbol(self._specs, request.symbol),
             "side": request.side.value.upper(),
             "volume": str(request.amount),
             "order_type": _order_type(request.order_type),
@@ -492,7 +493,7 @@ class Mt5Adapter:
                 if link is not None and link.account_snapshot
                 else []
             )
-        want = _clean_symbol(symbol)
+        want = _resolve_symbol(self._specs, symbol)
         want_side = "BUY" if side in (OrderSide.BUY, Side.LONG) else "SELL"
         for raw in positions:
             if _clean_symbol(str(raw.get("symbol") or "")) != want:
@@ -506,6 +507,51 @@ class Mt5Adapter:
 
 def _clean_symbol(value: str) -> str:
     return _SYMBOL_CLEAN.sub("", value.upper())
+
+
+def _symbol_candidates(symbol: str) -> tuple[str, ...]:
+    """Broker names to try for a canonical signal symbol.
+
+    Signals are canonicalised in ccxt's crypto vocabulary
+    (``XAU/USD:USDT``), while MT5 reports the broker's own name
+    (``XAUUSD``). The canonical form is tried first, then base+quote -- the
+    name a retail broker actually uses -- then base+USD for pairs quoted in
+    something else, and finally the bare base for indices.
+    """
+    cleaned = _clean_symbol(symbol)
+    out = [cleaned]
+    if "/" in symbol:
+        pair = symbol.split(":", 1)[0]
+        base, _, quote = pair.partition("/")
+        if base and quote:
+            out.append(_clean_symbol(base + quote))
+            if quote != "USD":
+                out.append(_clean_symbol(base + "USD"))
+        if base:
+            out.append(_clean_symbol(base))
+    return tuple(dict.fromkeys(name for name in out if name))
+
+
+def _resolve_symbol(specs: Mapping[str, SymbolSpec], symbol: str) -> str:
+    """The broker's key for a canonical symbol, or a clear refusal.
+
+    Exact matches win. A broker that suffixes its symbols (``EURUSD.a``,
+    ``EURUSDm``) is matched by prefix, but only for a candidate with a quote
+    in it, so ``XAU`` cannot silently become ``XAUUSD``.
+    """
+    candidates = _symbol_candidates(symbol)
+    for key in candidates:
+        if key in specs:
+            return key
+    for key in candidates:
+        if len(key) < 4:
+            continue
+        prefixed = [name for name in specs if name.startswith(key)]
+        if prefixed:
+            return min(prefixed, key=len)
+    raise SymbolNotSupportedError(
+        f"MT5 does not report a symbol matching {symbol!r} (tried {', '.join(candidates)})"
+    )
 
 
 def _dec_or_none(value: Any) -> Decimal | None:
