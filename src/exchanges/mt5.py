@@ -179,7 +179,7 @@ class Mt5Adapter:
     async def _price(self, symbol: str) -> Decimal:
         status, result = await self._command(
             "ping",
-            {"symbols": [_resolve_symbol(self._specs, symbol)]},
+            {"symbols": [_broker_symbol(self._specs, symbol)]},
             wait_seconds=max(self._settings.mt5_command_timeout_seconds, 10),
         )
         if status != "ok":
@@ -263,7 +263,7 @@ class Mt5Adapter:
 
     async def place_entry(self, request: EntryRequest) -> OrderAck:
         payload = {
-            "symbol": _resolve_symbol(self._specs, request.symbol),
+            "symbol": _broker_symbol(self._specs, request.symbol),
             "side": request.side.value.upper(),
             "volume": str(request.amount),
             "order_type": _order_type(request.order_type),
@@ -493,7 +493,7 @@ class Mt5Adapter:
                 if link is not None and link.account_snapshot
                 else []
             )
-        want = _resolve_symbol(self._specs, symbol)
+        want = _clean_symbol(_broker_symbol(self._specs, symbol))
         want_side = "BUY" if side in (OrderSide.BUY, Side.LONG) else "SELL"
         for raw in positions:
             if _clean_symbol(str(raw.get("symbol") or "")) != want:
@@ -530,6 +530,16 @@ def _symbol_candidates(symbol: str) -> tuple[str, ...]:
         if base:
             out.append(_clean_symbol(base))
     return tuple(dict.fromkeys(name for name in out if name))
+
+
+def _broker_symbol(specs: Mapping[str, SymbolSpec], symbol: str) -> str:
+    """The terminal's exact name, suffix included.
+
+    ``_clean_symbol`` removes the dot Aron puts on ``EURUSD.``, which is fine
+    for matching a snapshot but fatal for ``symbol_info_tick`` and
+    ``order_send``: the terminal wants the name it published, not our key.
+    """
+    return specs[_resolve_symbol(specs, symbol)].exchange_symbol
 
 
 def _resolve_symbol(specs: Mapping[str, SymbolSpec], symbol: str) -> str:

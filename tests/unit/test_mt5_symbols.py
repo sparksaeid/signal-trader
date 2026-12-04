@@ -15,7 +15,7 @@ import pytest
 from src.domain.enums import InstrumentKind
 from src.exchanges.errors import SymbolNotSupportedError
 from src.exchanges.models import SymbolSpec
-from src.exchanges.mt5 import _resolve_symbol, _symbol_candidates
+from src.exchanges.mt5 import _broker_symbol, _resolve_symbol, _symbol_candidates
 
 
 def _spec(name: str) -> SymbolSpec:
@@ -55,6 +55,27 @@ def test_a_canonical_signal_finds_the_broker_symbol(canonical: str, broker: str)
 
 def test_a_suffixed_broker_symbol_is_matched_by_prefix() -> None:
     assert _resolve_symbol({"EURUSDA": _spec("EURUSDA")}, "EUR/USD:USDT") == "EURUSDA"
+
+
+def test_the_exact_broker_name_survives_the_lookup() -> None:
+    """Aron publishes `EURUSD.`; the terminal will not price the cleaned name."""
+    broker = _spec("EURUSD")
+    broker = SymbolSpec(
+        symbol=broker.symbol,
+        exchange_symbol="EURUSD.",
+        base=broker.base,
+        quote=broker.quote,
+        settle=broker.settle,
+        tick_size=broker.tick_size,
+        step_size=broker.step_size,
+        contract_size=broker.contract_size,
+        tick_value=broker.tick_value,
+        instrument_kind=broker.instrument_kind,
+        pip_size=broker.pip_size,
+        min_qty=broker.min_qty,
+        max_qty=broker.max_qty,
+    )
+    assert _broker_symbol({"EURUSD": broker}, "EUR/USD:USDT") == "EURUSD."
 
 
 def test_an_unknown_symbol_is_refused_with_every_candidate() -> None:
