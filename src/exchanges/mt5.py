@@ -360,9 +360,15 @@ class Mt5Adapter:
         )
         if status != "ok":
             raise InvalidOrderError(f"MT5 refused the close: {result.get('message')}")
+        # The position ticket is not unique as an *order* id: the entry order
+        # already owns it, and the unique index rightly refuses a second row.
+        # A closing deal has its own order/deal ticket in the nested answer;
+        # fall back to our client id when the terminal omits it.
+        raw = result.get("result") or {}
+        venue_order = raw.get("order") or raw.get("deal")
         return OrderAck(
             client_order_id=client_order_id,
-            exchange_order_id=str(ticket),
+            exchange_order_id=str(venue_order) if venue_order else client_order_id,
             symbol=symbol,
             status=OrderStatus.FILLED,
             purpose=OrderPurpose.CLOSE,
