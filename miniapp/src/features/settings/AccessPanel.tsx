@@ -340,12 +340,22 @@ function TelegramSheet({ open, onClose }: { open: boolean; onClose: () => void }
 }
 
 export function AdminSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { t } = useTranslation()
+  const c = useCopy()
+  const t = c.t
+  const tz = useTimeZone()
   const toast = useToast()
   const users = useAdminUsers()
   const plans = useAdminPlans()
   const change = useAdminChangeSubscription()
   const [expanded, setExpanded] = useState<number | null>(null)
+
+  const planLabel = (code: string) => {
+    const plan = (plans.data ?? []).find((row) => row.code === code)
+    if (!plan) return code
+    return c.lang === 'fa' ? plan.name_fa : plan.name_en
+  }
+  const statusLabel = (status: string | null) =>
+    status ? t(`access.statusValue.${status}`, { defaultValue: status }) : '—'
 
   const apply = (
     ownerId: number,
@@ -386,13 +396,13 @@ export function AdminSheet({ open, onClose }: { open: boolean; onClose: () => vo
                       {user.owner.first_name || user.owner.username || `#${user.owner.id}`}
                     </span>
                     <span className="text-fg-faint block truncate text-2xs">
-                      {user.plan_code
-                        ? `${user.plan_code} · ${user.subscription_status ?? '—'}`
+                      {planCode
+                        ? `${planLabel(planCode)} · ${statusLabel(user.subscription_status)}`
                         : t('access.noPlan')}
                     </span>
                   </span>
                   <span className="text-fg-faint text-2xs">
-                    {user.subscription_end?.slice(0, 10) ?? '—'}
+                    {dateTime(user.subscription_end, c.lang, tz, { dateStyle: 'medium' })}
                   </span>
                 </button>
 
@@ -408,9 +418,14 @@ export function AdminSheet({ open, onClose }: { open: boolean; onClose: () => vo
                           apply(user.owner.id, plan.code, user.plan_code ? 'EXTEND' : 'GRANT')
                         }
                       >
-                        {t(user.plan_code ? 'access.extend' : 'access.grant', {
-                          plan: plan.name_en,
-                        })}
+                        {t(
+                          user.plan_code === plan.code
+                            ? 'access.extend'
+                            : user.plan_code
+                              ? 'access.switch'
+                              : 'access.grant',
+                          { plan: c.lang === 'fa' ? plan.name_fa : plan.name_en },
+                        )}
                       </Button>
                     ))}
                     {planCode && user.subscription_status !== 'suspended' && (

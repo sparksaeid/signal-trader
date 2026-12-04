@@ -861,6 +861,7 @@
     "status": "وضعیت",
     "statusValue": {
       "active": "فعال",
+      "trialing": "دوره آزمایشی",
       "expired": "منقضی",
       "suspended": "متوقف",
       "canceled": "لغو شده"
@@ -901,6 +902,7 @@
     "noPlan": "بدون اشتراک",
     "grant": "فعال‌سازی {{plan}}",
     "extend": "تمدید {{plan}}",
+    "switch": "تغییر به {{plan}}",
     "suspend": "تعلیق",
     "reactivate": "فعال‌سازی مجدد",
     "updated": "اشتراک به‌روز شد"

@@ -861,6 +861,7 @@
     "status": "Status",
     "statusValue": {
       "active": "Active",
+      "trialing": "Trialing",
       "expired": "Expired",
       "suspended": "Suspended",
       "canceled": "Canceled"
@@ -901,6 +902,7 @@
     "noPlan": "No plan",
     "grant": "Grant {{plan}}",
     "extend": "Extend {{plan}}",
+    "switch": "Switch to {{plan}}",
     "suspend": "Suspend",
     "reactivate": "Reactivate",
     "updated": "Subscription updated"
