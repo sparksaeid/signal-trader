@@ -23,8 +23,10 @@ from src.billing.service import ensure_plans, entitlements_of, start_trial
 from src.config.logging import get_logger
 from src.db.base import utcnow
 from src.db.models.owner import Owner
+from src.db.models.risk_profile import RiskProfile
 from src.domain.entitlements import Entitlements
 from src.domain.enums import AuditActor, Role
+from src.domain.templates import CONSERVATIVE, seed_profile
 from src.security import jwt as tokens
 from src.security.initdata import InitDataError, verify
 
@@ -133,6 +135,11 @@ async def sign_in(
             )
 
         await uow.defaults.ensure(owner_id)
+        # A tenant without a risk profile cannot save the gates sheet: the
+        # screen has rules to render but no row to PATCH. Give every new tenant
+        # the conservative template on first sign-in, alongside its defaults.
+        if await uow.risk_profiles.get_default() is None:
+            uow.risk_profiles.add(RiskProfile(**seed_profile(CONSERVATIVE)))
         await ensure_plans(uow)
         await start_trial(uow, owner_id=owner_id, trial_days=settings.trial_days)
         entitlements = await entitlements_of(uow)

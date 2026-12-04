@@ -232,6 +232,15 @@ async def test_a_new_user_is_created_and_signed_in(client: httpx.AsyncClient) ->
     assert body["owner"]["role"] == "user"
     assert body["entitlements"]["can_trade"] is True  # the automatic trial
 
+    # The gates sheet needs a row to PATCH; a new tenant gets the conservative
+    # default alongside its trial, not an empty profile list.
+    profiles = await client.get(
+        "/api/v1/risk-profiles",
+        headers={"Authorization": f"Bearer {body['token']}"},
+    )
+    assert profiles.status_code == 200, profiles.text
+    assert any(row["is_default"] for row in profiles.json())
+
 
 async def test_a_forged_payload_is_refused(client: httpx.AsyncClient) -> None:
     response = await client.post(

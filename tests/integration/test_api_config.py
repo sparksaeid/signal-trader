@@ -992,6 +992,30 @@ class TestDialogs:
         assert body[0]["tg_chat_id"] == 111
         assert body[0]["already_added"] is False
 
+    async def test_it_prefers_the_tenants_own_listener(self, app, factory, auth) -> None:
+        """In the multi-tenant app the listener lives under the owner, not app.state.
+
+        The picker called the legacy single-tenant slot and got a 503 on every
+        real deployment, so no channel could be added from the Mini App at all.
+        """
+        tenant_listener = FakeListener([FakeEntity(111, "Tenant Signals")])
+
+        class Supervisor:
+            def listener_for(self, owner_id: int) -> FakeListener:
+                assert owner_id
+                return tenant_listener
+
+        app.state.tenant_supervisor = Supervisor()
+        app.state.listener = FakeListener([FakeEntity(999, "Preview Signals")])
+        try:
+            async with client(app, factory) as http:
+                body = (await http.get("/api/v1/dialogs", headers=auth)).json()
+        finally:
+            del app.state.tenant_supervisor
+            del app.state.listener
+
+        assert [d["title"] for d in body] == ["Tenant Signals"]
+
     async def test_one_already_watched_is_marked_not_hidden(
         self, app, factory, auth, channel
     ) -> None:

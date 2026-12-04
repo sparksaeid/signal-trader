@@ -123,14 +123,22 @@ async def list_channels(_claims: ClaimsDep, uow: ReadDep) -> list[ChannelOut]:
     ]
 
 
-def _listener(request: Request) -> Any:
+def _listener(request: Request, owner_id: int | None = None) -> Any:
     """The Telegram session, or a clean refusal.
 
-    Attached by the composition root once the listener starts. The preview
-    server and the startup window have none, and a 503 saying so is the honest
-    answer -- an empty dialog list would read as "your account is in no
-    channels", which is a different and alarming claim.
+    Multi-tenant: the listener belongs to one owner and lives in the tenant
+    supervisor. The single-tenant ``app.state.listener`` remains as the preview
+    fallback, because the preview server has no supervisor and needs the same
+    picker. A 503 saying "not running" is the honest answer -- an empty dialog
+    list would read as "your account is in no channels", which is a different
+    and alarming claim.
     """
+    if owner_id is not None:
+        supervisor = getattr(request.app.state, "tenant_supervisor", None)
+        if supervisor is not None:
+            listener = supervisor.listener_for(owner_id)
+            if listener is not None:
+                return listener
     listener = getattr(request.app.state, "listener", None)
     if listener is None:
         raise ApiError(ErrorCode.INTERNAL_ERROR, status_code=503, reason="telegram_not_running")
@@ -150,7 +158,7 @@ async def list_dialogs(request: Request, _claims: ClaimsDep, uow: ReadDep) -> li
     Already-registered chats are marked rather than filtered out, so what the
     owner sees here matches what they see in Telegram.
     """
-    listener = _listener(request)
+    listener = _listener(request, uow.owner_id)
     try:
         entities = await listener.dialogs()
     except RuntimeError as exc:
@@ -201,7 +209,7 @@ async def add_channel(
     the second success as a second copy of the channel (2026-09-16). Its
     settings are one tap away on the channel list; this endpoint only adds.
     """
-    listener = _listener(request)
+    listener = _listener(request, uow.owner_id)
     entitlements = await entitlements_of(uow)
     if len(await uow.channels.list_all()) >= entitlements.max_channels:
         raise ApiError(ErrorCode.PLAN_LIMIT_REACHED, reason="max_channels")
