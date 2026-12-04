@@ -56,7 +56,11 @@ export function Section({
   className?: string
 }) {
   return (
-    <section id={id} className={cn('px-4 pb-6', className)}>
+    <section
+      id={id}
+      className={cn('px-4 pb-6', className)}
+      style={{ scrollMarginTop: 'calc(var(--safe-top) + var(--header-height) + 12px)' }}
+    >
       {(title || action) && (
         <header className="mb-3 flex items-center justify-between gap-3 px-1">
           {title ? (

@@ -59,7 +59,10 @@ export function AccessPanel() {
   // scrolling to the real section keeps one place where each thing is edited.
   const jump = (id: string) => {
     setSheet(null)
-    document.getElementById(id)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+    // No `behavior: 'smooth'`: it is a no-op inside Telegram's embedded webview,
+    // where the sheet's scroller is the one that has to move. The section
+    // carries a scroll margin so its title clears the floating header.
+    document.getElementById(id)?.scrollIntoView?.({ block: 'start' })
   }
 
   const isAdmin = me.data?.owner.role === 'admin'
