@@ -288,9 +288,7 @@ async def add_account(
             saved = await fresh.accounts.get(int(account.id))
             if saved is None:  # pragma: no cover - deleted by another request
                 raise ApiError(ErrorCode.NOT_FOUND)
-            log.info(
-                "api.account_added", label=saved.label, venue=saved.exchange_code.value
-            )
+            log.info("api.account_added", label=saved.label, venue=saved.exchange_code.value)
             return _out(saved)
 
     log.info("api.account_added", label=account.label, venue=account.exchange_code.value)

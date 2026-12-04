@@ -782,6 +782,7 @@ export function testClient(): QueryClient {
  */
 export interface Seed {
   signals: Page<SignalSummary>
+  accounts: Account[]
   channels: Channel[]
   routes: Route[]
   profiles: RiskProfile[]
@@ -874,7 +875,7 @@ export function drawScreen(node: ReactNode, overrides: Partial<Seed> = {}) {
   client.setQueryData(keys.signals, overrides.signals ?? SIGNALS)
   client.setQueryData(enumKeys, ENUMS)
   client.setQueryData(keys.venues, VENUES)
-  client.setQueryData(keys.accounts, ACCOUNTS)
+  client.setQueryData(keys.accounts, overrides.accounts ?? ACCOUNTS)
   client.setQueryData(keys.channels, overrides.channels ?? CHANNELS)
   client.setQueryData(keys.routes, overrides.routes ?? ROUTES)
   client.setQueryData(keys.profiles, overrides.profiles ?? PROFILES)

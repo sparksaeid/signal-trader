@@ -125,9 +125,9 @@ class LLMSettings(_EnvModel):
     #: "Access denied. Please check your network settings." A second model on
     #: the same provider does not help with that -- the block is on the address,
     #: not the model -- so the fallback has to be somewhere else entirely.
-    fallback_provider: Literal["groq", "openrouter", "gemini", "openai_compat", "ollama", "none"] = (
-        "openrouter"
-    )
+    fallback_provider: Literal[
+        "groq", "openrouter", "gemini", "openai_compat", "ollama", "none"
+    ] = "openrouter"
     fallback_provider_model: str | None = None
     timeout_seconds: float = 8.0
     #: How long a reasoning model may think before it answers, where the

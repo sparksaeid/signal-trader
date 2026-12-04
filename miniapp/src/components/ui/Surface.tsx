@@ -43,18 +43,20 @@ export function Screen({ children, className }: { children: ReactNode; className
 }
 
 export function Section({
+  id,
   title,
   action,
   children,
   className,
 }: {
+  id?: string
   title?: string
   action?: ReactNode
   children: ReactNode
   className?: string
 }) {
   return (
-    <section className={cn('px-4 pb-6', className)}>
+    <section id={id} className={cn('px-4 pb-6', className)}>
       {(title || action) && (
         <header className="mb-3 flex items-center justify-between gap-3 px-1">
           {title ? (

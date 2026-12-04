@@ -20,7 +20,7 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
-import { drawScreen } from '@/test/server'
+import { ACCOUNTS, drawScreen } from '@/test/server'
 import i18n from '@/shared/i18n'
 import { DashboardScreen } from '@/features/dashboard/DashboardScreen'
 import { PositionsScreen } from '@/features/positions/PositionsScreen'
@@ -266,5 +266,26 @@ describe('the settings tab', () => {
     // No endpoint returns a secret, so no screen may imply one does.
     expect(screen.queryByText(/نمایش کلید/)).toBeNull()
     expect(screen.getAllByText(/اثر انگشت|نسخه‌ی کلید/).length).toBeGreaterThan(0)
+  })
+
+  it('offers an MT5 account no API-key actions', async () => {
+    const mt5 = {
+      ...ACCOUNTS[0],
+      label: 'mt5-demo',
+      exchange: 'mt5' as const,
+      key_fingerprint: null,
+      balance_asset: 'USD',
+    }
+    drawScreen(<SettingsScreen />, { accounts: [mt5] })
+
+    const labels = screen.getAllByText('mt5-demo')
+    await userEvent.click(labels[labels.length - 1])
+
+    // There is no key to test or rotate on a hosted terminal. The bridge row
+    // above already says whether the terminal is up.
+    expect(screen.queryByText('آزمایش اتصال')).toBeNull()
+    expect(screen.queryByText('تعویض کلید')).toBeNull()
+    expect(screen.getByText('پل MT5')).toBeInTheDocument()
+    expect(screen.getByText('رمز معاملاتی')).toBeInTheDocument()
   })
 })

@@ -329,6 +329,7 @@ export function SettingsScreen() {
 
         {/* -- 3. where the money is --------------------------------------- */}
         <Section
+          id="settings-accounts"
           title={c.t('settings.accounts')}
           action={
             <Button size="sm" variant="ghost" onClick={() => setPanel('addAccount')}>
@@ -363,7 +364,7 @@ export function SettingsScreen() {
             "own settings" could only ever cover the third of them that lived
             behind this row. They are all inside the gates sheet now, which is
             what makes "this channel has its own" mean all of them. */}
-        <Section title={c.t('settings.risk.title')}>
+        <Section id="settings-risk" title={c.t('settings.risk.title')}>
           <Card>
             <Row
               label={c.t('settings.risk.models')}
@@ -385,6 +386,7 @@ export function SettingsScreen() {
         </Section>
 
         <Section
+          id="settings-channels"
           title={c.t('settings.channels.title')}
           action={
             <Button size="sm" variant="ghost" onClick={() => setPanel('addChannel')}>
@@ -669,11 +671,15 @@ function AccountCard({
             ? account.venue
             : c.t(account.venue === 'paper' ? 'enums.venue.paper' : 'enums.venue.mt5')}
         </span>
-        <span>·</span>
-        <span className="tnum" dir="ltr">
-          {account.fingerprint}
-        </span>
-        {account.version > 0 && (
+        {account.fingerprint && (
+          <>
+            <span>·</span>
+            <span className="tnum" dir="ltr">
+              {account.fingerprint}
+            </span>
+          </>
+        )}
+        {account.venue !== 'mt5' && account.version > 0 && (
           <>
             <span>·</span>
             <span>{c.tn('settings.account.keyVersionShort', account.version)}</span>
@@ -1453,14 +1459,27 @@ function AccountSheet({
               }
             />
             <Row
-              label={c.t('settings.account.websocket')}
-              value={c.t(
-                account.websocket ? 'settings.account.connected' : 'settings.account.disconnected',
+              label={c.t(
+                account.venue === 'mt5' ? 'settings.account.bridge' : 'settings.account.websocket',
               )}
+              value={c.t(
+                account.online ? 'settings.account.connected' : 'settings.account.disconnected',
+              )}
+              hint={
+                account.venue === 'mt5' ? c.t('settings.account.bridgeHint') : undefined
+              }
             />
           </Card>
 
-          {account.version > 0 && (
+          {account.venue === 'mt5' ? (
+            <Card>
+              <Row
+                label={c.t('settings.account.mt5Password')}
+                value={c.t('settings.account.mt5PasswordValue')}
+                hint={c.tn('settings.account.mt5PasswordHint', account.version)}
+              />
+            </Card>
+          ) : account.version > 0 ? (
             <Card>
               <Row
                 label={c.t('settings.account.fingerprint')}
@@ -1472,40 +1491,47 @@ function AccountSheet({
                 hint={c.tn('settings.account.fingerprintHint', account.version)}
               />
             </Card>
-          )}
+          ) : null}
 
           <div className="flex gap-2">
             {/* Asks the venue. It used to wait 1.2 seconds and say yes -- for a
                 revoked key, a blocked IP, a clock outside the signing window,
                 anything. The endpoint writes its answer onto the account row,
                 so the health the dashboard shows and the health this reports
-                cannot disagree. */}
-            <Button
-              block
-              variant="secondary"
-              loading={test.isPending}
-              onClick={() =>
-                test.mutate(account.id, {
-                  onSuccess: (verdict) =>
-                    verdict.ok
-                      ? toast.success(
-                          verdict.balance_usd
-                            ? c.t('settings.account.testOkWithBalance', {
-                                balance: verdict.balance_usd,
-                              })
-                            : c.t('settings.account.testOk'),
-                        )
-                      : // The venue's own sentence, not ours.
-                        toast.error(verdict.detail || c.t('states.errorBody')),
-                  onError: (error) =>
-                    toast.error(
-                      error instanceof ApiError ? error.message : c.t('states.errorBody'),
-                    ),
-                })
-              }
-            >
-              {c.t('settings.account.test')}
-            </Button>
+                cannot disagree.
+
+                Not for MT5: there is no API key to test. The hosted terminal's
+                heartbeat already drives the bridge row above and the account's
+                health, so a second button would offer a check the app cannot
+                perform any better. */}
+            {account.venue !== 'mt5' && (
+              <Button
+                block
+                variant="secondary"
+                loading={test.isPending}
+                onClick={() =>
+                  test.mutate(account.id, {
+                    onSuccess: (verdict) =>
+                      verdict.ok
+                        ? toast.success(
+                            verdict.balance_usd
+                              ? c.t('settings.account.testOkWithBalance', {
+                                  balance: verdict.balance_usd,
+                                })
+                              : c.t('settings.account.testOk'),
+                          )
+                        : // The venue's own sentence, not ours.
+                          toast.error(verdict.detail || c.t('states.errorBody')),
+                    onError: (error) =>
+                      toast.error(
+                        error instanceof ApiError ? error.message : c.t('states.errorBody'),
+                      ),
+                  })
+                }
+              >
+                {c.t('settings.account.test')}
+              </Button>
+            )}
             {account.venue !== 'mt5' && account.version > 0 && (
               <Button block variant="secondary" onClick={onRotate}>
                 {c.t('settings.account.rotate')}

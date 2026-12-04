@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import datetime as dt
 import uuid
+from decimal import Decimal
 
 import pytest
 from pydantic import SecretStr
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import sessionmaker
 
 from src.db.base import utcnow
-from src.db.models.account import ExchangeAccount
+from src.db.models.account import BalanceSnapshot, ExchangeAccount
 from src.db.models.mt5 import Mt5Command, Mt5Link
 from src.db.models.owner import Owner
 from src.db.uow import UnitOfWorkFactory
@@ -207,3 +209,48 @@ async def test_heartbeat_updates_account_and_link(
     assert link.status is Mt5LinkStatus.CONNECTED
     assert link.account_snapshot is not None
     assert link.account_snapshot["equity"] == "10010"
+
+
+async def test_heartbeat_samples_balance_at_most_once_per_window(
+    app, root_factory: UnitOfWorkFactory, session: AsyncSession
+) -> None:
+    """The dashboard's balance curve comes from sampled rows, not every beat."""
+    link = await _link(session)
+    headers = {"Authorization": "Bearer bridge-test-secret"}
+    async with client(app, root_factory) as http:
+        for balance in ("10000", "10050"):
+            beat = await http.post(
+                "/api/v1/bridge/v1/heartbeat",
+                headers=headers,
+                json={
+                    "link_id": link.id,
+                    "terminal_connected": True,
+                    "account": {
+                        "balance": balance,
+                        "equity": balance,
+                        "currency": "USD",
+                        "margin_free": "9000",
+                        "margin_used": "1000",
+                    },
+                    "positions": [],
+                },
+            )
+            assert beat.status_code == 200, beat.text
+
+    rows = (
+        (
+            await session.execute(
+                select(BalanceSnapshot)
+                .where(BalanceSnapshot.exchange_account_id == link.exchange_account_id)
+                .order_by(BalanceSnapshot.taken_at)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    assert len(rows) == 1
+    assert rows[0].total == Decimal("10000")
+    assert rows[0].equity_usd == Decimal("10000")
+    assert rows[0].free == Decimal("9000")
+    assert rows[0].used == Decimal("1000")
+    assert rows[0].asset == "USD"

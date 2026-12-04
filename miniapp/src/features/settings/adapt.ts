@@ -30,7 +30,11 @@ export interface AdaptedAccount {
   margin: 'isolated' | 'cross'
   position: 'hedge' | 'oneway'
   nativeStops: boolean
-  websocket: boolean
+  //: Whether the venue link is up. For BingX this is the account's health as
+  //: last probed; for MT5 it is the bridge heartbeat. A card that said
+  //: "WebSocket connected" for a hosted terminal was stating a thing that does
+  //: not exist.
+  online: boolean
 }
 
 export interface AdaptedChannel {
@@ -78,7 +82,7 @@ export function adaptAccounts(accounts: Account[] | undefined): AdaptedAccount[]
     // the venue holds, which is the point ADR-011 exists to make. A venue that
     // could not hold one would not be configurable here at all.
     nativeStops: true,
-    websocket: true,
+    online: account.health === 'healthy',
   }))
 }
 

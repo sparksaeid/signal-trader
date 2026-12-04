@@ -20,7 +20,6 @@ import { Skeleton } from '@/components/ui/Skeleton'
 import { useToast } from '@/components/ui/Toast'
 import {
   useAccounts,
-  useAddTelegramChannel,
   useAdminChangeSubscription,
   useAdminPlans,
   useAdminUsers,
@@ -30,19 +29,22 @@ import {
   useRiskProfiles,
   useStartTelegramLogin,
   useSubscription,
-  useTelegramChannels,
   useTelegramSession,
+  useTimeZone,
   useVerifyTelegramLogin,
 } from '@/shared/api/queries'
-import { AddAccountSheet } from '@/features/settings/Onboarding'
 import { ApiError } from '@/shared/api/client'
+import { dateTime } from '@/shared/format'
+import { useCopy } from '@/shared/i18n/useCopy'
 
 function why(error: unknown, fallback: string): string {
   return error instanceof ApiError ? error.message : fallback
 }
 
 export function AccessPanel() {
-  const { t } = useTranslation()
+  const c = useCopy()
+  const t = c.t
+  const tz = useTimeZone()
   const me = useMe()
   const subscription = useSubscription()
   const session = useTelegramSession()
@@ -50,9 +52,15 @@ export function AccessPanel() {
   const channels = useChannels()
   const profiles = useRiskProfiles()
 
-  const [sheet, setSheet] = useState<
-    'telegram' | 'accounts' | 'channels' | 'subscription' | 'admin' | null
-  >(null)
+  const [sheet, setSheet] = useState<'telegram' | 'subscription' | 'admin' | null>(null)
+
+  // These rows are a table of contents, not a second copy of the screens. A
+  // "Manage" that opened only the add form hid the list it claimed to manage;
+  // scrolling to the real section keeps one place where each thing is edited.
+  const jump = (id: string) => {
+    setSheet(null)
+    document.getElementById(id)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+  }
 
   const isAdmin = me.data?.owner.role === 'admin'
 
@@ -66,8 +74,11 @@ export function AccessPanel() {
     subscription.data?.entitlements?.can_trade ?? me.data?.entitlements?.can_trade ?? true
   const days =
     subscription.data?.entitlements?.days_remaining ?? me.data?.entitlements?.days_remaining ?? 0
-  const planName = subscription.data?.plan
-    ? subscription.data.plan.name_en
+  const plan = subscription.data?.plan
+  const planName = plan
+    ? c.lang === 'fa'
+      ? plan.name_fa
+      : plan.name_en
     : (subscription.data?.status ?? '—')
 
   return (
@@ -102,21 +113,21 @@ export function AccessPanel() {
             label={t('access.channels')}
             detail={hasChannel ? String((channels.data ?? []).length) : t('access.noneYet')}
             action={t('access.manage')}
-            onClick={() => setSheet('channels')}
+            onClick={() => jump('settings-channels')}
           />
           <CheckRow
             ok={hasAccount}
             label={t('access.accounts')}
             detail={hasAccount ? String((accounts.data ?? []).length) : t('access.noneYet')}
             action={t('access.manage')}
-            onClick={() => setSheet('accounts')}
+            onClick={() => jump('settings-accounts')}
           />
           <CheckRow
             ok={hasRisk}
             label={t('access.risk')}
             detail={hasRisk ? t('access.reviewed') : t('access.notReviewed')}
             action={t('access.open')}
-            onClick={() => setSheet(null)}
+            onClick={() => jump('settings-risk')}
           />
         </div>
 
@@ -124,7 +135,11 @@ export function AccessPanel() {
           <Row
             label={t('access.subscription')}
             value={
-              canTrade ? `${planName} · ${t('access.daysLeft', { n: days })}` : t('access.expired')
+              canTrade
+                ? plan?.code === 'unlimited'
+                  ? planName
+                  : `${planName} · ${t('access.daysLeft', { n: c.n(days) })}`
+                : t('access.expired')
             }
             onClick={() => setSheet('subscription')}
           />
@@ -144,12 +159,6 @@ export function AccessPanel() {
       </Card>
 
       <TelegramSheet open={sheet === 'telegram'} onClose={() => setSheet(null)} />
-      <ChannelsSheet
-        open={sheet === 'channels'}
-        onClose={() => setSheet(null)}
-        connected={connected}
-      />
-      <AddAccountSheet open={sheet === 'accounts'} onClose={() => setSheet(null)} />
       <AdminSheet open={sheet === 'admin'} onClose={() => setSheet(null)} />
       <Sheet
         open={sheet === 'subscription'}
@@ -157,16 +166,27 @@ export function AccessPanel() {
         title={t('access.subscription')}
       >
         <div className="space-y-3 px-1 pb-4">
-          <Row label={t('access.status')} value={subscription.data?.status ?? '—'} />
+          <Row
+            label={t('access.status')}
+            value={
+              subscription.data?.status
+                ? t(`access.statusValue.${subscription.data.status}`, {
+                    defaultValue: subscription.data.status,
+                  })
+                : '—'
+            }
+          />
           <Row
             label={t('access.periodEnd')}
-            value={subscription.data?.period_end?.slice(0, 10) ?? '—'}
+            value={dateTime(subscription.data?.period_end, c.lang, tz, { dateStyle: 'medium' })}
           />
           <Row
             label={t('access.limits')}
             value={
               subscription.data?.entitlements
-                ? `${subscription.data.entitlements.max_accounts} / ${subscription.data.entitlements.max_channels}`
+                ? `${c.n(subscription.data.entitlements.max_accounts)} / ${c.n(
+                    subscription.data.entitlements.max_channels,
+                  )}`
                 : '—'
             }
           />
@@ -316,67 +336,6 @@ function TelegramSheet({ open, onClose }: { open: boolean; onClose: () => void }
   )
 }
 
-function ChannelsSheet({
-  open,
-  onClose,
-  connected,
-}: {
-  open: boolean
-  onClose: () => void
-  connected: boolean
-}) {
-  const { t } = useTranslation()
-  const toast = useToast()
-  const dialogs = useTelegramChannels(open && connected)
-  const add = useAddTelegramChannel()
-
-  return (
-    <Sheet open={open} onClose={onClose} title={t('access.channels')}>
-      <div className="space-y-2 px-1 pb-4">
-        {!connected ? (
-          <p className="text-fg-faint text-sm">{t('access.connectFirst')}</p>
-        ) : dialogs.isLoading ? (
-          <Skeleton height={120} />
-        ) : (dialogs.data ?? []).length === 0 ? (
-          <p className="text-fg-faint text-sm">{t('access.noChannels')}</p>
-        ) : (
-          (dialogs.data ?? []).map((dialog) => (
-            <div
-              key={dialog.tg_chat_id}
-              className="border-line/60 flex items-center justify-between gap-3 border-b py-2 last:border-0"
-            >
-              <div className="min-w-0">
-                <p className="truncate text-sm">
-                  {dialog.title ?? dialog.username ?? dialog.tg_chat_id}
-                </p>
-                <p className="text-fg-faint truncate text-2xs">
-                  {dialog.username ? `@${dialog.username}` : t('access.private')}
-                </p>
-              </div>
-              <Button
-                size="sm"
-                variant={dialog.already_added ? 'ghost' : 'secondary'}
-                disabled={dialog.already_added || add.isPending}
-                onClick={() =>
-                  add.mutate(
-                    { tg_chat_id: dialog.tg_chat_id, mode: 'monitoring' },
-                    {
-                      onSuccess: () => toast.success(t('access.added')),
-                      onError: (error) => toast.show({ message: why(error, t('access.failed')) }),
-                    },
-                  )
-                }
-              >
-                {dialog.already_added ? t('access.added') : t('access.add')}
-              </Button>
-            </div>
-          ))
-        )}
-      </div>
-    </Sheet>
-  )
-}
-
 export function AdminSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useTranslation()
   const toast = useToast()
@@ -402,7 +361,7 @@ export function AdminSheet({ open, onClose }: { open: boolean; onClose: () => vo
   const paidPlans = (plans.data ?? []).filter((plan) => plan.is_active && !plan.is_trial)
 
   return (
-    <Sheet open={open} onClose={onClose} title={t('access.admin')}>
+    <Sheet open={open} onClose={onClose} title={t('access.users')}>
       <div className="space-y-2 px-1 pb-4">
         {users.isLoading ? (
           <Skeleton height={120} />

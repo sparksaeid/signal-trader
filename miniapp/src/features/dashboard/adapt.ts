@@ -27,6 +27,7 @@ function num(value: string | null | undefined, fallback = 0): number {
 export interface AdaptedAccount {
   id: number
   label: string
+  venue: 'BingX' | 'mt5' | 'paper'
   env: 'live' | 'demo' | 'paper'
   /** The card's tone: healthy reads long, anything else reads neutral. */
   health: 'long' | 'short' | 'neutral'
@@ -52,16 +53,22 @@ export function adaptAccounts(
   const balances = new Map(accounts?.map((a) => [a.account_id, a]) ?? [])
   return state.accounts.map((line) => {
     const detail = balances.get(line.account_id)
+    const venue: AdaptedAccount['venue'] =
+      detail?.exchange === 'mt5' ? 'mt5' : detail?.exchange === 'paper' ? 'paper' : 'BingX'
+    const demo = ENVIRONMENTS[line.environment] === 'demo'
     return {
       id: line.account_id,
       label: line.label,
+      venue,
       env: ENVIRONMENTS[line.environment] ?? 'paper',
       // Only "healthy" is good news. Degraded, unknown and disabled are all
       // states where a signal may not trade, and colouring them green would be
       // the screen telling a comfortable lie.
       health: line.health === 'healthy' ? 'long' : 'neutral',
       balance: num(detail?.balance_total),
-      asset: detail?.balance_asset ?? (ENVIRONMENTS[line.environment] === 'demo' ? 'VST' : 'USDT'),
+      // VST is BingX's demo asset. A hosted MT5 demo settles in its own
+      // currency (USD for Aron), and a missing snapshot must not relabel it.
+      asset: detail?.balance_asset ?? (venue === 'mt5' ? 'USD' : demo ? 'VST' : 'USDT'),
       open: line.open_positions,
       // Notional needs a mark per position; the account rows do not carry one
       // and the dashboard shows the total elsewhere. Zero here means "not

@@ -12,8 +12,10 @@ result. The core never talks to a terminal directly.
 from __future__ import annotations
 
 import asyncio
+import datetime as dt
 import hmac
 import time
+from decimal import Decimal, InvalidOperation
 
 from fastapi import APIRouter, Header, Response
 from sqlalchemy import select
@@ -32,7 +34,7 @@ from src.api.schemas.bridge import (
 )
 from src.config.logging import get_logger
 from src.db.base import utcnow
-from src.db.models.account import ExchangeAccount
+from src.db.models.account import BalanceSnapshot, ExchangeAccount
 from src.db.models.mt5 import Mt5Command, Mt5Event, Mt5Link
 from src.domain.enums import (
     HealthStatus,
@@ -298,6 +300,42 @@ async def heartbeat(
         link.last_error = None if body.terminal_connected else "terminal_disconnected"
         if body.account:
             link.account_snapshot = {**body.account, "positions": body.positions[:200]}
+            # The dashboard reads balance_snapshot, not the bridge's mutable
+            # snapshot. One sample every five minutes is enough for a curve
+            # and keeps a 30s heartbeat from writing 2,880 rows a day.
+            try:
+                total = Decimal(str(body.account.get("balance")))
+            except (InvalidOperation, TypeError):
+                total = None
+            if total is not None and total.is_finite():
+                last = await uow.session.scalar(
+                    select(BalanceSnapshot.taken_at)
+                    .where(BalanceSnapshot.exchange_account_id == link.exchange_account_id)
+                    .order_by(BalanceSnapshot.taken_at.desc())
+                    .limit(1)
+                )
+                if last is None or utcnow() - last >= dt.timedelta(minutes=5):
+
+                    def dec(key: str) -> Decimal:
+                        try:
+                            value = Decimal(str(body.account.get(key, "0")))
+                        except (InvalidOperation, TypeError):
+                            return Decimal("0")
+                        return value if value.is_finite() else Decimal("0")
+
+                    equity = body.account.get("equity")
+                    uow.session.add(
+                        BalanceSnapshot(
+                            owner_id=link.owner_id,
+                            exchange_account_id=link.exchange_account_id,
+                            asset=str(body.account.get("currency") or "USD"),
+                            free=dec("margin_free"),
+                            used=dec("margin_used"),
+                            total=total,
+                            equity_usd=dec("equity") if equity is not None else None,
+                            taken_at=utcnow(),
+                        )
+                    )
         account = await uow.session.get(ExchangeAccount, link.exchange_account_id)
         if account is not None:
             account.health_status = (

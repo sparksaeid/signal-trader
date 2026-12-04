@@ -472,9 +472,7 @@ class Mt5Adapter:
             if state in ("rejected", "error"):
                 return state, result
             if state == "expired":
-                raise AmbiguousResultError(
-                    "the bridge did not claim the command before it expired"
-                )
+                raise AmbiguousResultError("the bridge did not claim the command before it expired")
             await asyncio.sleep(0.25)
 
         async with self._uow() as uow:

@@ -48,7 +48,7 @@
       "fail": "Trading is not possible",
       "warn": "Working, with faults",
       "unknown": "Something is unknown",
-      "ok": "Everything is ready"
+      "ok": "The system is ready"
     },
     "summary": "{{ok}} of {{total}} checks healthy",
     "critical": "Critical"
@@ -386,8 +386,13 @@
     "account": {
       "connected": "Connected",
       "disconnected": "Disconnected",
+      "bridge": "MT5 bridge",
+      "bridgeHint": "The hosted MetaTrader 5 terminal the platform runs for this account",
       "fingerprint": "Key fingerprint",
       "fingerprintHint": "Version {{n}} — the key itself is never returned",
+      "mt5Password": "Trading password",
+      "mt5PasswordValue": "Stored encrypted",
+      "mt5PasswordHint": "Version {{n}} — decrypted only while the terminal is provisioned",
       "keyVersionShort": "Key version {{n}}",
       "leverage": "Leverage",
       "marginMode": "Margin mode",
@@ -854,6 +859,12 @@
     "expiredHint": "New signals are not traded. Existing stops remain with the venue.",
     "periodEnd": "Renews on",
     "status": "Status",
+    "statusValue": {
+      "active": "Active",
+      "expired": "Expired",
+      "suspended": "Suspended",
+      "canceled": "Canceled"
+    },
     "limits": "Accounts / channels",
     "renewHint": "Renewal is activated by the administrator. Contact support after payment.",
     "telegramHint": "Connect your own Telegram account so the platform can read the channels you enable.",

@@ -374,4 +374,3 @@ class TestDeleting:
 
             listed = await http.get("/api/v1/accounts", headers=auth)
             assert all(row["account_id"] != account_id for row in listed.json())
-

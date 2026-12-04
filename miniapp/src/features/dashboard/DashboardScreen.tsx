@@ -597,7 +597,7 @@ export function DashboardScreen() {
                   <Money value={account.balance} className="text-md font-semibold" />
                   <span className="text-fg-faint text-[10px]">{account.asset}</span>
                 </div>
-                {account.env === 'demo' && (
+                {account.venue === 'BingX' && account.env === 'demo' && (
                   <p className="text-fg-faint mt-1 text-[10px] leading-relaxed">
                     {c.t('dashboard.demoMarket')}
                   </p>
