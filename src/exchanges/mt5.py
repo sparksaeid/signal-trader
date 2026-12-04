@@ -344,8 +344,10 @@ class Mt5Adapter:
         client_order_id: str,
         amount: Decimal | None = None,
     ) -> OrderAck:
-        order_side = OrderSide.SELL if side is Side.LONG else OrderSide.BUY
-        ticket = await self._ticket_for(symbol, order_side)
+        # The ticket belongs to the *position* (BUY for a long), not to the
+        # market order that closes it (SELL). Looking for the closing side
+        # found nothing and every close answered "no MT5 position".
+        ticket = await self._ticket_for(symbol, side)
         if ticket is None:
             raise PositionGoneError(f"no MT5 position in {symbol} to close")
         status, result = await self._command(
