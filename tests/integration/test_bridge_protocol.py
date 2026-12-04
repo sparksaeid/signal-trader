@@ -144,6 +144,10 @@ async def test_a_command_is_polled_executed_and_settled_once(
             "ticket": 55,
             "filled_volume": "0.10",
             "price": "1.1000",
+            # The worker posts the terminal's nested answer too. A strict
+            # schema rejected it, which is exactly how a filled entry became a
+            # cancelled trade with no position and no result.
+            "result": {"retcode": 10009, "order": 55, "comment": "done"},
         }
         first = await http.post("/api/v1/bridge/v1/results", json=result, headers=headers)
         assert first.status_code == 200, first.text
@@ -157,6 +161,7 @@ async def test_a_command_is_polled_executed_and_settled_once(
         assert row.status is Mt5CommandStatus.OK
         assert row.result is not None
         assert row.result["ticket"] == 55
+        assert row.result["result"]["retcode"] == 10009
 
 
 async def test_an_expired_command_is_not_delivered(

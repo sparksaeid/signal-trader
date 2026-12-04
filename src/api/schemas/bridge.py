@@ -64,6 +64,12 @@ class BridgeResultIn(ApiRequest):
     tp: str | None = None
     message: str | None = None
     reported_at: Timestamp | None = None
+    #: The worker keeps the terminal's own answer for diagnosis. It is a
+    #: nested object, so a strict request model that did not name it rejected
+    #: every open result with "Extra inputs are not permitted" -- the order
+    #: had executed at the venue, the core never heard, and the trade timed
+    #: out as cancelled.
+    result: dict[str, Any] | None = None
 
 
 class BridgeHeartbeatIn(ApiRequest):
