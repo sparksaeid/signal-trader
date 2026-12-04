@@ -75,6 +75,14 @@ class TenantSupervisor:
             if owner_id not in wanted:
                 await self._stop_one(owner_id, reason="no longer admitted")
 
+        # A Telegram session can connect after its tenant was admitted. The
+        # runtime reads the session at start only, so reconcile is the second
+        # place that notices a now-usable session.
+        for owner_id in wanted:
+            runtime = self._runtimes.get(owner_id)
+            if runtime is not None and runtime.listener_for() is None:
+                await runtime.refresh_listener()
+
         for owner_id in sorted(wanted):
             if owner_id in self._runtimes:
                 continue
@@ -118,6 +126,18 @@ class TenantSupervisor:
         self._wake.set()
 
     # ---------------------------------------------------------------- lookups
+
+    async def refresh_listener(self, owner_id: int) -> bool:
+        """Start (or wait for) one tenant's Telegram listener.
+
+        Called after a Telegram login and by the periodic reconcile, so a
+        session connected mid-flight does not leave the channel picker blind.
+        """
+        runtime = self._runtimes.get(owner_id)
+        if runtime is None:
+            self._wake.set()
+            return False
+        return await runtime.refresh_listener()
 
     def listener_for(self, owner_id: int) -> object | None:
         runtime = self._runtimes.get(owner_id)

@@ -208,6 +208,44 @@ class TenantRuntime:
             and self.settings.telegram_api_hash is not None
         )
 
+    async def refresh_listener(self) -> bool:
+        """Start the tenant listener if the session connected after startup.
+
+        A user can connect Telegram after their tenant runtime was admitted.
+        The runtime used to read the session only once, at ``start()``, so the
+        Mini App showed a connected phone while ``/dialogs`` answered
+        ``telegram_not_running``. Start it here and wait until the client has
+        loaded the watched set, so the next channel-picker request can answer.
+        """
+        if self.listener is not None and self.listener.ready.is_set():
+            return True
+        async with self.uow.read_only() as uow:
+            session = await uow.telegram.current()
+            snapshot = (
+                SessionSnapshot(
+                    id=int(session.id),
+                    session_ct=bytes(session.session_ct),
+                    key_version=int(session.key_version),
+                    status=session.status,
+                )
+                if session is not None
+                else None
+            )
+        if not self._can_start_listener(snapshot):
+            return False
+        assert snapshot is not None
+        if self.listener is None:
+            self._start_listener(snapshot)
+        listener = self.listener
+        if listener is None:
+            return False
+        try:
+            await asyncio.wait_for(listener.ready.wait(), timeout=15)
+        except TimeoutError:
+            self.last_error = "the Telegram listener did not become ready"
+            return False
+        return True
+
     def _start_listener(self, session: SessionSnapshot) -> None:
         try:
             box = SecretBox.from_settings_value(self.settings.sst_master_key.get_secret_value())  # type: ignore[union-attr]

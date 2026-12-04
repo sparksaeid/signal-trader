@@ -86,6 +86,10 @@ class TelethonListener:
         #: bare chat id -> channel row id. The whole filter, and the join.
         self._watched: dict[int, int] = {}
         self._client: TelegramClient | None = None
+        #: Set once the client is connected and the watched set is loaded.
+        #: The API uses it to wait for a listener that was started after the
+        #: user connected Telegram, rather than answering "not running".
+        self.ready = asyncio.Event()
 
     @property
     def client(self) -> TelegramClient | None:
@@ -182,6 +186,7 @@ class TelethonListener:
 
         me = await client.get_me()
         await self.refresh_watched()
+        self.ready.set()
         log.info(
             "ingest.started",
             account=getattr(me, "username", None) or getattr(me, "id", None),

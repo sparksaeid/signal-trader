@@ -137,6 +137,9 @@ async def verify_login(
     supervisor = getattr(request.app.state, "tenant_supervisor", None)
     if supervisor is not None:
         supervisor.wake()
+        # The tenant may have been admitted before this session existed. Start
+        # its listener now, so the channel picker does not answer 503.
+        await supervisor.refresh_listener(uow.owner_id)
 
     log.info("telegram.session_connected", owner_id=claims.owner_id)
     return LoginVerifyOut(
