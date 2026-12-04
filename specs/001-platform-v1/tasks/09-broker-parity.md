@@ -1,0 +1,63 @@
+# Tasks 09 - Broker and exchange parity
+
+**Feature**: `001-platform-v1` (v1.1 candidate)
+**Requested by the owner**: 2026-12-04
+
+The platform started as an exchange (BingX) product. MT5 is now a first-class
+venue, but several paths still assume a crypto exchange: reconciliation matches
+by symbol and side rather than by venue ticket, some reports and notifications
+speak in USDT/VST, and several screens label an MT5 link as a WebSocket. The
+owner asked for the exchange-era machinery to be implemented for the broker as
+well, using SMART and MT SIGNAL TRADER as behavioural references where they
+help. This file is the audit and delivery list for that work.
+
+## Rules
+
+- Both venues go through `ExchangeAdapter`. A branch on
+  `exchange_code == "bingx"` in a shared path is a defect unless the branch is
+  inside the adapter or a venue capability.
+- Money stays `Decimal`; MT5 reports in the account currency (`USD` for Aron),
+  not USDT.
+- A broker position is identified by the venue's own ticket/order id, not only
+  by `(symbol, side)`. Parallel positions on one symbol made the reconciler
+  believe a closed trade was still held.
+- A close has its own order/deal id. Reusing the position ticket collides with
+  the entry order's unique id and rolls back the close.
+- Never log or return a trading password, bridge token or Telegram session.
+
+## Audit
+
+- [ ] T901 Inventory every shared path that reads `exchange_code`, `USDT`,
+  `VST`, `WebSocket`, `ccxt` or a BingX URL. Record the file, line and whether
+  the branch is venue-specific.
+- [ ] T902 Make the reconciler venue-aware: match open trades to positions by
+  the entry order ticket when the adapter reports one; adopt an orphan position
+  with its own trade; never infer "still held" from `(symbol, side)` alone.
+- [ ] T903 Reconcile partial closes and close deals. A close's `exchange_order_id`
+  must be the closing order/deal id, never the position ticket.
+- [ ] T904 Make fills, daily statistics, fees, funding/swap and realized P&L
+  read the adapter's own fields in the account currency. MT5 swap is not
+  funding; do not label it as such.
+- [ ] T905 Notifications and the outbox: account label, venue name, symbol
+  display, ticket references, P&L currency and "stop on venue" wording for MT5.
+- [ ] T906 Dashboard, reports, CSV and the bot: no BingX-only demo notice, no
+  `VST` on an MT5 account, no "WebSocket" label for a bridge link.
+- [ ] T907 Price/mark streams: an adapter without a websocket uses the polling
+  mark feed; the dashboard must say "delayed/polled", not "live stream".
+- [ ] T908 Account lifecycle: add, test, rotate and delete must expose only the
+  actions the venue actually supports (MT5 has no API key to rotate).
+- [ ] T909 Tests: contract tests run against both adapters; integration tests
+  cover open, partial close, full close, restart with an open position, orphan
+  adoption and a cancelled/rejected entry. The tests must not weaken the
+  existing exchange coverage.
+- [ ] T910 Document the parity matrix in `specs/001-platform-v1/contracts/` and
+  update `verification.md` with the evidence.
+
+## References
+
+- SMART and MT SIGNAL TRADER: behavioural reference only. Do not copy code that
+  carries a licence we cannot ship, and do not import their secrets or account
+  data.
+- `src/exchanges/port.py` is the contract; `src/trading/reconciler.py`,
+  `fills.py`, `daily.py`, `notifications/` and `reporting/` are the first audit
+  targets.

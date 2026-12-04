@@ -59,7 +59,8 @@
   ],
   "in_progress": [
     "Manual acceptance: a market signal with SL/TP, a pending signal, and a restart with an open position",
-    "Mini App UI review: add-account, channel-add and Telegram-connect flows still need a live pass"
+    "Mini App UI review: add-account, channel-add and Telegram-connect flows still need a live pass",
+    "Broker/exchange parity audit: reconciliation by venue ticket, close deals, fills, notifications, reports and streams must work for MT5 as well as BingX (tasks/09-broker-parity.md)"
   ],
   "known_issues": [
     "The MT5 worker's auto-login takes 60-90 seconds after a terminal start; the worker waits up to 120s for the account.",
@@ -86,7 +87,8 @@
       "specs/001-platform-v1/tasks/05-subscriptions.md",
       "specs/001-platform-v1/tasks/06-ui.md",
       "specs/001-platform-v1/tasks/07-ops.md",
-      "specs/001-platform-v1/tasks/08-verification.md"
+      "specs/001-platform-v1/tasks/08-verification.md",
+      "specs/001-platform-v1/tasks/09-broker-parity.md"
     ]
   }
 }
