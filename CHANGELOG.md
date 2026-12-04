@@ -4,6 +4,28 @@ All notable changes are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- The live MT5 balance never reached the dashboard: it came only from
+  `balance_snapshot`, which the BingX path wrote and the bridge path did not.
+  The bridge heartbeat now records one sample every five minutes, so the
+  dashboard and account sheet show the hosted account.
+- The MT5 account sheet used API-key language and actions. It now shows the
+  bridge status and an encrypted-password row, and offers no key test or
+  rotation. Deleting the account remains, with its two-step confirmation.
+- Settings access rows named "Manage" opened an add-only sheet or did nothing.
+  They now move to the section they name, clear of the floating header.
+- The subscription card printed `Monthly · 3686` for the owner's unlimited
+  plan. It now shows the localized plan name, no day count for unlimited, a
+  Persian status and a Jalali renewal date. Admin plan rows are localized too.
+- A hosted MT5 demo was labelled `VST` and carried BingX's demo-market notice.
+  It now reads `USD`, and the notice is BingX-only.
+- The readiness headline said "Everything is ready" while onboarding was
+  incomplete; it now says "The system is ready", which is what the nine checks
+  actually cover.
+
 ## [1.0.0] - 2026-12-03
 
 The first product release: one deployment serves many subscribers, each with

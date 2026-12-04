@@ -1,23 +1,35 @@
 # Verification - Platform v1
 
 **Feature**: `001-platform-v1`
-**Updated**: 2026-12-03
+**Updated**: 2026-12-04
 
 ## Automated evidence
 
 | Check | Command | Result | Notes |
 |---|---|---|---|
-| Unit suite | `pytest tests/unit` | pass | 1500 cases; schema, scoping, auth, entitlements, Telegram login state machine, parser, risk, sizing, hub isolation |
-| Integration suite | `pytest tests/integration` against disposable PostgreSQL 16 | pass | 452 cases; trading core, tenancy, admin routes, billing gate, migration parity, hosted bridge protocol |
+| Unit suite | `pytest tests/unit` | pass | 1502 cases; schema, scoping, auth, entitlements, Telegram login state machine, parser, risk, sizing, hub isolation |
+| Integration suite | `pytest tests/integration` against disposable PostgreSQL 16 | pass | 454 cases; trading core, tenancy, admin routes, billing gate, migration parity, hosted bridge protocol |
 | Ruff | `ruff check src tests scripts alembic` | pass | |
 | Ruff format | `ruff format --check src tests scripts alembic` | pass | |
 | Mypy | `mypy src` | pass | |
 | Alembic upgrade | `alembic upgrade head` on empty PostgreSQL | pass | revision `a1b2c3d4e5f6` from a dropped and recreated database |
 | Frontend typecheck | `npm run build` (`tsc -b`) | pass | |
-| Frontend tests | `npm test` | pass | 27 files, 355 cases |
-| Docker image | `docker build -f docker/Dockerfile .` | partial | image built (639MB) and the app ran; the final rebuild is blocked by a Docker Hub 403 in this environment, so CI's `docker` job builds the tagged tree |
+| Frontend tests | `npm test` | pass | 27 files, 356 cases |
+| Docker image | `docker build -f docker/Dockerfile .` | partial | image built and the app ran on 2026-12-04; a plain `compose build` still tries Docker Hub, so the deployment uses `--env-file .env` with the public.ecr.aws base images |
 | Readiness smoke | app against a fresh PostgreSQL from `alembic upgrade head` + `scripts/seed.py` | pass | `/api/v1/health/ready` returned 200, `database.ok=true`, no missing env |
-| Bridge worker | live Wine host, Aron demo 300165 | partial | Wine 11 staging + IPC patch; link connected, balance 100.13, 575 symbols synced, healthy after a forced terminal kill. A market signal and SL/TP are not yet exercised |
+| Bridge worker | live Wine host, Aron demo 300165 | partial | Wine 11 staging + IPC patch; link connected, balance 100.13, 575 symbols synced, healthy after a forced terminal kill. The five-minute heartbeat sample now feeds `balance_snapshot` and the Mini App shows 100.13. A market signal and SL/TP are not yet exercised |
+
+### Mini App review, 2026-12-04
+
+- The dashboard reads `100.13 USD` from the bridge snapshot; the MT5 card no
+  longer carries the BingX `VST` notice.
+- The MT5 account sheet shows `پل MT5 — وصل`, the encrypted trading password and
+  a delete action. It offers no API-key test or rotation.
+- Access rows (`کانال‌ها`, `حساب‌های اجرا`, `قوانین ریسک`) land on the section
+  they name, under the floating header.
+- Subscription reads `نامحدود (مالک)` with no day count, a Persian status and a
+  Jalali renewal date; the admin sheet localizes plan names and dates too.
+- The admin grant was visible without a reload (manual gate below).
 
 ### What the suite pins down
 
@@ -42,16 +54,24 @@
 
 - [ ] A real Telegram account completes phone + code + optional 2FA, and only
       its enabled channels are read.
+      *Login completed 2026-12-03: session connected, masked phone `+98***154`.
+      Channel discovery is visible in the picker; the add-and-read path is still
+      to be exercised with a real channel.*
 - [x] A BingX demo signal opens an entry with its stop attached, then a ladder
       from the filled quantity; the reconciler agrees.
       *Owner-attested on 2026-12-03; trade ids and screenshots are kept outside
       the repository. Record them in the release ticket when re-running it.*
 - [ ] A hosted MT5 demo account on Aron Groups completes a market signal and a
       pending signal with SL/TP, and a restart preserves the position.
+      *Bridge, balance (100.13 USD) and terminal-restart recovery are evidenced
+      on 2026-12-04; the order path is the remaining item.*
 - [ ] A suspended subscription cannot open a new trade, but an existing stop
       remains live and the position can be closed.
-- [ ] An admin grant/extension is visible in the user's Mini App without a
+- [x] An admin grant/extension is visible in the user's Mini App without a
       restart.
+      *On 2026-12-04 the owner granted Unlimited (Owner) from the admin sheet;
+      the access card changed to `نامحدود (مالک)` and the stored plan moved to
+      `unlimited` with 100 accounts / 500 channels.*
 - [ ] A database restore into a disposable database passes the readiness probe
       and a canary login.
 

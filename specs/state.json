@@ -51,16 +51,19 @@
     "Unit and integration suites, frontend suite, ruff/mypy and a clean-database migration run",
     "BingX demo acceptance attested by the owner on 2026-12-03 (trade ids and screenshots kept outside the repository)",
     "Docker image built and the API run against a fresh PostgreSQL; the smoke found and fixed the ownerless-factory readiness bug",
-    "Hosted MT5 bridge running on the deployment host: Wine 11 staging, IPC patch, Aron demo connected (balance 100.13), 575 symbols synced, account healthy after a forced terminal kill"
+    "Hosted MT5 bridge running on the deployment host: Wine 11 staging, IPC patch, Aron demo connected (balance 100.13), 575 symbols synced, account healthy after a forced terminal kill",
+    "MT5 balance sampling: the bridge heartbeat now writes a five-minute balance_snapshot sample, so the dashboard and account sheet show the hosted account instead of zero",
+    "MT5 settings are truthful: bridge status instead of WebSocket, an encrypted-password row instead of a key fingerprint, and no API-key test or rotation actions",
+    "Settings access rows navigate to the section they name, and the owner's Unlimited (Owner) plan is live and visible without a reload",
+    "Mini App settings pass: localized subscription status and Jalali renewal date, localized admin plan/status rows, and an MT5 demo no longer labelled VST"
   ],
   "in_progress": [
     "Manual acceptance: a market signal with SL/TP, a pending signal, and a restart with an open position",
-    "Mini App UI review with the owner's lent browser tab",
-    "CI rebuild of the image on a runner with Docker Hub access"
+    "Mini App UI review: add-account, channel-add and Telegram-connect flows still need a live pass"
   ],
   "known_issues": [
     "The MT5 worker's auto-login takes 60-90 seconds after a terminal start; the worker waits up to 120s for the account.",
-    "The Docker Hub manifest 403 blocks a local image rebuild; the CI docker job builds the tagged tree.",
+    "A plain `docker compose build` looks for `.env` beside the compose file and falls back to Docker Hub; use `docker compose --env-file .env -f docker/compose.yml build` so the public.ecr.aws base images are used.",
     "Telegram login is unit-tested against a fake client; a real phone + code + 2FA round trip was completed manually on 2026-12-03.",
     "alembic check reports enum-value CHECK constraints that the database enforces but model metadata does not declare; the migration-parity test ignores constraint diffs by design.",
     "The frontend admin surface is deliberately inside Settings rather than a sixth tab, matching the five-tab product shape."
