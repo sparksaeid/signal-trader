@@ -215,4 +215,7 @@ curl -fsS http://localhost:8080/api/v1/health/ready
 ```
 
 Record the tag, commit, image digest and readiness body in the release ticket.
-Never move a published tag; ship a new patch instead.
+Never move a published tag; ship a new patch instead. Enforced branch
+protection on a private repository needs GitHub Pro; until the account is
+upgraded (or the repository is made public with the owner's approval), the PR
+and green-CI steps are a process requirement rather than a GitHub setting.
