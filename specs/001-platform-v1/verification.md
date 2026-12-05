@@ -1,7 +1,7 @@
 # Verification - Platform v1
 
 **Feature**: `001-platform-v1`
-**Updated**: 2026-12-04
+**Updated**: 2026-12-05
 
 ## Automated evidence
 
@@ -15,6 +15,8 @@
 | Alembic upgrade | `alembic upgrade head` on empty PostgreSQL | pass | revision `a1b2c3d4e5f6` from a dropped and recreated database |
 | Frontend typecheck | `npm run build` (`tsc -b`) | pass | |
 | Frontend tests | `npm test` | pass | 27 files, 356 cases |
+| GitHub CI | PR #1 and `main` at `f363391` | pass | run `47511410771`: backend (ruff, mypy, full pytest, migration on its own database), miniapp and docker |
+| Production deploy | VPS `/home/signal/app` at `f363391` (`v1.0.1`) | pass | image rebuilt, `/api/v1/health/ready` 200, MT5 link connected with the protected demo position |
 | Docker image | `docker build -f docker/Dockerfile .` | partial | image built and the app ran on 2026-12-04; a plain `compose build` still tries Docker Hub, so the deployment uses `--env-file .env` with the public.ecr.aws base images |
 | Readiness smoke | app against a fresh PostgreSQL from `alembic upgrade head` + `scripts/seed.py` | pass | `/api/v1/health/ready` returned 200, `database.ok=true`, no missing env |
 | Bridge worker | live Wine host, Aron demo 300165 | partial | Wine 11 staging + IPC patch; link connected, balance 100.13, 575 symbols synced. On 2026-12-04 a market EURUSD entry filled at 1.08414 (ticket 47484667) with SL 1.08330/TP 1.08650 confirmed at the venue; the position and its protection survived a full agent/terminal restart, then closed manually and reconciled. A pending entry is not yet exercised |

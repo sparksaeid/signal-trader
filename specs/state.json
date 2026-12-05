@@ -6,10 +6,10 @@
   "baseline": "specs/001-platform-v1",
   "current_feature": "specs/001-platform-v1",
   "current_feature_status": "released",
-  "current_action": "v1.0.1 is tagged and published. The next work is the pending MT5 acceptance at market open and the broker/exchange parity audit, then v1.1.",
+  "current_action": "v1.0.1 is tagged and published (GitHub release v1.0.1, commit f363391, CI run 47511410771) and the VPS is synced to the same commit with readiness 200. The next work is the pending MT5 acceptance at market open and broker parity T911-T916, then v1.1.",
   "phase": 1,
   "next_feature": null,
-  "next_action": "Close the remaining gates in verification.md, then set TRADING__LIVE_ENABLED=true and flip trading_enabled/production_ready with the recorded evidence.",
+  "next_action": "Run the pending MT5 entry at market open, then fix the broker parity findings in tasks/09-broker-parity.md, starting with adoption and close reconciliation.",
   "trading_enabled": false,
   "production_ready": false,
   "release_status": "released",
@@ -58,7 +58,8 @@
     "Mini App settings pass: localized subscription status and Jalali renewal date, localized admin plan/status rows, and an MT5 demo no longer labelled VST",
     "Hosted MT5 market acceptance on Aron demo 300165: EURUSD long 0.01 filled at 1.08414 with SL 1.08330/TP 1.08650 confirmed at the venue; the position and its protection survived an agent/terminal restart, then closed manually and reconciled",
     "MT5 order-path fixes found by the live test: the terminal's AutoTrading was enabled, the bridge accepts the worker's nested result, canonical symbols map to the broker's suffixed names, and a close uses its own deal id",
-    "Tenant listener startup: a Telegram session connected after the tenant runtime was admitted now starts its listener, so a non-owner account sees its dialogs (Hamid's account returned 217 channels through /dialogs)"
+    "Tenant listener startup: a Telegram session connected after the tenant runtime was admitted now starts its listener, so a non-owner account sees its dialogs (Hamid's account returned 217 channels through /dialogs)",
+    "v1.0.1 published: private GitHub repository sparksaeid/signal-trader, releases v1.0.0 and v1.0.1, CI run 47511410771 passed backend/miniapp/docker, and the VPS synced to f363391 with /health/ready 200"
   ],
   "in_progress": [
     "Manual acceptance: a pending MT5 entry with SL/TP; the 2026-12-05 attempt hit `10018 Market closed`, retry at the week open",
@@ -70,6 +71,7 @@
     "A plain `docker compose build` looks for `.env` beside the compose file and falls back to Docker Hub; use `docker compose --env-file .env -f docker/compose.yml build` so the public.ecr.aws base images are used.",
     "Telegram login is unit-tested against a fake client; a real phone + code + 2FA round trip was completed manually on 2026-12-03.",
     "alembic check reports enum-value CHECK constraints that the database enforces but model metadata does not declare; the migration-parity test ignores constraint diffs by design.",
+    "GitHub branch protection and rulesets are unavailable on a private repository on the free plan (HTTP 403: upgrade to Pro or make it public). Main is kept green by CI and the PR process; enabling enforcement needs a plan upgrade or a public repository.",
     "The frontend admin surface is deliberately inside Settings rather than a sixth tab, matching the five-tab product shape."
   ],
   "open_gates": [
