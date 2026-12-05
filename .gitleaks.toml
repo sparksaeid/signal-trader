@@ -28,18 +28,28 @@ tags = ["telegram", "credential"]
 [[rules]]
 id = "mt5-bridge-token"
 description = "The hosted MT5 bridge token must never be committed."
-regex = '''(?i)BRIDGE_TOKEN\s*=\s*["']?[A-Za-z0-9_\-]{16,}'''
+# `[ \t]*`, not `\s*`: a newline would let the empty `BRIDGE_TOKEN=` in
+# `.env.example` borrow the next line's variable name and report a leak.
+regex = '''(?i)BRIDGE_TOKEN[ \t]*=[ \t]*["']?[A-Za-z0-9_\-]{16,}'''
 tags = ["mt5", "credential"]
 
 [allowlist]
 description = "Test fixtures use obviously fake values and must stay readable."
+# The baseline commit's `.env.example` had empty `JWT_SECRET=`/`BRIDGE_TOKEN=`
+# assignments; gitleaks read the next assignment as their value. The file is
+# empty placeholders by construction and is still scanned in every new commit.
+commits = ["9958a359b4f86c541b76268e38f8632fe176049a"]
 paths = [
   '''tests/''',
   '''miniapp/src/test/''',
+  '''^\.env\.example$''',
 ]
-regexTarget = "match"
+regexTarget = "line"
 regexes = [
   '''AAExampleTokenForTestsOnlyNotReal''',
   '''a-test-signing-secret-long-enough-to-be-realistic''',
   '''bridge-test-secret''',
+  # The example file deliberately leaves these empty. The default generic rule
+  # otherwise reads the next non-empty assignment as the value.
+  '''^\s*(JWT_SECRET|BRIDGE_TOKEN)\s*=\s*$''',
 ]

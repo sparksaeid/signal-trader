@@ -12,10 +12,10 @@ into a platform that can serve many users without changing those rules.
 
 ## Status
 
-Version 1.0.0 is the first product release. The trading path, multi-tenant
-identity, subscriptions, per-user Telegram ingestion, the hosted MT5 bridge and
-the Mini App access surface are implemented. What is **not** claimed is runtime
-acceptance on live money: `TRADING__LIVE_ENABLED` and
+Version 1.0.1 is the current patch release; 1.0.0 was the first product release.
+The trading path, multi-tenant identity, subscriptions, per-user Telegram
+ingestion, the hosted MT5 bridge and the Mini App access surface are
+implemented. What is **not** claimed is runtime acceptance on live money: `TRADING__LIVE_ENABLED` and
 `specs/state.json:trading_enabled` stay false until the demo gates in
 [verification](specs/001-platform-v1/verification.md) have evidence. Real-money
 trading is explicitly out of scope for v1.

@@ -4,10 +4,17 @@ All notable changes are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.0.1] - 2026-12-05
 
 ### Fixed
 
+- A new tenant had no default risk profile, so the gates sheet had rules to
+  render but no row to read or save. First sign-in now seeds the conservative
+  profile.
+- A Telegram session connected after its tenant runtime had started was never
+  picked up: the Mini App showed a connected phone while the channel picker
+  answered `telegram_not_running`. Login and reconcile now start the listener
+  and wait for it to be ready.
 - The live MT5 balance never reached the dashboard: it came only from
   `balance_snapshot`, which the BingX path wrote and the bridge path did not.
   The bridge heartbeat now records one sample every five minutes, so the

@@ -1465,9 +1465,7 @@ function AccountSheet({
               value={c.t(
                 account.online ? 'settings.account.connected' : 'settings.account.disconnected',
               )}
-              hint={
-                account.venue === 'mt5' ? c.t('settings.account.bridgeHint') : undefined
-              }
+              hint={account.venue === 'mt5' ? c.t('settings.account.bridgeHint') : undefined}
             />
           </Card>
 

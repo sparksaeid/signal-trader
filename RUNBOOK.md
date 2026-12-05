@@ -171,15 +171,48 @@ pass, then reconnect. Never retry a code automatically.
 
 ## 9. Release
 
+Versions follow SemVer 2.0.0. Patch releases are compatible fixes, minor
+releases add a capability, and major releases break a public contract. `v1.0.0`
+is the baseline; `v1.0.1` is the current patch. `trading_enabled` and
+`production_ready` stay false until the manual gates have evidence, regardless
+of the code version.
+
+1. Choose the next version and update it in `pyproject.toml`, `src/__init__.py`
+   and `miniapp/package.json` (`npm version X.Y.Z --no-git-tag-version`).
+2. Move the `Unreleased` section in `CHANGELOG.md` to `[X.Y.Z] - YYYY-MM-DD`,
+   update `specs/state.json`, and refresh the current feature's `verification.md`.
+3. Run the release qualification:
+
 ```bash
 uv run ruff check . && uv run ruff format --check .
 uv run mypy src
-uv run pytest tests/unit
-TEST_DATABASE_URL=... uv run pytest tests/integration
-npm --prefix miniapp ci && npm --prefix miniapp test && npm --prefix miniapp run build
+TEST_DATABASE_URL=... uv run pytest
+npm --prefix miniapp ci
+npm --prefix miniapp run format:check && npm --prefix miniapp run lint
+npm --prefix miniapp run typecheck && npm --prefix miniapp test
+npm --prefix miniapp run build
 docker compose -f docker/compose.yml build
 ```
 
-Tag `v1.0.0` only after the manual gates in
-`specs/001-platform-v1/verification.md` have evidence. Record the image digest,
-migration head and the exact commit in the release notes.
+4. Commit `chore(release): vX.Y.Z`, create an annotated tag, push `main` and the
+   tag, and publish the GitHub release:
+
+```bash
+git tag -a vX.Y.Z -m "Signal Trader vX.Y.Z"
+git push origin main --tags
+gh release create vX.Y.Z --title "Signal Trader vX.Y.Z" --notes-file <notes>
+```
+
+5. Sync the VPS from the same tag and rebuild. The VPS uses a read-only deploy
+   key and tracks `main`; the release tag must point at the deployed commit.
+
+```bash
+git fetch origin --tags
+git merge --ff-only origin/main
+docker compose --env-file .env -f docker/compose.yml build app
+docker compose --env-file .env -f docker/compose.yml up -d app
+curl -fsS http://localhost:8080/api/v1/health/ready
+```
+
+Record the tag, commit, image digest and readiness body in the release ticket.
+Never move a published tag; ship a new patch instead.
