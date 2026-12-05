@@ -46,11 +46,32 @@ jobs:
       - name: Type-check
         run: uv run mypy src
 
-      - name: Test
-        run: uv run pytest --cov --cov-report=term-missing
+      - name: Create the migration database
+        run: |
+          uv run python - <<'PY'
+          import asyncio
+
+          import asyncpg
+
+
+          async def main() -> None:
+              conn = await asyncpg.connect(
+                  "postgresql://signal:signal@localhost:5432/postgres"
+              )
+              await conn.execute("CREATE DATABASE signal_trader_migration")
+              await conn.close()
+
+
+          asyncio.run(main())
+          PY
 
       - name: Migration from empty
+        env:
+          DATABASE__URL: postgresql+asyncpg://signal:signal@localhost:5432/signal_trader_migration
         run: uv run alembic upgrade head
+
+      - name: Test
+        run: uv run pytest --cov --cov-report=term-missing
 
   miniapp:
     runs-on: ubuntu-latest
