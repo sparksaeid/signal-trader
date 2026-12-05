@@ -46,11 +46,11 @@ jobs:
       - name: Type-check
         run: uv run mypy src
 
-      - name: Test
-        run: uv run pytest --cov --cov-report=term-missing
-
       - name: Migration from empty
         run: uv run alembic upgrade head
+
+      - name: Test
+        run: uv run pytest --cov --cov-report=term-missing
 
   miniapp:
     runs-on: ubuntu-latest
