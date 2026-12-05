@@ -53,6 +53,33 @@ help. This file is the audit and delivery list for that work.
 - [ ] T910 Document the parity matrix in `specs/001-platform-v1/contracts/` and
   update `verification.md` with the evidence.
 
+## Live findings, 2026-12-05
+
+The first live MT5 session exposed these concrete gaps. They are the first
+things to fix, ahead of the broader audit.
+
+- [ ] T911 **Adoption loses protection.** An orphan position was adopted as a
+  new trade with `sl_price=NULL` and `sl_confirmed=false`, although the venue
+  held `SL 1.082 / TP 1.085`. Copy the venue's SL/TP into the adopted trade and
+  match it to the existing position ticket, or adopt by ticket rather than by
+  `(symbol, side)`.
+- [ ] T912 **A close is not the end of the position.** Trade 18 was closed as
+  `reconciled` while its venue position (ticket 47488871) was still open. A
+  close must be confirmed by a fill/deal or by the position disappearing; an
+  empty position snapshot is not proof when the heartbeat is stale.
+- [ ] T913 **Pending orders after hours.** MT5 rejects a pending entry with
+  `10018 Market closed`; the executor records a `failed` trade. Distinguish
+  "venue closed, retry at open" from a real rejection, and do not lose the
+  signal.
+- [ ] T914 **Ping command volume.** The 3-second mark poll writes one
+  `mt5_command` row per price request (11,906 rows in a few hours). Add a
+  retention window for completed pings, or keep pings out of the command table.
+- [ ] T915 **Close while closed.** `10018 Market closed` on a close is expected;
+  the trade must stay open with its venue protection, not be marked failed.
+- [ ] T916 **Order type naming.** A buy entry above the market became
+  `stop_market`; a buy limit below the market should stay `limit`. Verify the
+  planner's `entry_type` mapping for both sides and both sides of the market.
+
 ## References
 
 - SMART and MT SIGNAL TRADER: behavioural reference only. Do not copy code that

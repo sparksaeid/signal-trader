@@ -67,7 +67,9 @@
       long 0.01 at 1.08414, SL 1.08330, TP 1.08650, `sl_confirmed=true`; the
       agent and terminal were restarted, the link returned to connected and the
       position with its SL/TP survived; it then closed manually and the
-      reconciler agreed. A pending entry is the remaining half.*
+      reconciler agreed. A pending entry was attempted on 2026-12-05 but the
+      venue returned `10018 Market closed`; retry when the week opens. One open
+      0.01 EURUSD position remains protected at the venue over the weekend.*
 - [ ] A suspended subscription cannot open a new trade, but an existing stop
       remains live and the position can be closed.
 - [x] An admin grant/extension is visible in the user's Mini App without a
