@@ -613,6 +613,23 @@ class TestTheSignalsFeed:
         assert card["reject_reason"] == "no_entry"
         assert card["outcomes"] == []
 
+    async def test_a_signal_from_a_disabled_channel_still_names_it(
+        self, app, factory, auth, session, signal, channel
+    ) -> None:
+        """The channel list is not a permission list.
+
+        A channel is disabled while its rules are edited, and its signals remain
+        in the feed. The title lookup used only enabled channels, so every card
+        from it said ``?`` -- which is the report that opened this test.
+        """
+        channel.is_enabled = False
+        await session.flush()
+
+        async with client(app, factory) as http:
+            card = (await http.get("/api/v1/signals", headers=auth)).json()["items"][0]
+
+        assert card["channel_title"] == "سیگنال های تستی"
+
     async def test_an_empty_feed_is_an_empty_page_not_an_error(self, app, factory, auth) -> None:
         async with client(app, factory) as http:
             resp = await http.get("/api/v1/signals", headers=auth)
