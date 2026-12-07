@@ -79,6 +79,19 @@ things to fix, ahead of the broader audit.
 - [ ] T916 **Order type naming.** A buy entry above the market became
   `stop_market`; a buy limit below the market should stay `limit`. Verify the
   planner's `entry_type` mapping for both sides and both sides of the market.
+- [x] T917 **Pending acknowledgment.** A LIMIT/STOP entry was acknowledged as a
+  fill, so the trade waited for a position the venue had not created. The adapter
+  now returns OPEN with zero filled for pending requests, and a unit test pins it.
+- [ ] T918 **Cancel cannot verify an MT5 order.** `Closer._settled_meanwhile`
+  asks `adapter.fetch_order` first; MT5 does not implement it, so the API cancel
+  returns "the venue would not cancel it" and leaves the order resting. Expose
+  pending orders through the bridge (`sync_account` or an order-status command)
+  and implement `fetch_order`/`find_order_by_client_id` against the terminal.
+- [ ] T919 **Entry-only channel formats.** `#Buy 3717` / `#Sell 3820` with no
+  symbol or stop are rejected as `no_side`/incomplete and never reach the feed
+  under the old default. Add channel parser hints (symbol, default stop, entry
+  numbers) or a clear rejection message, and keep the new Signals/Rejected/All
+  feed switch so the owner can see what arrived.
 
 ## References
 

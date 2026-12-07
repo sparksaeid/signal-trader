@@ -59,10 +59,11 @@
     "Hosted MT5 market acceptance on Aron demo 300165: EURUSD long 0.01 filled at 1.08414 with SL 1.08330/TP 1.08650 confirmed at the venue; the position and its protection survived an agent/terminal restart, then closed manually and reconciled",
     "MT5 order-path fixes found by the live test: the terminal's AutoTrading was enabled, the bridge accepts the worker's nested result, canonical symbols map to the broker's suffixed names, and a close uses its own deal id",
     "Tenant listener startup: a Telegram session connected after the tenant runtime was admitted now starts its listener, so a non-owner account sees its dialogs (Hamid's account returned 217 channels through /dialogs)",
-    "v1.0.1 published: private GitHub repository sparksaeid/signal-trader, releases v1.0.0 and v1.0.1, CI run 47511410771 passed backend/miniapp/docker, and the VPS synced to f363391 with /health/ready 200"
+    "v1.0.1 published: private GitHub repository sparksaeid/signal-trader, releases v1.0.0 and v1.0.1, CI run 47511410771 passed backend/miniapp/docker, and the VPS synced to f363391 with /health/ready 200",
+    "Pending MT5 entries and the signal feed: a LIMIT/STOP entry is acknowledged OPEN with zero filled, the signal tab has Signals/Rejected/All, and a resting EURUSD limit was placed and cancelled on the demo account (PR #3, deployed at 96a0523)"
   ],
   "in_progress": [
-    "Manual acceptance: a pending MT5 entry with SL/TP; the 2026-12-05 attempt hit `10018 Market closed`, retry at the week open",
+    "Manual acceptance: the Mini App cancel path for a resting MT5 entry (the venue-side cancel is evidenced; T918 blocks the API path)",
     "Mini App UI review: add-account, channel-add and Telegram-connect flows still need a live pass",
     "Broker/exchange parity audit: reconciliation by venue ticket, close deals, fills, notifications, reports and streams must work for MT5 as well as BingX (tasks/09-broker-parity.md)"
   ],

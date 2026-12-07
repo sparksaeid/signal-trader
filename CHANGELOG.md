@@ -4,6 +4,20 @@ All notable changes are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- The signals tab can switch between accepted signals, rejected/incomplete
+  messages and the full feed, so a channel post that the parser refused is
+  visible with its reason instead of disappearing.
+
+### Fixed
+
+- A LIMIT/STOP MT5 entry was acknowledged as a fill, so the trade waited for a
+  position the venue had not created and the reconciler closed it. The adapter
+  now returns OPEN with zero filled for pending requests.
+
 ## [1.0.1] - 2026-12-05
 
 ### Fixed
