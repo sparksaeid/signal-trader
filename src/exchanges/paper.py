@@ -476,7 +476,7 @@ class PaperExchangeAdapter:
         return (exit_price - position.entry_price) * amount * spec.contract_size * direction
 
     async def fetch_positions(
-        self, symbols: Sequence[str] | None = None
+        self, symbols: Sequence[str] | None = None, *, fresh: bool = False
     ) -> Sequence[PositionSnapshot]:
         wanted = set(symbols) if symbols else None
         snapshots: list[PositionSnapshot] = []

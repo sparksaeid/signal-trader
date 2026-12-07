@@ -9,15 +9,14 @@ decides this: a LIMIT/STOP request returns OPEN with zero filled.
 from __future__ import annotations
 
 from decimal import Decimal
+from types import SimpleNamespace
 
 import pytest
 
 from src.domain.enums import InstrumentKind, OrderSide, OrderStatus, OrderType
 from src.exchanges.models import SymbolSpec
-from src.exchanges.mt5 import Mt5Adapter
+from src.exchanges.mt5 import Mt5Adapter, _order_snapshot, _position_snapshot
 from src.exchanges.port import EntryRequest, StopSpec
-
-pytestmark = pytest.mark.asyncio
 
 
 def _spec() -> SymbolSpec:
@@ -38,6 +37,7 @@ def _spec() -> SymbolSpec:
     )
 
 
+@pytest.mark.asyncio
 async def test_a_limit_entry_stays_open_until_the_venue_fills_it() -> None:
     adapter = object.__new__(Mt5Adapter)
     adapter._specs = {"EURUSD": _spec()}
@@ -70,3 +70,68 @@ async def test_a_limit_entry_stays_open_until_the_venue_fills_it() -> None:
     assert ack.filled == Decimal("0")
     assert ack.exchange_order_id == "123"
     assert ack.average is None
+
+
+@pytest.mark.asyncio
+async def test_fetch_order_reads_a_resting_order_from_sync_account() -> None:
+    adapter = object.__new__(Mt5Adapter)
+    adapter._specs = {"EURUSD": _spec()}
+    adapter._settings = SimpleNamespace(mt5_command_timeout_seconds=30)
+
+    async def fake_command(kind: str, payload: dict, **_kwargs: object):
+        assert kind == "sync_account"
+        return "ok", {
+            "orders": [
+                {
+                    "ticket": 123,
+                    "symbol": "EURUSD.",
+                    "type": "BUY",
+                    "order_type": "LIMIT",
+                    "volume": "0.01",
+                    "price_open": "1.07",
+                }
+            ],
+            "positions": [],
+        }
+
+    adapter._command = fake_command  # type: ignore[method-assign]
+    snapshot = await adapter.fetch_order(
+        "EURUSD", client_order_id="sst-1-entry-1", exchange_order_id="123"
+    )
+
+    assert snapshot.status is OrderStatus.OPEN
+    assert snapshot.filled == Decimal("0")
+    assert snapshot.price == Decimal("1.07")
+
+
+def test_a_resting_order_snapshot_is_open_with_zero_filled() -> None:
+    snapshot = _order_snapshot(
+        {
+            "ticket": 123,
+            "symbol": "EURUSD.",
+            "type": "BUY",
+            "order_type": "LIMIT",
+            "volume": "0.01",
+            "price_open": "1.07",
+        },
+        client_order_id="sst-1-entry-1",
+    )
+    assert snapshot.status is OrderStatus.OPEN
+    assert snapshot.filled == Decimal("0")
+    assert snapshot.symbol == "EURUSD"
+
+
+def test_a_filled_order_snapshot_is_a_position_with_its_volume() -> None:
+    snapshot = _position_snapshot(
+        {
+            "ticket": 123,
+            "symbol": "EURUSD.",
+            "type": "BUY",
+            "volume": "0.01",
+            "price_open": "1.08",
+        },
+        client_order_id="sst-1-entry-1",
+    )
+    assert snapshot.status is OrderStatus.FILLED
+    assert snapshot.filled == Decimal("0.01")
+    assert snapshot.average == Decimal("1.08")

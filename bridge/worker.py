@@ -148,9 +148,18 @@ def _initialize(config: dict) -> None:
         if ok:
             mt5.shutdown()
         ok = (
-            mt5.initialize(terminal, login=login, password=config["password"], server=server, portable=True, timeout=60_000)
+            mt5.initialize(
+                terminal,
+                login=login,
+                password=config["password"],
+                server=server,
+                portable=True,
+                timeout=60_000,
+            )
             if terminal
-            else mt5.initialize(login=login, password=config["password"], server=server, timeout=60_000)
+            else mt5.initialize(
+                login=login, password=config["password"], server=server, timeout=60_000
+            )
         )
         if not ok:
             raise SystemExit(f"mt5.initialize failed: {mt5.last_error()}")
@@ -219,7 +228,12 @@ def execute(command: dict) -> dict:
 
     if kind == "sync_account":
         account = mt5.account_info()
-        return {"status": "OK", "account": _account(account)}
+        return {
+            "status": "OK",
+            "account": _account(account),
+            "orders": _orders(),
+            "positions": _positions(),
+        }
 
     if kind == "sync_symbols":
         return {"status": "OK", "symbols": _symbols()}
@@ -384,9 +398,7 @@ def _account(account: Any) -> dict:
 
 def _symbols() -> list[dict]:
     wanted = {
-        name.strip().upper()
-        for name in os.environ.get("ST_SYMBOLS", "").split(",")
-        if name.strip()
+        name.strip().upper() for name in os.environ.get("ST_SYMBOLS", "").split(",") if name.strip()
     }
     out: list[dict] = []
     for info in mt5.symbols_get() or ():
@@ -424,6 +436,44 @@ def _positions() -> list[dict]:
                 "tp": str(item.tp),
                 "profit": str(item.profit),
                 "magic": int(item.magic or 0),
+                "comment": item.comment,
+            }
+        )
+    return out
+
+
+def _orders() -> list[dict]:
+    """Resting orders, for the core's cancel/verify path.
+
+    A pending order's ticket is not a position ticket; the closer has to see it
+    before it can safely cancel it. The result is also what makes
+    ``fetch_order`` truthful for MT5 instead of "not tracked".
+    """
+    buy_types = {
+        mt5.ORDER_TYPE_BUY_LIMIT,
+        mt5.ORDER_TYPE_BUY_STOP,
+        mt5.ORDER_TYPE_BUY_STOP_LIMIT,
+    }
+    out: list[dict] = []
+    for item in mt5.orders_get() or ():
+        side = "BUY" if item.type in buy_types else "SELL"
+        if item.type in (mt5.ORDER_TYPE_BUY_LIMIT, mt5.ORDER_TYPE_SELL_LIMIT):
+            order_type = "LIMIT"
+        elif item.type in (mt5.ORDER_TYPE_BUY_STOP, mt5.ORDER_TYPE_SELL_STOP):
+            order_type = "STOP"
+        else:
+            order_type = "STOP_LIMIT"
+        out.append(
+            {
+                "ticket": int(item.ticket),
+                "symbol": item.symbol,
+                "type": side,
+                "order_type": order_type,
+                "volume": str(item.volume_current),
+                "price_open": str(item.price_open),
+                "sl": str(item.sl),
+                "tp": str(item.tp),
+                "state": int(item.state),
                 "comment": item.comment,
             }
         )

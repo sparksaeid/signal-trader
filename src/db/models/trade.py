@@ -79,6 +79,7 @@ class Trade(Base, IdMixin, OwnerScopedMixin, TimestampMixin):
         ),
         Index("ix_trade_owner_id_status", "owner_id", "status"),
         Index("ix_trade_exchange_account_id_status", "exchange_account_id", "status"),
+        Index("ix_trade_exchange_position", "exchange_account_id", "exchange_position_id"),
         Index("ix_trade_channel_id_created_at", "channel_id", "created_at"),
         Index("ix_trade_closed_at", "closed_at"),
         # The reconciler's work queue: trades that hold a position but have no
@@ -127,6 +128,10 @@ class Trade(Base, IdMixin, OwnerScopedMixin, TimestampMixin):
     symbol: Mapped[str] = mapped_column(Symbol, nullable=False)
     #: The venue's own spelling, kept for logs and support questions.
     exchange_symbol: Mapped[str | None] = mapped_column(Symbol)
+    #: The venue's position/entry ticket, when it has one. The reconciler uses
+    #: it to tell two parallel positions in one slot apart; legacy rows and
+    #: venues without tickets fall back to `(symbol, side)`.
+    exchange_position_id: Mapped[str | None] = mapped_column(String(64))
     side: Mapped[Side] = mapped_column(enum_column(Side, name="trade_side"), nullable=False)
     mode: Mapped[TradeMode] = mapped_column(
         enum_column(TradeMode, name="trade_mode"),
