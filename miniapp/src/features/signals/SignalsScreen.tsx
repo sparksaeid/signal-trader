@@ -33,6 +33,7 @@ import { Badge, Chip } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Money, Num, Signed } from '@/components/ui/Num'
 import { PullToRefresh } from '@/components/ui/PullToRefresh'
+import { Segment } from '@/components/ui/Segment'
 import { Sheet } from '@/components/ui/Sheet'
 import { EmptyState, ErrorState, FlowArt } from '@/components/ui/States'
 import { Card, Row, Screen, Section } from '@/components/ui/Surface'
@@ -92,7 +93,8 @@ export function SignalsScreen() {
   const c = useCopy()
   const refresh = useRefreshAll()
   const retry = useExecuteSignal()
-  const { data, isLoading, isError, error, refetch } = useSignals()
+  const [kind, setKind] = useState<'signals' | 'incomplete' | 'all'>('signals')
+  const { data, isLoading, isError, error, refetch } = useSignals(kind)
   const SIGNALS = useMemo(() => adaptSignals(data?.items ?? []), [data])
   // The words for a deny code come from the server, in both languages, because
   // the vocabulary lives in Python and a copy in TypeScript is how the two come
@@ -201,6 +203,18 @@ export function SignalsScreen() {
       }}
     >
       <Screen>
+        <Section className="pb-2">
+          <Segment
+            options={[
+              { value: 'signals', label: c.t('signals.kind.signals') },
+              { value: 'incomplete', label: c.t('signals.kind.incomplete') },
+              { value: 'all', label: c.t('signals.kind.all') },
+            ]}
+            value={kind}
+            onChange={setKind}
+          />
+        </Section>
+
         {/* -- the diagnosis ---------------------------------------------- */}
         <Section className="pb-3">
           <Card className="p-4">

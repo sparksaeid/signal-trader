@@ -290,6 +290,11 @@
     "entryRung": "پله {{n}}"
   },
   "signals": {
+    "kind": {
+      "signals": "سیگنال‌ها",
+      "incomplete": "ردشده / ناقص",
+      "all": "همه"
+    },
     "ago": {
       "minutes": "{{n}} دقیقه پیش",
       "hours": "{{n}} ساعت پیش",

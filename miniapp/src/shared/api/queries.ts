@@ -131,10 +131,14 @@ export function useSignal(id: number | null) {
   })
 }
 
-export function useSignals() {
+export type SignalFeedKind = 'signals' | 'incomplete' | 'all'
+
+export function useSignals(kind: SignalFeedKind = 'signals') {
   return useQuery({
-    queryKey: keys.signals,
-    queryFn: () => api<Page<SignalSummary>>('/api/v1/signals'),
+    // The default key stays exactly `keys.signals`, so cached pages and the
+    // existing fixtures keep working; the other feeds are separate entries.
+    queryKey: kind === 'signals' ? keys.signals : [...keys.signals, kind],
+    queryFn: () => api<Page<SignalSummary>>(`/api/v1/signals?kind=${kind}`),
     staleTime: 10_000,
   })
 }
