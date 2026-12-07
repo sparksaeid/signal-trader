@@ -80,6 +80,10 @@ class DenyCode(StrEnum):
 
     # -- sizing ------------------------------------------------------------
     NO_ENTRIES = "no_entries"
+    #: A market entry whose venue would not name a live price. Distinct from
+    #: NO_ENTRIES: the signal may carry a written entry, but a market order
+    #: cannot be sized against a zero quote.
+    NO_MARKET_PRICE = "no_market_price"
     INVALID_STOP = "invalid_stop"
     STOP_TOO_WIDE = "stop_too_wide"
     STOP_TOO_TIGHT = "stop_too_tight"
@@ -230,6 +234,10 @@ LABELS: dict[DenyCode, dict[Language, str]] = {
     DenyCode.NO_ENTRIES: {
         Language.FA: "سیگنال هیچ قیمت ورودی ندارد",
         Language.EN: "The signal carries no entry price",
+    },
+    DenyCode.NO_MARKET_PRICE: {
+        Language.FA: "قیمت لحظه‌ای از بروکر نرسید",
+        Language.EN: "The broker did not return a live price",
     },
     DenyCode.INVALID_STOP: {
         Language.FA: "حد ضرر نامعتبر است (در سمت اشتباه یا برابر ورود)",

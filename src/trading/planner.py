@@ -263,7 +263,9 @@ def _market_entry(signal: SignalIntent, market: Market, reference_price: Decimal
     has been taken without us.
     """
     if reference_price <= ZERO:
-        raise TradeDeniedError(DenyCode.NO_ENTRIES)
+        # The signal may still carry a written entry; this is the venue's
+        # failure to quote, and saying "no entry price" would be a lie.
+        raise TradeDeniedError(DenyCode.NO_MARKET_PRICE)
     long = signal.side is Side.LONG
     market_price = f"{reference_price.normalize():f}"
 

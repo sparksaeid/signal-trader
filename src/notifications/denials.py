@@ -177,6 +177,14 @@ def _no_entries(d: Mapping[str, Any], lang: Language) -> str | None:
     )
 
 
+def _no_market_price(d: Mapping[str, Any], lang: Language) -> str | None:
+    return (
+        "بروکر برای این نماد قیمت لحظه‌ای برنگرداند، پس ورود با قیمت بازار قابل محاسبه نبود. ورود با قیمت نوشته‌شده در سیگنال هنوز ممکن است."
+        if lang is Language.FA
+        else "The broker returned no live price for this symbol, so a market entry could not be sized. An entry at the price written in the signal is still possible."
+    )
+
+
 EXPLAIN: dict[DenyCode, Explainer] = {
     DenyCode.RISK_EXCEEDED: _risk_exceeded,
     DenyCode.PRICE_MOVED: _price_moved,
@@ -186,6 +194,7 @@ EXPLAIN: dict[DenyCode, Explainer] = {
     DenyCode.ACCOUNT_UNHEALTHY: _unhealthy,
     DenyCode.UNKNOWN_SYMBOL: _unknown_symbol,
     DenyCode.NO_ENTRIES: _no_entries,
+    DenyCode.NO_MARKET_PRICE: _no_market_price,
     DenyCode.MAX_OPEN_POSITIONS: _counted(
         "{used} پوزیشن باز است و «سقف پوزیشن باز» {cap} است.",
         "{used} positions are open; the cap is {cap}.",
