@@ -480,3 +480,16 @@ class TestAMarketEntry:
 
         assert result.denial is not None
         assert result.denial.code is DenyCode.NO_ENTRIES
+
+    def test_a_zero_live_price_is_not_a_missing_entry(self) -> None:
+        """The signal wrote an entry; the venue failed to quote.
+
+        On 2026-12-07 the gold signal ``SELL NOW Entry 3788`` was denied as
+        "no entry price" because the broker's first tick for a just-selected
+        symbol is ``(0, 0, 0)``. The two facts need two codes: one sends the
+        owner to the channel, the other to the bridge.
+        """
+        result = plan(signal(market_entry=True), reference_price=ZERO)
+
+        assert result.denial is not None
+        assert result.denial.code is DenyCode.NO_MARKET_PRICE

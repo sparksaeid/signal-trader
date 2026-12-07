@@ -8,14 +8,22 @@ decides this: a LIMIT/STOP request returns OPEN with zero filled.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
 
 from src.domain.enums import InstrumentKind, OrderSide, OrderStatus, OrderType
+from src.exchanges.errors import ExchangeUnavailableError
 from src.exchanges.models import SymbolSpec
-from src.exchanges.mt5 import Mt5Adapter, _order_snapshot, _position_snapshot
+from src.exchanges.mt5 import (
+    Mt5Adapter,
+    _order_snapshot,
+    _position_snapshot,
+    _resolve_symbol,
+    _symbol_candidates,
+)
 from src.exchanges.port import EntryRequest, StopSpec
 
 
@@ -135,3 +143,43 @@ def test_a_filled_order_snapshot_is_a_position_with_its_volume() -> None:
     assert snapshot.status is OrderStatus.FILLED
     assert snapshot.filled == Decimal("0.01")
     assert snapshot.average == Decimal("1.08")
+
+
+def test_a_usdt_quote_prefers_the_brokers_usd_symbol() -> None:
+    """Aron lists both XAUUSD. and XAUUSDT.; only the first has a gold feed.
+
+    The canonical signal is ccxt's ``XAU/USDT:USDT``. Trying the cleaned exact
+    form first picked the synthetic, whose first tick is zero, and a market
+    entry then denied as "no entry price" on 2026-12-07.
+    """
+    assert _symbol_candidates("XAU/USDT:USDT")[:2] == ("XAUUSD", "XAUUSDT")
+
+    metal = replace(
+        _spec(),
+        symbol="XAUUSD",
+        exchange_symbol="XAUUSD.",
+        base="XAU",
+        quote="USD",
+        instrument_kind=InstrumentKind.METAL,
+        pip_size=Decimal("0.01"),
+    )
+    synthetic = replace(metal, symbol="XAUUSDT", exchange_symbol="XAUUSDT.")
+    specs = {"XAUUSD": metal, "XAUUSDT": synthetic}
+    assert _resolve_symbol(specs, "XAU/USDT:USDT") == "XAUUSD"
+
+
+@pytest.mark.asyncio
+async def test_a_zero_price_is_not_a_market_price() -> None:
+    """A just-selected symbol answers (0, 0, 0) before its feed starts."""
+    adapter = object.__new__(Mt5Adapter)
+    adapter._specs = {"EURUSD": _spec()}
+    adapter._settings = SimpleNamespace(mt5_command_timeout_seconds=30)
+
+    async def fake_command(kind: str, payload: dict, **_kwargs: object):
+        assert kind == "ping"
+        return "ok", {"price": "0.0"}
+
+    adapter._command = fake_command  # type: ignore[method-assign]
+
+    with pytest.raises(ExchangeUnavailableError, match="no positive price"):
+        await adapter.mark_price("EUR/USD:USDT")

@@ -8,6 +8,12 @@ All notable changes are recorded here. The format follows
 
 ### Fixed
 
+- A gold signal that wrote `Entry: 3788` was denied as "no entry price" while
+  the market was open. The MT5 worker read the first tick of a just-selected
+  symbol — `(0, 0, 0)` until its feed starts — as a real quote, and the broker
+  listed both `XAUUSD.` and `XAUUSDT.` so the canonical crypto spelling picked
+  the synthetic. The worker now waits for a positive tick, MT5 prefers the
+  broker's USD symbol, and a missing live price has its own denial reason.
 - A signal from a disabled channel showed `?` as its channel name. The title
   lookup listed only enabled channels, so every card from a channel that was
   temporarily switched off fell back to the placeholder. Signals from it are

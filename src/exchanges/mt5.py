@@ -187,7 +187,15 @@ class Mt5Adapter:
         value = result.get("price") or result.get("ask") or result.get("bid")
         if value is None:
             raise ExchangeUnavailableError("the bridge did not return a price")
-        return Decimal(str(value))
+        price = Decimal(str(value))
+        if price <= 0:
+            # A just-selected symbol answers (0, 0, 0) before its feed starts.
+            # Treating that as a price denied a gold signal as "no entry price"
+            # on 2026-12-07. Zero is not a quote.
+            raise ExchangeUnavailableError(
+                f"MT5 returned no positive price for {symbol} (got {value})"
+            )
+        return price
 
     # ------------------------------------------------------------------ account
 
@@ -610,21 +618,27 @@ def _symbol_candidates(symbol: str) -> tuple[str, ...]:
 
     Signals are canonicalised in ccxt's crypto vocabulary
     (``XAU/USD:USDT``), while MT5 reports the broker's own name
-    (``XAUUSD``). The canonical form is tried first, then base+quote -- the
-    name a retail broker actually uses -- then base+USD for pairs quoted in
-    something else, and finally the bare base for indices.
+    (``XAUUSD``). **A USDT quote is the crypto spelling of a USD instrument on
+    an MT5 broker**, so base+USD is tried before base+USDT: an Aron account
+    lists both ``XAUUSD.`` and ``XAUUSDT.``, and the first has the gold feed
+    while the second is a synthetic with no quote. Then base+quote, the bare
+    base for indices, and the cleaned canonical form last.
     """
     cleaned = _clean_symbol(symbol)
-    out = [cleaned]
+    out: list[str] = []
+    base = quote = ""
     if "/" in symbol:
         pair = symbol.split(":", 1)[0]
         base, _, quote = pair.partition("/")
         if base and quote:
-            out.append(_clean_symbol(base + quote))
-            if quote != "USD":
+            if quote in ("USDT", "USDC"):
                 out.append(_clean_symbol(base + "USD"))
-        if base:
-            out.append(_clean_symbol(base))
+            out.append(_clean_symbol(base + quote))
+    if not out:
+        out.append(cleaned)
+    if base:
+        out.append(_clean_symbol(base))
+    out.append(cleaned)
     return tuple(dict.fromkeys(name for name in out if name))
 
 

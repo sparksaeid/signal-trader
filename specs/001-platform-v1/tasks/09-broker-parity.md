@@ -95,6 +95,14 @@ things to fix, ahead of the broader audit.
   postures; an exchange account keeps the crypto postures. The executor forces
   `tp_count=1` for MT5 so a shared default profile cannot make the terminal
   hold a ladder it does not have.
+- [x] T921 **Gold denied as "no entry price".** On 2026-12-07 the
+  `XAUUSD - SELL NOW Entry 3788` signal (parsed 275, trade 30) was denied
+  `no_entries` although it wrote its entry. The MT5 worker read the first tick
+  of a just-selected symbol, `(0, 0, 0)`, as a price; the canonical crypto
+  spelling also resolved to `XAUUSDT.` instead of `XAUUSD.`. The worker now
+  retries for a positive tick, MT5 prefers base+USD over base+USDT, the adapter
+  refuses a zero price, and a missing live price has its own `no_market_price`
+  reason.
 
 ## References
 

@@ -198,6 +198,26 @@ def _symbol(symbol: str) -> Any:
     return info
 
 
+def _tick(symbol: str, *, attempts: int = 10, delay: float = 0.5) -> Any:
+    """A quote with a real price, not the zero a just-selected symbol returns.
+
+    ``symbol_select`` makes a symbol visible, but the first ``symbol_info_tick``
+    after it is often ``(0, 0, 0)`` until the terminal's subscription starts.
+    Reading that as a price is how a gold signal was denied as "no entry price"
+    at 15:19 on 2026-12-07: the tick existed, all three fields were zero, and
+    the planner refused the market entry. Wait for a positive quote; return
+    ``None`` if the venue never produces one.
+    """
+    if _symbol(symbol) is None:
+        return None
+    for _ in range(max(1, attempts)):
+        tick = mt5.symbol_info_tick(symbol)
+        if tick is not None and (tick.bid > 0 or tick.ask > 0 or tick.last > 0):
+            return tick
+        time.sleep(delay)
+    return None
+
+
 def _order_send(request: dict) -> Any:
     result = mt5.order_send(request)
     if _retcode(result) == 10030:
@@ -219,8 +239,7 @@ def execute(command: dict) -> dict:
     if kind == "ping":
         price = None
         for symbol in payload.get("symbols") or []:
-            info = _symbol(str(symbol))
-            tick = mt5.symbol_info_tick(str(symbol)) if info is not None else None
+            tick = _tick(str(symbol))
             if tick is not None:
                 price = str(tick.ask or tick.bid or tick.last)
                 break
@@ -252,7 +271,7 @@ def execute(command: dict) -> dict:
 def _open(payload: dict) -> dict:
     symbol = str(payload["symbol"])
     info = _symbol(symbol)
-    tick = mt5.symbol_info_tick(symbol)
+    tick = _tick(symbol)
     if info is None or tick is None:
         return {"status": "REJECTED", "message": "symbol_or_tick_unavailable"}
     side = str(payload["side"]).upper()
@@ -342,7 +361,7 @@ def _close(payload: dict) -> dict:
         return {"status": "REJECTED", "message": "position_not_found", "ticket": ticket}
     position = positions[0]
     info = _symbol(position.symbol)
-    tick = mt5.symbol_info_tick(position.symbol)
+    tick = _tick(position.symbol)
     if info is None or tick is None:
         return {"status": "REJECTED", "message": "symbol_or_tick_unavailable"}
     volume = float(payload.get("volume") or 0) or float(position.volume)
