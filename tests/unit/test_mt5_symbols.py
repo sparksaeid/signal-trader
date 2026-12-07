@@ -83,5 +83,12 @@ def test_an_unknown_symbol_is_refused_with_every_candidate() -> None:
         _resolve_symbol(SPECS, "GBP/JPY:USDT")
 
 
-def test_candidates_keep_the_canonical_form_first() -> None:
-    assert _symbol_candidates("XAU/USD:USDT")[:2] == ("XAUUSDUSDT", "XAUUSD")
+def test_candidates_prefer_the_brokers_usd_name() -> None:
+    """Aron lists XAUUSD. and XAUUSDT.; the gold feed is on the USD pair.
+
+    The canonical string is ccxt's crypto spelling, not the broker's. Trying
+    the cleaned exact form first picked the synthetic, whose first tick is
+    zero, and a market entry was denied as "no entry price" on 2026-12-07.
+    """
+    assert _symbol_candidates("XAU/USD:USDT")[:2] == ("XAUUSD", "XAU")
+    assert _symbol_candidates("XAU/USDT:USDT")[:2] == ("XAUUSD", "XAUUSDT")
