@@ -32,6 +32,12 @@ import { SettingsScreen } from '@/features/settings/SettingsScreen'
 import { GATES } from '@/features/settings/gates'
 import { MAX_TARGETS, MIN_SHARE } from '@/features/settings/shares'
 
+// The sheet renders the whole profile, the ladder and the trailing editor on
+// every test. Under the full suite's parallel load on Windows, an interactive
+// save routinely takes longer than Vitest's five-second default; the assertions
+// are unchanged, only the clock is.
+vi.setConfig({ testTimeout: 20_000 })
+
 function draw(overrides: Parameters<typeof drawScreen>[1] = {}) {
   // Through the real adapters with the server's answers cached: these tests are
   // about whether a rule offers a control, not about `fetch`.
@@ -381,7 +387,7 @@ describe('saving the gates', () => {
     // The server's own sentence, which names the rule it refused.
     expect(await screen.findByText(/خطای قانون/)).toBeInTheDocument()
     expect(screen.queryByText(/ذخیره شد/), 'a refused save must not report success').toBeNull()
-  }, 20_000)
+  })
 })
 
 describe('the trailing-stop rules', () => {
@@ -546,7 +552,7 @@ describe('saving the target shares', () => {
 
     expect(await screen.findByText(/خطای قانون/)).toBeInTheDocument()
     expect(screen.queryByText(/سهم اهداف ذخیره شد/)).toBeNull()
-  }, 20_000)
+  })
 
   it('offers no more rungs than the database will accept', async () => {
     // `tp_count BETWEEN 1 AND 5`. The control allowed six while it saved
