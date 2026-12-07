@@ -6,6 +6,13 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A signal from a disabled channel showed `?` as its channel name. The title
+  lookup listed only enabled channels, so every card from a channel that was
+  temporarily switched off fell back to the placeholder. Signals from it are
+  still in the feed; naming the channel does not enable it.
+
 ## [1.1.0] - 2026-12-07
 
 ### Added

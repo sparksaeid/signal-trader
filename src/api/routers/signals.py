@@ -38,7 +38,16 @@ router = APIRouter(prefix="/signals", tags=["signals"])
 
 
 async def _context(uow: UnitOfWork) -> dict[int, str]:
-    return {int(c.id): (c.title or f"#{int(c.id)}") for c in await uow.channels.list_enabled()}
+    """Every channel this tenant owns, disabled ones included.
+
+    **This used to list only enabled channels**, and a channel is routinely
+    disabled while its owner edits its rules. The signals from it stay in the
+    feed -- that is the point of the feed -- but the lookup missed and every
+    card fell back to ``"?"``: a screen that says "a signal from nowhere" for a
+    channel whose name is one row away. Naming a disabled channel is not a
+    permission to trade it; the routing and gates still decide that.
+    """
+    return {int(c.id): (c.title or f"#{int(c.id)}") for c in await uow.channels.list_all()}
 
 
 def _targets(rows: list[Any]) -> tuple[TargetOut, ...]:
