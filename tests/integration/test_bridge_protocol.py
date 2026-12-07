@@ -148,6 +148,10 @@ async def test_a_command_is_polled_executed_and_settled_once(
             # schema rejected it, which is exactly how a filled entry became a
             # cancelled trade with no position and no result.
             "result": {"retcode": 10009, "order": 55, "comment": "done"},
+            # `sync_account` also carries the live orders/positions.
+            "account": {"balance": "10000"},
+            "orders": [{"ticket": 55, "symbol": "EURUSD."}],
+            "positions": [],
         }
         first = await http.post("/api/v1/bridge/v1/results", json=result, headers=headers)
         assert first.status_code == 200, first.text
@@ -162,6 +166,7 @@ async def test_a_command_is_polled_executed_and_settled_once(
         assert row.result is not None
         assert row.result["ticket"] == 55
         assert row.result["result"]["retcode"] == 10009
+        assert row.result["orders"][0]["ticket"] == 55
 
 
 async def test_an_expired_command_is_not_delivered(

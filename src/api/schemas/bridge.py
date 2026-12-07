@@ -70,6 +70,11 @@ class BridgeResultIn(ApiRequest):
     #: had executed at the venue, the core never heard, and the trade timed
     #: out as cancelled.
     result: dict[str, Any] | None = None
+    #: `sync_account` carries the broker's live orders and positions so the
+    #: closer can verify a resting order before cancelling it.
+    account: dict[str, Any] | None = None
+    orders: list[dict[str, Any]] | None = None
+    positions: list[dict[str, Any]] | None = None
 
 
 class BridgeHeartbeatIn(ApiRequest):
