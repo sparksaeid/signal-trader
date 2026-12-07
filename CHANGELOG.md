@@ -6,6 +6,8 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-07
+
 ### Added
 
 - The signals tab can switch between accepted signals, rejected/incomplete
@@ -22,6 +24,12 @@ All notable changes are recorded here. The format follows
 - A LIMIT/STOP MT5 entry was acknowledged as a fill, so the trade waited for a
   position the venue had not created and the reconciler closed it. The adapter
   now returns OPEN with zero filled for pending requests.
+- MT5 reconciliation matches a trade by its venue position ticket, keeps the
+  venue's SL/TP on an adopted position, and asks the terminal for a fresh
+  position list before closing a trade it cannot see.
+- The Mini App cancel path verifies a resting MT5 order through `sync_account`
+  before cancelling it, and the bridge result schema accepts the orders and
+  positions that answer carries.
 
 ## [1.0.1] - 2026-12-05
 

@@ -29,6 +29,13 @@ def _client(app) -> httpx.AsyncClient:
     return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
 
 
+def test_the_openapi_version_is_the_package_version(app) -> None:
+    """The document said 1.0.0 through two releases because it was typed twice."""
+    from src import __version__
+
+    assert app.version == __version__
+
+
 async def test_health_is_ok(app) -> None:
     async with _client(app) as client:
         resp = await client.get("/health")
