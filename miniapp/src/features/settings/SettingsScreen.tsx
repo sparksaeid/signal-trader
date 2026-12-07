@@ -56,6 +56,7 @@ import { type AdaptedAccount, adaptAccounts, adaptChannels } from '@/features/se
 import {
   GATES,
   type GateValue,
+  type GateVenue,
   editsFromTemplate,
   gatesFrom,
   hasChanges,
@@ -859,8 +860,21 @@ function GatesSheet({
   const { data: templateList } = useRiskTemplates()
   const { data: accountRows } = useAccounts()
   const save = useUpdateRiskProfile()
-  const templates = templateList?.templates ?? []
   const routing = useRoutingTarget(channelId)
+  const venue: GateVenue = useMemo(() => {
+    const account = accountRows?.find((row) => row.account_id === routing.accountId)
+    return account?.exchange === 'mt5' ? 'mt5' : 'crypto'
+  }, [accountRows, routing.accountId])
+  // The two sets are not interchangeable: a three-rung ladder and 25x are a
+  // crypto posture, and applying them to a broker account would set a ladder
+  // the terminal cannot hold and a leverage the account may not offer.
+  const templates = useMemo(
+    () =>
+      (templateList?.templates ?? []).filter((row) =>
+        venue === 'mt5' ? row.venue === 'mt5' : row.venue !== 'mt5',
+      ),
+    [templateList, venue],
+  )
 
   const profile = profileId
     ? profiles?.find((row) => row.profile_id === profileId)
@@ -880,7 +894,7 @@ function GatesSheet({
       // value the control calls impossible. Clamped visibly, at the moment the
       // mode changes, rather than silently at save.
       if (key === 'riskMode' && profile) {
-        const shape = riskValueShape(String(value))
+        const shape = riskValueShape(String(value), venue)
         const current_ = Number(next.riskPerTrade ?? profile.risk_value)
         const clamped = Math.min(Math.max(current_, shape.min ?? 0), shape.max ?? current_)
         if (clamped !== current_) next.riskPerTrade = clamped
@@ -888,7 +902,7 @@ function GatesSheet({
       return next
     })
 
-  const rows = gatesFrom(profile, edited)
+  const rows = gatesFrom(profile, edited, venue)
   // The ladder, reported up by `TargetShares`. `null` means nothing sendable --
   // unchanged, or mid-drag and not summing to 100.
   const [ladder, setLadder] = useState<number[] | null>(null)
@@ -975,6 +989,12 @@ function GatesSheet({
     >
       <div className="space-y-4">
         <p className="text-fg-dim text-xs leading-relaxed">{c.t('settings.gates.intro')}</p>
+
+        {venue === 'mt5' && (
+          <p className="bg-surface-2 text-fg-dim rounded-md px-3 py-2.5 text-2xs leading-relaxed">
+            {c.t('settings.gates.venue.mt5')}
+          </p>
+        )}
 
         {profile && templates.length > 0 && (
           <div>
@@ -1186,13 +1206,13 @@ function GatesSheet({
             sheet of its own reached from a row on the settings screen, which
             meant a channel given "its own settings" got its own eleven gates
             and went on sharing everybody else's ladder. */}
-        <TargetShares open={open} profileId={profileId} onChange={setLadder} />
+        {venue !== 'mt5' && <TargetShares open={open} profileId={profileId} onChange={setLadder} />}
 
         {profile && (
           <TrailingRules
             open={open}
             profile={profile}
-            targets={ladder?.length ?? profile.tp_count}
+            targets={venue === 'mt5' ? 1 : (ladder?.length ?? profile.tp_count)}
             onChange={setTrail}
           />
         )}

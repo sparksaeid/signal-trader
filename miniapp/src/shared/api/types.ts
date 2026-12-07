@@ -503,6 +503,8 @@ export interface RiskTemplate {
   en: string
   fa_note: string
   en_note: string
+  /** Which account family the numbers are for; the sheet shows one set. */
+  venue: 'crypto_perp' | 'mt5'
   gates: Record<string, string | number>
 }
 

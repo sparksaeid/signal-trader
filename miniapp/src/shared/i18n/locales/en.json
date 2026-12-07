@@ -548,7 +548,8 @@
       "dailyLoss": {
         "hint": "When today's loss reaches this, no new trades open until tomorrow. Zero means no cap.",
         "label": "Daily loss cap",
-        "value": "{{n}} USDT"
+        "value": "{{n}} USDT",
+        "valueBroker": "{{n}} USD"
       },
       "dailyStops": {
         "hint": "After this many stop-outs in one day, no new trades open. The day is yours, in your timezone.",
@@ -587,6 +588,7 @@
       "notionalCap": {
         "label": "Total notional cap",
         "value": "{{n}} USDT",
+        "valueBroker": "{{n}} USD",
         "hint": "Across all accounts, not per account. Zero means no cap."
       },
       "range": "{{min}} to {{max}}",
@@ -597,10 +599,13 @@
       "riskPerTrade": {
         "hint": "Roughly what is lost if the stop is hit. The unit follows the risk mode above.",
         "label": "Risk per trade",
+        "lots": "{{n}} lots",
         "margin": "{{n}} USDT margin",
+        "marginBroker": "{{n}} USD margin",
         "percent": "{{n}}%",
         "qty": "{{n}} (coin units)",
-        "usd": "{{n}} USDT"
+        "usd": "{{n}} USDT",
+        "usdBroker": "{{n}} USD"
       },
       "saved": "Gates saved",
       "sideFilter": {
@@ -613,6 +618,9 @@
         "note": "A template only fills this form. Change anything you like, and nothing is saved until you tap save."
       },
       "title": "Gates",
+      "venue": {
+        "mt5": "This is a broker account, so the gates are sized for forex: volume in lots, a broker leverage ceiling, one entry and one take-profit per position. The multi-target ladder is for crypto accounts."
+      },
       "unprotected": {
         "hint": "When a position opened but the exchange did not accept its stop. Closing is the safe answer.",
         "label": "If a position is left unprotected"

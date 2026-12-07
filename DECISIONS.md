@@ -772,3 +772,15 @@ process boundary later without changing the domain or the adapter contracts.
 can still affect the others. The existing `blockbuster` tests and event-loop lag alarm
 remain mandatory. `MAX_ACTIVE_TENANTS` caps the process, and a second deployment can
 shard by owner once measured.
+
+---
+
+## ADR-026 - The gates follow the venue of the account they route to
+
+**Date:** 2026-12-07. **Status:** accepted, from the owner: exchange accounts should get crypto-optimised gates and broker accounts forex-optimised gates, both for the defaults and per channel.
+
+**Decision.** The gates sheet derives its venue from the account the channel (or the default route) points at. A broker account labels a fixed quantity in lots, raises the leverage ceiling to 1:500, hides the multi-target ladder, says USD rather than USDT, and offers forex starter postures; an exchange account keeps the crypto ladder and its own postures. The profile stays one row: the executor forces `tp_count=1` for an MT5 route, so a shared default cannot make the terminal hold a ladder it does not have. Templates carry a venue and the client shows only the matching set.
+
+**Why.** A single owner profile is shared by every channel, so baking two value sets into the database would need a profile per venue and would silently fork the rules the owner edits. The venue belongs to the account, not to the rules; the screen adapts the ranges and units, and execution enforces what the terminal can actually hold.
+
+**Cost.** Changing a route from an exchange to a broker reinterprets `fixed_qty` (coin units become lots) and hides the ladder, so the sheet must be opened and read after such a change. The execution override is deliberate: a broker profile that says three targets still opens one.

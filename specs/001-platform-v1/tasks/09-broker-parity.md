@@ -58,15 +58,13 @@ help. This file is the audit and delivery list for that work.
 The first live MT5 session exposed these concrete gaps. They are the first
 things to fix, ahead of the broader audit.
 
-- [ ] T911 **Adoption loses protection.** An orphan position was adopted as a
-  new trade with `sl_price=NULL` and `sl_confirmed=false`, although the venue
-  held `SL 1.082 / TP 1.085`. Copy the venue's SL/TP into the adopted trade and
-  match it to the existing position ticket, or adopt by ticket rather than by
-  `(symbol, side)`.
-- [ ] T912 **A close is not the end of the position.** Trade 18 was closed as
-  `reconciled` while its venue position (ticket 47488871) was still open. A
-  close must be confirmed by a fill/deal or by the position disappearing; an
-  empty position snapshot is not proof when the heartbeat is stale.
+- [x] T911 **Adoption loses protection.** Adopted positions now carry the venue
+  ticket, `sl_price`, `take_profit` and `sl_confirmed`; `initial_sl_price` stays
+  unset so the watchdog still knows the position is not ours to flatten.
+- [x] T912 **A close is not the end of the position.** The reconciler matches a
+  ticketed trade by `exchange_position_id`, asks the terminal for a fresh
+  position list before closing a missing trade, and keeps a `(symbol, side)`
+  fallback for venues that do not publish tickets.
 - [ ] T913 **Pending orders after hours.** MT5 rejects a pending entry with
   `10018 Market closed`; the executor records a `failed` trade. Distinguish
   "venue closed, retry at open" from a real rejection, and do not lose the
@@ -82,16 +80,21 @@ things to fix, ahead of the broader audit.
 - [x] T917 **Pending acknowledgment.** A LIMIT/STOP entry was acknowledged as a
   fill, so the trade waited for a position the venue had not created. The adapter
   now returns OPEN with zero filled for pending requests, and a unit test pins it.
-- [ ] T918 **Cancel cannot verify an MT5 order.** `Closer._settled_meanwhile`
-  asks `adapter.fetch_order` first; MT5 does not implement it, so the API cancel
-  returns "the venue would not cancel it" and leaves the order resting. Expose
-  pending orders through the bridge (`sync_account` or an order-status command)
-  and implement `fetch_order`/`find_order_by_client_id` against the terminal.
+- [x] T918 **Cancel cannot verify an MT5 order.** `sync_account` now carries
+  the terminal's resting orders and positions, and `fetch_order` /
+  `find_order_by_client_id` answer from them. The Mini App cancel path was
+  exercised on a resting EURUSD limit (ticket 47574780).
 - [ ] T919 **Entry-only channel formats.** `#Buy 3717` / `#Sell 3820` with no
   symbol or stop are rejected as `no_side`/incomplete and never reach the feed
   under the old default. Add channel parser hints (symbol, default stop, entry
   numbers) or a clear rejection message, and keep the new Signals/Rejected/All
   feed switch so the owner can see what arrived.
+- [x] T920 **One gates sheet, two venues.** The sheet now derives the venue from
+  the account the channel routes to. A broker account shows lot sizing, a 1:500
+  leverage ceiling, one target instead of the crypto ladder, and forex starter
+  postures; an exchange account keeps the crypto postures. The executor forces
+  `tp_count=1` for MT5 so a shared default profile cannot make the terminal
+  hold a ladder it does not have.
 
 ## References
 

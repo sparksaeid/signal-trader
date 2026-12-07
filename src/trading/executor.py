@@ -88,6 +88,7 @@ from src.domain.enums import (
     SignalType,
     TradeMode,
     TradeStatus,
+    VenueKind,
 )
 from src.domain.money import ONE
 from src.domain.risk import RiskSettings
@@ -485,6 +486,12 @@ class Executor:
             targets = await uow.signals.targets(parsed_signal_id)
             intent = signal_intent_from(signal, targets, invert=route.invert_side)
             risk = risk_settings_from(profile_row, size_multiplier=route.size_multiplier)
+            if row.venue_kind is VenueKind.MT5:
+                # MT5 v1 carries one attached take-profit; a three-target
+                # profile must not make the planner split a ladder the terminal
+                # cannot hold. The screen hides the ladder for a broker, and this
+                # is the enforcement behind it.
+                risk = replace(risk, tp_count=1, tp_shares=(ONE,))
             gates = gate_settings_from(
                 profile_row, allow_parallel_same_symbol=route.allow_parallel_same_symbol
             )

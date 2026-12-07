@@ -281,8 +281,10 @@ class RiskProfileUpdate(ApiRequest):
     on_insufficient_margin: OnInsufficientMargin | None = None
 
     leverage_mode: LeverageMode | None = None
-    leverage: Annotated[int, Field(ge=1, le=125)] | None = None
-    max_leverage: Annotated[int, Field(ge=1, le=125)] | None = None
+    leverage: Annotated[int, Field(ge=1, le=500)] | None = None
+    #: 500 is a retail broker ceiling; crypto perps are far below it, but the
+    #: column is shared and the screen narrows the range by venue.
+    max_leverage: Annotated[int, Field(ge=1, le=500)] | None = None
     margin_mode: MarginMode | None = None
 
     use_signal_sl: bool | None = None

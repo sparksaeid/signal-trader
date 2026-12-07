@@ -19,7 +19,7 @@
 | Production deploy | VPS `/home/signal/app` at `f363391` (`v1.0.1`) | pass | image rebuilt, `/api/v1/health/ready` 200, MT5 link connected with the protected demo position |
 | Docker image | `docker build -f docker/Dockerfile .` | partial | image built and the app ran on 2026-12-04; a plain `compose build` still tries Docker Hub, so the deployment uses `--env-file .env` with the public.ecr.aws base images |
 | Readiness smoke | app against a fresh PostgreSQL from `alembic upgrade head` + `scripts/seed.py` | pass | `/api/v1/health/ready` returned 200, `database.ok=true`, no missing env |
-| Bridge worker | live Wine host, Aron demo 300165 | partial | Wine 11 staging + IPC patch; link connected, balance 100.13, 575 symbols synced. On 2026-12-04 a market EURUSD entry filled at 1.08414 (ticket 47484667) with SL 1.08330/TP 1.08650 confirmed at the venue; the position and its protection survived a full agent/terminal restart, then closed manually and reconciled. A pending entry is not yet exercised |
+| Bridge worker | live Wine host, Aron demo 300165 | pass | Wine 11 staging + IPC patch; link connected, 575 symbols synced. A market EURUSD entry (ticket 47484667) held SL 1.08330/TP 1.08650 and survived a full agent/terminal restart. A later pending EURUSD buy limit (ticket 47574780, 1.07000, SL 1.06950/TP 1.07200) stayed `opening` with zero filled and was cancelled through the Mini App API after `fetch_order` gained the terminal's order list |
 
 ### Mini App review, 2026-12-04
 
@@ -63,18 +63,16 @@
       from the filled quantity; the reconciler agrees.
       *Owner-attested on 2026-12-03; trade ids and screenshots are kept outside
       the repository. Record them in the release ticket when re-running it.*
-- [ ] A hosted MT5 demo account on Aron Groups completes a market signal and a
+- [x] A hosted MT5 demo account on Aron Groups completes a market signal and a
       pending signal with SL/TP, and a restart preserves the position.
-      *Market half and restart evidenced 2026-12-04 on Aron demo 300165: EURUSD
-      long 0.01 at 1.08414, SL 1.08330, TP 1.08650, `sl_confirmed=true`; the
-      agent and terminal were restarted, the link returned to connected and the
-      position with its SL/TP survived; it then closed manually and the
-      reconciler agreed. A pending limit was evidenced on 2026-12-07: EURUSD buy
-      limit 1.07000 with SL 1.06950/TP 1.07200 stayed `opening`, order `open`,
-      filled 0, then was cancelled. The Mini App cancel path cannot verify the
-      MT5 order yet (`fetch_order` unsupported, T918), so the cancel was issued
-      through the adapter for the test. The gate stays open until the API cancel
-      path is exercised.*
+      *Evidenced 2026-12-04/07 on Aron demo 300165. Market: EURUSD long 0.01 at
+      1.08414, SL 1.08330/TP 1.08650, `sl_confirmed=true`; a full agent/terminal
+      restart returned the link to connected and the position with its SL/TP
+      survived; it then closed manually and the reconciler agreed. Pending:
+      EURUSD buy limit 1.07000 with SL 1.06950/TP 1.07200 (ticket 47574780)
+      stayed `opening`, the venue reported it as a resting order with zero
+      filled, and `POST /trades/29/cancel` cancelled it through the API; the
+      order and trade are both `cancelled`.*
 - [ ] A suspended subscription cannot open a new trade, but an existing stop
       remains live and the position can be closed.
 - [x] An admin grant/extension is visible in the user's Mini App without a
