@@ -1101,6 +1101,12 @@ class Executor:
             order.placed_at = ack.submitted_at or utcnow()
             order.response_payload = _jsonable(ack.raw)
 
+            if trade.exchange_position_id is None and ack.exchange_order_id:
+                # MT5's position ticket is the opening order ticket; keeping it
+                # lets the reconciler match the position by identity, not by
+                # `(symbol, side)`.
+                trade.exchange_position_id = ack.exchange_order_id
+
             if ack.stop_attached:
                 # The venue holds the stop from the moment this order fills,
                 # which is the zero-naked-window guarantee. Confirmed here

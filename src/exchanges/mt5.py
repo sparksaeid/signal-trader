@@ -213,15 +213,25 @@ class Mt5Adapter:
         )
 
     async def fetch_positions(
-        self, symbols: Sequence[str] | None = None
+        self, symbols: Sequence[str] | None = None, *, fresh: bool = False
     ) -> Sequence[PositionSnapshot]:
-        async with self._uow.read_only() as uow:
-            link = await uow.mt5_links.get(self._link_id)
-            positions = (
-                list(link.account_snapshot.get("positions", []))
-                if link is not None and link.account_snapshot
-                else []
+        if fresh:
+            status, result = await self._command(
+                "sync_account",
+                {},
+                wait_seconds=max(self._settings.mt5_command_timeout_seconds, 10),
             )
+            if status != "ok":
+                raise ExchangeUnavailableError(f"MT5 account sync failed: {result}")
+            positions = list(result.get("positions") or ())
+        else:
+            async with self._uow.read_only() as uow:
+                link = await uow.mt5_links.get(self._link_id)
+                positions = (
+                    list(link.account_snapshot.get("positions", []))
+                    if link is not None and link.account_snapshot
+                    else []
+                )
         wanted: set[str] = set()
         for symbol in symbols or ():
             try:
@@ -234,12 +244,16 @@ class Mt5Adapter:
             if symbols and _clean_symbol(symbol) not in wanted:
                 continue
             side = Side.LONG if str(raw.get("type", "")).upper() == "BUY" else Side.SHORT
+            ticket = raw.get("ticket")
             out.append(
                 PositionSnapshot(
                     symbol=_clean_symbol(symbol),
                     side=side,
                     contracts=Decimal(str(raw.get("volume", "0"))),
                     entry_price=_dec_or_none(raw.get("price_open")),
+                    ticket=str(ticket) if ticket is not None else None,
+                    stop_loss=_dec_or_none(raw.get("sl")) or None,
+                    take_profit=_dec_or_none(raw.get("tp")) or None,
                     mark_price=_dec_or_none(raw.get("price_current")),
                     unrealized_pnl=_dec_or_none(raw.get("profit")),
                 )
@@ -424,15 +438,74 @@ class Mt5Adapter:
         client_order_id: str,
         exchange_order_id: str | None = None,
     ) -> OrderSnapshot:
-        raise OrderNotFoundError(f"MT5 order {client_order_id} is not tracked as a resting order")
+        """The terminal's answer for one order or position ticket.
+
+        MT5 has no client-order-id query, so an id-less call resolves our own
+        order row first and then asks the terminal by ticket. ``sync_account``
+        carries both resting orders and positions; the two are different
+        states, and a filled entry is a position with the entry ticket.
+        """
+        ticket = exchange_order_id
+        if not ticket:
+            async with self._uow.read_only() as uow:
+                order = await uow.orders.get_by_client_id(
+                    exchange_account_id=self.account_id,
+                    client_order_id=client_order_id,
+                )
+                ticket = order.exchange_order_id if order is not None else None
+        if not ticket or not str(ticket).isdigit():
+            raise OrderNotFoundError(f"MT5 order {client_order_id} has no ticket")
+
+        status, result = await self._command(
+            "sync_account",
+            {},
+            wait_seconds=max(self._settings.mt5_command_timeout_seconds, 10),
+        )
+        if status != "ok":
+            raise ExchangeUnavailableError(f"MT5 account sync failed: {result}")
+        wanted = int(ticket)
+        for row in result.get("orders") or ():
+            if int(row.get("ticket") or 0) == wanted:
+                return _order_snapshot(row, client_order_id=client_order_id)
+        for row in result.get("positions") or ():
+            if int(row.get("ticket") or 0) == wanted:
+                return _position_snapshot(row, client_order_id=client_order_id)
+        raise OrderNotFoundError(f"MT5 no longer reports order {client_order_id}")
 
     async def find_order_by_client_id(
         self, symbol: str, client_order_id: str
     ) -> OrderSnapshot | None:
-        return None
+        async with self._uow.read_only() as uow:
+            order = await uow.orders.get_by_client_id(
+                exchange_account_id=self.account_id,
+                client_order_id=client_order_id,
+            )
+            ticket = order.exchange_order_id if order is not None else None
+        if not ticket:
+            return None
+        try:
+            return await self.fetch_order(
+                symbol,
+                client_order_id=client_order_id,
+                exchange_order_id=ticket,
+            )
+        except OrderNotFoundError:
+            return None
 
     async def fetch_open_orders(self, symbol: str | None = None) -> Sequence[OrderSnapshot]:
-        return ()
+        status, result = await self._command(
+            "sync_account",
+            {},
+            wait_seconds=max(self._settings.mt5_command_timeout_seconds, 10),
+        )
+        if status != "ok":
+            return ()
+        wanted = _clean_symbol(symbol) if symbol else None
+        return tuple(
+            _order_snapshot(row, client_order_id=str(row.get("comment") or ""))
+            for row in result.get("orders") or ()
+            if wanted is None or _clean_symbol(str(row.get("symbol") or "")) == wanted
+        )
 
     async def fetch_my_trades(
         self, symbol: str | None = None, since: dt.datetime | None = None
@@ -607,6 +680,41 @@ def _order_type(value: OrderType) -> str:
         OrderType.STOP_MARKET: "STOP",
         OrderType.STOP_LIMIT: "STOP_LIMIT",
     }.get(value, "MARKET")
+
+
+def _order_snapshot(row: dict[str, Any], *, client_order_id: str) -> OrderSnapshot:
+    return OrderSnapshot(
+        client_order_id=client_order_id or str(row.get("comment") or "") or None,
+        exchange_order_id=str(row.get("ticket")) if row.get("ticket") is not None else None,
+        symbol=_clean_symbol(str(row.get("symbol") or "")),
+        status=OrderStatus.OPEN,
+        side=OrderSide.BUY if str(row.get("type") or "").upper() == "BUY" else OrderSide.SELL,
+        order_type={
+            "LIMIT": OrderType.LIMIT,
+            "STOP": OrderType.STOP_MARKET,
+            "STOP_LIMIT": OrderType.STOP_LIMIT,
+        }.get(str(row.get("order_type") or "LIMIT").upper(), OrderType.LIMIT),
+        amount=_dec_or_none(row.get("volume")) or Decimal("0"),
+        filled=Decimal("0"),
+        price=_dec_or_none(row.get("price_open")),
+        raw=dict(row),
+    )
+
+
+def _position_snapshot(row: dict[str, Any], *, client_order_id: str) -> OrderSnapshot:
+    volume = _dec_or_none(row.get("volume")) or Decimal("0")
+    return OrderSnapshot(
+        client_order_id=client_order_id or str(row.get("comment") or "") or None,
+        exchange_order_id=str(row.get("ticket")) if row.get("ticket") is not None else None,
+        symbol=_clean_symbol(str(row.get("symbol") or "")),
+        status=OrderStatus.FILLED,
+        side=OrderSide.BUY if str(row.get("type") or "").upper() == "BUY" else OrderSide.SELL,
+        order_type=OrderType.MARKET,
+        amount=volume,
+        filled=volume,
+        average=_dec_or_none(row.get("price_open")),
+        raw=dict(row),
+    )
 
 
 def _spec_from_ea(raw: dict[str, Any], name: str, settle: str) -> SymbolSpec:

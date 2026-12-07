@@ -183,6 +183,14 @@ class PositionSnapshot:
     side: Side
     contracts: Decimal
     entry_price: Decimal | None = None
+    #: The venue's own position/order id, when it has one. MT5 uses the position
+    #: ticket; a reconciler that only knows `(symbol, side)` cannot tell two
+    #: parallel positions apart.
+    ticket: str | None = None
+    #: The venue-held protective levels, when the position carries them. An
+    #: adopted position must not lose the stop the broker is already holding.
+    stop_loss: Decimal | None = None
+    take_profit: Decimal | None = None
     #: Last traded price, when the adapter could ask for it separately.  Keep
     #: it distinct from the mark: charts show trades while liquidation and the
     #: venue's unrealized P&L are normally mark-based.

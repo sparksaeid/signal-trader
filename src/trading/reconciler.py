@@ -317,15 +317,24 @@ class Reconciler:
         it alone.
         """
         async with self._uow.read_only() as uow:
-            claimed = {
-                (trade.symbol, trade.side)
-                for trade in await uow.trades.get_active_for_account(account_id)
+            active = list(await uow.trades.get_active_for_account(account_id))
+            claimed_tickets = {
+                trade.exchange_position_id
+                for trade in active
+                if trade.exchange_position_id is not None
             }
+            # A venue that does not report position tickets can only claim the
+            # slot. A ticket-aware venue uses the ticket, so a parallel stranger
+            # on the same symbol/side is still adopted rather than hidden.
+            claimed_slots = {(trade.symbol, trade.side) for trade in active}
             account = await uow.accounts.get(account_id)
             environment = account.environment if account is not None else Environment.PAPER
 
         for position in positions:
-            if (position.symbol, position.side) in claimed:
+            if position.ticket is None:
+                if (position.symbol, position.side) in claimed_slots:
+                    continue
+            elif position.ticket in claimed_tickets:
                 continue
             try:
                 adopted = await self._revive(account_id, position, report)
@@ -341,6 +350,8 @@ class Reconciler:
                     Trade(
                         exchange_account_id=account_id,
                         symbol=position.symbol,
+                        exchange_symbol=position.symbol,
+                        exchange_position_id=position.ticket,
                         side=position.side,
                         mode=(
                             TradeMode.LIVE if environment is Environment.LIVE else TradeMode.PAPER
@@ -351,6 +362,12 @@ class Reconciler:
                         avg_entry_price=position.entry_price,
                         planned_qty=position.contracts,
                         planned_notional_usd=position.notional,
+                        # The venue's stop is real; keep it visible to the owner
+                        # and the watchdog. `initial_sl_price` stays unset because
+                        # that is the marker for "we opened this and manage it";
+                        # an adopted stranger is not silently promoted.
+                        sl_price=position.stop_loss,
+                        sl_confirmed=position.stop_loss is not None,
                         opened_at=utcnow(),
                         notes="adopted by the reconciler; not opened by this system",
                     )
@@ -421,6 +438,8 @@ class Reconciler:
                 return False
             trade_id, closed_at = int(trade.id), trade.closed_at
             trade.status = TradeStatus.OPEN
+            if position.ticket and trade.exchange_position_id is None:
+                trade.exchange_position_id = position.ticket
             trade.closed_qty = trade.filled_qty - position.contracts
             trade.closed_at = None
             trade.exit_reason = None
@@ -488,10 +507,13 @@ class Reconciler:
         orders, so a recomputation can never move it out of an active status
         either, and it would have held its slot for ever.
         """
-        on_venue = {(position.symbol, position.side) for position in positions}
+        on_venue_tickets = {
+            position.ticket for position in positions if position.ticket is not None
+        }
+        on_venue_slots = {(position.symbol, position.side) for position in positions}
 
         async with self._uow.read_only() as uow:
-            candidates: list[tuple[int, str, Side, dt.datetime | None]] = []
+            candidates: list[tuple[int, str, Side, dt.datetime | None, str | None]] = []
             for row in await uow.trades.get_active_for_account(account_id):
                 if row.filled_qty <= ZERO:
                     # Nothing was ever bought, so a flat venue says nothing about
@@ -513,21 +535,38 @@ class Reconciler:
                 ]
                 if any(not order.status.is_terminal for order in entries):
                     continue  # an entry still working -- or still being sent; the expiry sweep owns it
-                candidates.append((int(row.id), row.symbol, row.side, row.opened_at))
+                candidates.append(
+                    (
+                        int(row.id),
+                        row.symbol,
+                        row.side,
+                        row.opened_at,
+                        row.exchange_position_id,
+                    )
+                )
 
         misses = self._misses.setdefault(account_id, {})
+        venue_ticketed = bool(on_venue_tickets)
         missing = {
-            trade_id for trade_id, symbol, side, _ in candidates if (symbol, side) not in on_venue
+            trade_id
+            for trade_id, symbol, side, _, position_id in candidates
+            if (
+                position_id not in on_venue_tickets
+                if position_id is not None and venue_ticketed
+                else (symbol, side) not in on_venue_slots
+            )
         }
         for trade_id in [known for known in misses if known not in missing]:
             # Seen again, or no longer ours to decide: the count starts over.
             del misses[trade_id]
 
-        for trade_id, symbol, side, opened_at in candidates:
+        for trade_id, symbol, side, opened_at, position_id in candidates:
             if trade_id not in missing:
                 continue
             try:
-                await self._close_candidate(account_id, adapter, trade_id, symbol, side, opened_at)
+                await self._close_candidate(
+                    account_id, adapter, trade_id, symbol, side, opened_at, position_id
+                )
             except Exception:
                 # One unreadable trade must not take the account's sweep down:
                 # its own repair rolls back with it, and the next sweep asks
@@ -550,6 +589,7 @@ class Reconciler:
         symbol: str,
         side: Side,
         opened_at: dt.datetime | None,
+        position_id: str | None = None,
     ) -> None:
         """One vanished-position candidate, start to finish."""
         misses = self._misses.setdefault(account_id, {})
@@ -593,7 +633,7 @@ class Reconciler:
                 misses=misses[trade_id],
             )
             return
-        held = await self._still_held(adapter, symbol, side)
+        held = await self._still_held(adapter, symbol, side, position_id)
         if held is None:
             return  # could not ask; the count stands and the next sweep asks again
         if held:
@@ -894,7 +934,13 @@ class Reconciler:
         log.warning("reconcile.rebooked", trade_id=trade_id, purpose=booked.value)
         return booked
 
-    async def _still_held(self, adapter: ExchangeAdapter, symbol: str, side: Side) -> bool | None:
+    async def _still_held(
+        self,
+        adapter: ExchangeAdapter,
+        symbol: str,
+        side: Side,
+        position_id: str | None = None,
+    ) -> bool | None:
         """Ask about this one symbol before believing its position is gone.
 
         ``None`` when the question fails. A failure is not an answer, and closing
@@ -902,10 +948,14 @@ class Reconciler:
         and the next sweep asks again.
         """
         try:
-            positions = await adapter.fetch_positions([symbol])
+            positions = await adapter.fetch_positions([symbol], fresh=True)
         except ExchangeError as exc:
             log.warning("reconcile.recheck_failed", symbol=symbol, error=str(exc))
             return None
+        if position_id is not None and any(position.ticket for position in positions):
+            return any(
+                position.ticket == position_id and position.is_open for position in positions
+            )
         return any(
             position.symbol == symbol and position.side is side and position.is_open
             for position in positions

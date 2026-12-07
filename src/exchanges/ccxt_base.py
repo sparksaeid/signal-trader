@@ -754,7 +754,7 @@ class CcxtAdapter:
         return None
 
     async def fetch_positions(
-        self, symbols: Sequence[str] | None = None
+        self, symbols: Sequence[str] | None = None, *, fresh: bool = False
     ) -> Sequence[PositionSnapshot]:
         raw = await self.resilience.read(
             EndpointClass.READ,

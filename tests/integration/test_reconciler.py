@@ -33,6 +33,7 @@ from src.domain.enums import (
     Side,
     TradeStatus,
 )
+from src.exchanges.models import PositionSnapshot
 from src.exchanges.port import EntryRequest, StopSpec, make_client_order_id
 from src.trading.bracket import BracketManager
 from src.trading.executor import Executor
@@ -207,6 +208,40 @@ class TestPositions:
         assert initial_sl is None, "the watchdog must not treat this as its own"
         assert filled == Decimal("0.01")
         assert "adopted" in (notes or "")
+
+    async def test_adoption_keeps_the_venue_stop_and_ticket(
+        self,
+        world: World,
+        reconciler: Reconciler,
+        adapter,
+        uow_factory,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """The broker is already holding the stop; the row must say so."""
+        snap = PositionSnapshot(
+            symbol=SYMBOL,
+            side=Side.LONG,
+            contracts=Decimal("0.01"),
+            entry_price=Decimal("100"),
+            ticket="V-1",
+            stop_loss=Decimal("95"),
+            take_profit=Decimal("110"),
+            leverage=5,
+        )
+
+        async def positions(symbols=None, fresh=False):
+            return (snap,)
+
+        monkeypatch.setattr(adapter, "fetch_positions", positions)
+        report = await reconciler.run_once()
+        assert report.accounts[0].adopted == [f"{SYMBOL}/long"]
+
+        async with uow_factory.read_only() as uow:
+            trade = (await uow.trades.get_active_for_account(world.account.id))[0]
+            assert trade.sl_price == Decimal("95")
+            assert trade.sl_confirmed is True
+            assert trade.initial_sl_price is None, "adopted is still not managed by us"
+            assert trade.exchange_position_id == "V-1"
 
     async def test_an_adopted_position_is_not_announced_as_one_we_opened(
         self,
