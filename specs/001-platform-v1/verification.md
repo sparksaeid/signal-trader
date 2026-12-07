@@ -17,6 +17,8 @@
 | Frontend tests | `npm test` | pass | 27 files, 361 cases |
 | GitHub CI | PR #1 and `main` at `f363391` | pass | run `47511410771`: backend (ruff, mypy, full pytest, migration on its own database), miniapp and docker |
 | Production deploy | VPS `/home/signal/app` at `f363391` (`v1.0.1`) | pass | image rebuilt, `/api/v1/health/ready` 200, MT5 link connected with the protected demo position |
+| Release v1.1.0 | tag `v1.1.0` at `c767199`, PR #9 | pass | versions 1.1.0 in `pyproject.toml`, `src/__init__.py` and `miniapp/package.json`; CI run `47802210069` backend/miniapp/docker all pass; 27 files and 361 frontend tests |
+| Production deploy v1.1.0 | VPS `/home/signal/app` at `c767199` | pass | image `sha256:27eb356c248abb653f76672118cbe7843b24894bea6f620a62075ebc9d385720`; `/api/v1/health/ready` 200; the container reports package 1.1.0 and `/meta/risk-templates` serves two postures per venue |
 | Docker image | `docker build -f docker/Dockerfile .` | partial | image built and the app ran on 2026-12-04; a plain `compose build` still tries Docker Hub, so the deployment uses `--env-file .env` with the public.ecr.aws base images |
 | Readiness smoke | app against a fresh PostgreSQL from `alembic upgrade head` + `scripts/seed.py` | pass | `/api/v1/health/ready` returned 200, `database.ok=true`, no missing env |
 | Bridge worker | live Wine host, Aron demo 300165 | pass | Wine 11 staging + IPC patch; link connected, 575 symbols synced. A market EURUSD entry (ticket 47484667) held SL 1.08330/TP 1.08650 and survived a full agent/terminal restart. A later pending EURUSD buy limit (ticket 47574780, 1.07000, SL 1.06950/TP 1.07200) stayed `opening` with zero filled and was cancelled through the Mini App API after `fetch_order` gained the terminal's order list |
