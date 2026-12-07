@@ -173,9 +173,10 @@ pass, then reconnect. Never retry a code automatically.
 
 Versions follow SemVer 2.0.0. Patch releases are compatible fixes, minor
 releases add a capability, and major releases break a public contract. `v1.0.0`
-is the baseline; `v1.0.1` is the current patch. `trading_enabled` and
-`production_ready` stay false until the manual gates have evidence, regardless
-of the code version.
+is the baseline; `v1.0.1` is a patch; `v1.1.0` is the current minor and adds the
+venue-aware gates and the completed MT5 pending/reconciliation path.
+`trading_enabled` and `production_ready` stay false until the manual gates have
+evidence, regardless of the code version.
 
 1. Choose the next version and update it in `pyproject.toml`, `src/__init__.py`
    and `miniapp/package.json` (`npm version X.Y.Z --no-git-tag-version`).

@@ -15,6 +15,7 @@ from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 
+from src import __version__
 from src.api import errors, middleware
 from src.api.hub import Hub
 from src.api.routers import (
@@ -60,7 +61,9 @@ def create_app(settings: Settings) -> FastAPI:
     """
     app = FastAPI(
         title="Signal Trader",
-        version="1.0.0",
+        # Sourced rather than typed twice: this said 1.0.0 through the 1.0.1
+        # release because nothing forced the two to agree.
+        version=__version__,
         docs_url="/api/docs" if not settings.is_prod else None,
         redoc_url=None,
         openapi_url="/api/openapi.json" if not settings.is_prod else None,

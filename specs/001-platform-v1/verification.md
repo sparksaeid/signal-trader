@@ -14,7 +14,7 @@
 | Mypy | `mypy src` | pass | |
 | Alembic upgrade | `alembic upgrade head` on empty PostgreSQL | pass | revision `a1b2c3d4e5f6` from a dropped and recreated database |
 | Frontend typecheck | `npm run build` (`tsc -b`) | pass | |
-| Frontend tests | `npm test` | pass | 27 files, 356 cases |
+| Frontend tests | `npm test` | pass | 27 files, 361 cases |
 | GitHub CI | PR #1 and `main` at `f363391` | pass | run `47511410771`: backend (ruff, mypy, full pytest, migration on its own database), miniapp and docker |
 | Production deploy | VPS `/home/signal/app` at `f363391` (`v1.0.1`) | pass | image rebuilt, `/api/v1/health/ready` 200, MT5 link connected with the protected demo position |
 | Docker image | `docker build -f docker/Dockerfile .` | partial | image built and the app ran on 2026-12-04; a plain `compose build` still tries Docker Hub, so the deployment uses `--env-file .env` with the public.ecr.aws base images |
