@@ -751,11 +751,12 @@ class TestRiskProfileEdits:
 
             listed = (await http.get("/api/v1/risk-profiles", headers=auth)).json()
 
-        # The last one applied is aggressive: a real three-step ladder, not a
-        # ladder that places one order.
-        assert listed[0]["entry_mode"] == "ladder"
-        assert listed[0]["max_entries"] == 3
-        assert len(listed[0]["entry_allocation"]) == 3
+        # The last one applied is a broker posture: one entry and one target,
+        # not a three-step ladder the terminal cannot hold.
+        last = _TEMPLATES_BODY["templates"][-1]
+        assert listed[0]["entry_mode"] == last["gates"]["entry_mode"]
+        assert listed[0]["max_entries"] == last["gates"]["max_entries"]
+        assert len(listed[0]["entry_allocation"]) == last["gates"]["max_entries"]
 
 
 class TestNotificationPreferences:

@@ -25,6 +25,7 @@ import pytest
 
 from src.api.schemas.config import RiskProfileUpdate
 from src.db.models.risk_profile import RiskProfile
+from src.domain.enums import EntryMode, VenueKind
 from src.domain.templates import BY_CODE, CONSERVATIVE, TEMPLATES, seed_profile
 
 #: `{ key: 'riskMode', field: 'risk_mode', kind: 'choice' }` -- the field name is
@@ -106,6 +107,18 @@ class TestTheTemplatesAreApplicable:
         for template in TEMPLATES:
             if template.gates.get("entry_mode") and "ladder" in str(template.gates["entry_mode"]):
                 assert int(template.gates["max_entries"]) > 1, template.code
+
+    def test_both_venues_have_a_starting_point(self) -> None:
+        """A broker account with no broker posture would fall back on crypto numbers."""
+        venues = {template.venue for template in TEMPLATES}
+        assert venues == set(VenueKind)
+
+    def test_a_broker_posture_does_not_pretend_to_ladder(self) -> None:
+        """MT5 v1 holds one attached target per position; a ladder posture is a lie."""
+        for template in TEMPLATES:
+            if template.venue is VenueKind.MT5:
+                assert template.gates["entry_mode"] == EntryMode.FIRST_ONLY, template.code
+                assert template.gates["max_entries"] == 1, template.code
 
     def test_the_codes_are_unique_and_indexed(self) -> None:
         assert len(BY_CODE) == len(TEMPLATES)

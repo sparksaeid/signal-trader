@@ -11,6 +11,11 @@ All notable changes are recorded here. The format follows
 - The signals tab can switch between accepted signals, rejected/incomplete
   messages and the full feed, so a channel post that the parser refused is
   visible with its reason instead of disappearing.
+- The gates sheet follows the account it routes to. A broker account sizes a
+  fixed quantity in lots, offers the broker's leverage ceiling, hides the
+  crypto take-profit ladder and gets forex starter postures; an exchange
+  account keeps the crypto ladder and its own templates. MT5 execution always
+  carries one take-profit, whatever the profile says.
 
 ### Fixed
 

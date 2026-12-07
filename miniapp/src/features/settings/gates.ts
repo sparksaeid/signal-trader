@@ -23,6 +23,7 @@
 import type { RiskProfile, RiskProfilePatch } from '@/shared/api/types'
 
 export type GateValue = number | string
+export type GateVenue = 'crypto' | 'mt5'
 
 export interface GateSpec {
   /** Copy key under `settings.gates.*`, and the row's identity. */
@@ -58,17 +59,42 @@ export interface GateSpec {
  * The range moves with it for the same reason: 0.1 to 100 in steps of 0.1 is a
  * sensible percentage and a useless USDT budget.
  */
-export function riskValueShape(mode: string): Pick<GateSpec, 'min' | 'max' | 'step' | 'valueKey'> {
+export function riskValueShape(
+  mode: string,
+  venue: GateVenue = 'crypto',
+): Pick<GateSpec, 'min' | 'max' | 'step' | 'valueKey'> {
   switch (mode) {
     case 'fixed_usd':
-      return { min: 1, max: 100_000, step: 5, valueKey: 'settings.gates.riskPerTrade.usd' }
+      return {
+        min: 1,
+        max: 100_000,
+        step: 5,
+        valueKey:
+          venue === 'mt5'
+            ? 'settings.gates.riskPerTrade.usdBroker'
+            : 'settings.gates.riskPerTrade.usd',
+      }
     case 'fixed_margin':
-      return { min: 1, max: 100_000, step: 5, valueKey: 'settings.gates.riskPerTrade.margin' }
+      return {
+        min: 1,
+        max: 100_000,
+        step: 5,
+        valueKey:
+          venue === 'mt5'
+            ? 'settings.gates.riskPerTrade.marginBroker'
+            : 'settings.gates.riskPerTrade.margin',
+      }
     case 'fixed_qty':
       // Quantity is per-symbol and can be very small -- 0.001 BTC is a real
       // size -- so this has the finest step and no unit at all: the unit is
       // whatever coin the signal names.
-      return { min: 0.001, max: 10_000, step: 0.001, valueKey: 'settings.gates.riskPerTrade.qty' }
+      return {
+        min: 0.001,
+        max: 10_000,
+        step: 0.001,
+        valueKey:
+          venue === 'mt5' ? 'settings.gates.riskPerTrade.lots' : 'settings.gates.riskPerTrade.qty',
+      }
     default:
       return { min: 0.1, max: 100, step: 0.1, valueKey: 'settings.gates.riskPerTrade.percent' }
   }
@@ -186,16 +212,27 @@ export function valueOf(spec: GateSpec, profile: RiskProfile): GateValue {
 export function gatesFrom(
   profile: RiskProfile | undefined,
   edited: Record<string, GateValue> = {},
+  venue: GateVenue = 'crypto',
 ): { spec: GateSpec; value: GateValue }[] {
   if (!profile) return []
   // The *pending* mode, not the saved one: switching the mode has to relabel
   // the row under it immediately, or the owner reads the old unit while
   // typing the new number.
   const mode = String(edited.riskMode ?? profile.risk_mode)
-  return GATES.map((spec) => ({
-    spec: spec.key === 'riskPerTrade' ? { ...spec, ...riskValueShape(mode) } : spec,
-    value: valueOf(spec, profile),
-  }))
+  return GATES.map((spec) => {
+    let shaped = spec.key === 'riskPerTrade' ? { ...spec, ...riskValueShape(mode, venue) } : spec
+    // A broker terminal routinely offers 1:300; the crypto perp ceiling stays
+    // at 125. The profile column has no CHECK beyond the API bound.
+    if (venue === 'mt5' && (spec.key === 'maxLeverage' || spec.key === 'leverage')) {
+      shaped = { ...shaped, max: 500 }
+    }
+    // The broker account is denominated in USD, not USDT: the two are close in
+    // value and not the same thing on the screen that decides position size.
+    if (venue === 'mt5' && (spec.key === 'dailyLoss' || spec.key === 'notionalCap')) {
+      shaped = { ...shaped, valueKey: `settings.gates.${spec.key}.valueBroker` }
+    }
+    return { spec: shaped, value: valueOf(spec, profile) }
+  })
 }
 
 /**

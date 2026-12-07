@@ -1,15 +1,15 @@
 {
   "schema_version": 1,
-  "updated_on": "2026-12-05",
+  "updated_on": "2026-12-07",
   "product": "Signal Trader",
   "version": "1.0.1",
   "baseline": "specs/001-platform-v1",
   "current_feature": "specs/001-platform-v1",
   "current_feature_status": "released",
-  "current_action": "v1.0.1 is tagged and published (GitHub release v1.0.1, commit f363391, CI run 47511410771) and the VPS is synced to the same commit with readiness 200. The next work is the pending MT5 acceptance at market open and broker parity T911-T916, then v1.1.",
+  "current_action": "v1.0.1 is published. The hosted MT5 pending-entry acceptance and the ticket/snapshot reconciliation are deployed (PR #5, #6), and the gates sheet is in review for venue-aware sizing: broker accounts use lots, USD, the broker leverage ceiling, one take-profit and forex starter postures; exchange accounts keep the crypto ladder.",
   "phase": 1,
   "next_feature": null,
-  "next_action": "Run the pending MT5 entry at market open, then fix the broker parity findings in tasks/09-broker-parity.md, starting with adoption and close reconciliation.",
+  "next_action": "Merge and deploy the venue-aware gates, then continue broker parity: T919 entry-only channel hints, T914 ping retention, and MT5 notifications and reports.",
   "trading_enabled": false,
   "production_ready": false,
   "release_status": "released",
@@ -60,12 +60,13 @@
     "MT5 order-path fixes found by the live test: the terminal's AutoTrading was enabled, the bridge accepts the worker's nested result, canonical symbols map to the broker's suffixed names, and a close uses its own deal id",
     "Tenant listener startup: a Telegram session connected after the tenant runtime was admitted now starts its listener, so a non-owner account sees its dialogs (Hamid's account returned 217 channels through /dialogs)",
     "v1.0.1 published: private GitHub repository sparksaeid/signal-trader, releases v1.0.0 and v1.0.1, CI run 47511410771 passed backend/miniapp/docker, and the VPS synced to f363391 with /health/ready 200",
-    "Pending MT5 entries and the signal feed: a LIMIT/STOP entry is acknowledged OPEN with zero filled, the signal tab has Signals/Rejected/All, and a resting EURUSD limit was placed and cancelled on the demo account (PR #3, deployed at 96a0523)"
+    "Pending MT5 entries and the signal feed: a LIMIT/STOP entry is acknowledged OPEN with zero filled, the signal tab has Signals/Rejected/All, and a resting EURUSD limit was placed and cancelled on the demo account (PR #3, deployed at 96a0523)",
+    "Hosted MT5 demo acceptance complete: a market entry with SL/TP survived an agent/terminal restart, and a resting limit with SL/TP was cancelled through the Mini App API (ticket 47574780). The reconciler now matches ticketed trades by position id, adoption keeps the venue stop/ticket, and MT5 fetch_order answers from the terminal's order list",
+    "Venue-aware gates: the sheet derives the account's venue, so a broker account sizes in lots, uses USD, reaches the broker leverage ceiling, hides the multi-target ladder and offers forex starter postures; MT5 execution forces one take-profit (T920)"
   ],
   "in_progress": [
-    "Manual acceptance: the Mini App cancel path for a resting MT5 entry (the venue-side cancel is evidenced; T918 blocks the API path)",
-    "Mini App UI review: add-account, channel-add and Telegram-connect flows still need a live pass",
-    "Broker/exchange parity audit: reconciliation by venue ticket, close deals, fills, notifications, reports and streams must work for MT5 as well as BingX (tasks/09-broker-parity.md)"
+    "Broker/exchange parity audit: entry-only channel hints (T919), ping retention (T914), notifications/reports/streams for MT5, and the remaining T901-T916 items (tasks/09-broker-parity.md)",
+    "Mini App UI review: add-account, channel-add and Telegram-connect flows still need a live pass"
   ],
   "known_issues": [
     "The MT5 worker's auto-login takes 60-90 seconds after a terminal start; the worker waits up to 120s for the account.",
@@ -77,7 +78,6 @@
   ],
   "open_gates": [
     "manual Telegram login acceptance on a real account",
-    "hosted MT5 bridge acceptance on an Aron Groups demo account",
     "restore exercise for the production database",
     "real-money trading is explicitly out of scope"
   ],

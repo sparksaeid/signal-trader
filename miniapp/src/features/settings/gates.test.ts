@@ -17,6 +17,7 @@ import {
   valueOf,
 } from '@/features/settings/gates'
 import en from '@/shared/i18n/locales/en.json'
+import fa from '@/shared/i18n/locales/fa.json'
 import type { RiskProfile } from '@/shared/api/types'
 
 function profile(overrides: Partial<RiskProfile> = {}): RiskProfile {
@@ -180,6 +181,57 @@ describe('risk per trade', () => {
       let node: unknown = en.settings
       for (const part of key) node = (node as Record<string, unknown>)[part]
       expect(typeof node, `${mode} has no unit copy`).toBe('string')
+    }
+  })
+})
+
+describe('the venue the account belongs to', () => {
+  /**
+   * One sheet, two venues. A broker sizes in lots against a contract spec and
+   * carries a single take-profit; a perp sizes in contracts and can ladder
+   * across three targets. The rules are the same fields, but the ranges and
+   * units are not interchangeable.
+   */
+  it('calls a fixed quantity lots on a broker account', () => {
+    expect(riskValueShape('fixed_qty', 'mt5').valueKey).toBe('settings.gates.riskPerTrade.lots')
+    expect(riskValueShape('fixed_qty').valueKey).toBe('settings.gates.riskPerTrade.qty')
+  })
+
+  it("lets a broker's leverage ceiling reach 1:500", () => {
+    const mt5 = gatesFrom(profile(), {}, 'mt5')
+    const crypto = gatesFrom(profile(), {}, 'crypto')
+    const max = (rows: typeof mt5) => rows.find((row) => row.spec.key === 'maxLeverage')!.spec.max
+    expect(max(mt5)).toBe(500)
+    expect(max(crypto)).toBe(125)
+  })
+
+  it('asks for a lot-unit label that both languages have', () => {
+    for (const locale of [en, fa]) {
+      expect(locale.settings.gates.riskPerTrade.lots).toContain('{{n}}')
+    }
+  })
+
+  it('says dollars, not tether, on a broker account', () => {
+    // A broker balance is USD. The two trade near parity and are not the same
+    // unit on the row that decides how much money is at risk.
+    expect(riskValueShape('fixed_usd', 'mt5').valueKey).toBe(
+      'settings.gates.riskPerTrade.usdBroker',
+    )
+    expect(riskValueShape('fixed_margin', 'mt5').valueKey).toBe(
+      'settings.gates.riskPerTrade.marginBroker',
+    )
+    const rows = gatesFrom(profile(), {}, 'mt5')
+    expect(rows.find((row) => row.spec.key === 'dailyLoss')!.spec.valueKey).toBe(
+      'settings.gates.dailyLoss.valueBroker',
+    )
+    expect(rows.find((row) => row.spec.key === 'notionalCap')!.spec.valueKey).toBe(
+      'settings.gates.notionalCap.valueBroker',
+    )
+    for (const locale of [en, fa]) {
+      expect(locale.settings.gates.riskPerTrade.usdBroker).toContain('{{n}}')
+      expect(locale.settings.gates.riskPerTrade.marginBroker).toContain('{{n}}')
+      expect(locale.settings.gates.dailyLoss.valueBroker).toContain('{{n}}')
+      expect(locale.settings.gates.notionalCap.valueBroker).toContain('{{n}}')
     }
   })
 })

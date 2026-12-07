@@ -45,6 +45,7 @@ from src.domain.enums import (
     OnUnprotected,
     RiskMode,
     SideFilter,
+    VenueKind,
 )
 
 
@@ -59,6 +60,11 @@ class RiskTemplate:
     #: One line saying who it is for, shown under the name.
     fa_note: str
     en_note: str
+    #: Which account family the posture is sized for. The gates sheet offers
+    #: only the templates for the venue of the account it routes to, because a
+    #: three-step crypto ladder and a 0.01-lot forex entry are not the same
+    #: shape and the numbers do not transfer.
+    venue: VenueKind = VenueKind.CRYPTO_PERP
     #: The gates it sets, by their profile field name. Every key here must be a
     #: field ``RiskProfileUpdate`` accepts, or applying it would 422.
     gates: dict[str, Any] = field(default_factory=dict)
@@ -141,9 +147,74 @@ AGGRESSIVE = RiskTemplate(
     },
 )
 
+FOREX_CONSERVATIVE = RiskTemplate(
+    code="forex_conservative",
+    fa="فارکس محافظه‌کارانه",
+    en="Forex conservative",
+    fa_note="ریسک کم، اهرم بروکر، یک ورود و یک حد سود در هر سیگنال.",
+    en_note="Small risk, broker-sized leverage, one entry and one target per signal.",
+    venue=VenueKind.MT5,
+    gates={
+        "risk_mode": RiskMode.PERCENT_BALANCE,
+        "risk_value": Decimal("0.5"),
+        "max_risk_pct": Decimal("3"),
+        # A retail terminal routinely offers 1:100 and 1:300; the crypto
+        # ceiling of 125 is not the broker's ceiling and must not be inherited
+        # as if it were.
+        "max_leverage": 100,
+        "leverage": 10,
+        "leverage_mode": LeverageMode.FROM_SIGNAL_CAPPED,
+        "max_open_positions": 3,
+        "max_open_positions_per_symbol": 1,
+        "daily_sl_limit": 2,
+        "entry_mode": EntryMode.FIRST_ONLY,
+        "max_entries": 1,
+        # A forex signal can stay valid through a session; an hour is a crypto
+        # convention that would cancel most of them before the London open.
+        "signal_expiration_minutes": 240,
+        "on_insufficient_margin": OnInsufficientMargin.SHRINK,
+        "on_unprotected": OnUnprotected.CLOSE,
+        "side_filter": SideFilter.BOTH,
+    },
+)
+
+FOREX_ACTIVE = RiskTemplate(
+    code="forex_active",
+    fa="فارکس فعال",
+    en="Forex active",
+    fa_note="ریسک بیشتر، اهرم بالاتر، اما همچنان یک ورود و یک حد سود.",
+    en_note="More risk and broker leverage, still one entry and one target.",
+    venue=VenueKind.MT5,
+    gates={
+        "risk_mode": RiskMode.PERCENT_BALANCE,
+        "risk_value": Decimal("1.5"),
+        "max_risk_pct": Decimal("4"),
+        "max_leverage": 200,
+        "leverage": 20,
+        "leverage_mode": LeverageMode.FROM_SIGNAL_CAPPED,
+        "max_open_positions": 5,
+        # One position per symbol on purpose: a broker account can hold two
+        # tickets in the same symbol, and doubling a losing forex position is
+        # the expensive way to discover that.
+        "max_open_positions_per_symbol": 1,
+        "daily_sl_limit": 4,
+        "entry_mode": EntryMode.FIRST_ONLY,
+        "max_entries": 1,
+        "signal_expiration_minutes": 240,
+        "on_insufficient_margin": OnInsufficientMargin.SHRINK,
+        "on_unprotected": OnUnprotected.CLOSE,
+        "side_filter": SideFilter.BOTH,
+    },
+)
+
 #: Order matters -- it is the order they are offered in, and the safer one is
 #: first because it is the one an owner should have to think about *leaving*.
-TEMPLATES: tuple[RiskTemplate, ...] = (CONSERVATIVE, AGGRESSIVE)
+TEMPLATES: tuple[RiskTemplate, ...] = (
+    CONSERVATIVE,
+    AGGRESSIVE,
+    FOREX_CONSERVATIVE,
+    FOREX_ACTIVE,
+)
 
 BY_CODE: dict[str, RiskTemplate] = {template.code: template for template in TEMPLATES}
 
@@ -180,4 +251,13 @@ def _allocation(count: int) -> list[Decimal]:
     return entry_split(count)
 
 
-__all__ = ["AGGRESSIVE", "BY_CODE", "CONSERVATIVE", "TEMPLATES", "RiskTemplate", "seed_profile"]
+__all__ = [
+    "AGGRESSIVE",
+    "BY_CODE",
+    "CONSERVATIVE",
+    "FOREX_ACTIVE",
+    "FOREX_CONSERVATIVE",
+    "TEMPLATES",
+    "RiskTemplate",
+    "seed_profile",
+]

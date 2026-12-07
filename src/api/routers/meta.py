@@ -192,6 +192,7 @@ def _build_templates() -> RiskTemplateList:
                 en=template.en,
                 fa_note=template.fa_note,
                 en_note=template.en_note,
+                venue=template.venue,
                 gates={key: _gate_value(value) for key, value in template.gates.items()},
             )
             for template in TEMPLATES

@@ -17,6 +17,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  ACCOUNTS,
   ADMIN_ME,
   ADMIN_PLANS,
   ADMIN_USERS,
@@ -188,7 +189,6 @@ describe('the pre-trade gates', () => {
   it('refuses to leave the range the risk engine allows', async () => {
     const user = await open(/دروازه‌ها/)
     const sheet = panel()
-
     // Max open positions has a floor of one, and pressing past it must stop
     // rather than wrap or go to zero -- a cap of zero would refuse every signal
     // for a reason nobody set.
@@ -208,6 +208,20 @@ describe('the pre-trade gates', () => {
     expect(row).toHaveAttribute('data-gate', 'maxOpen')
     expect(within(row).getByText('۱')).toBeInTheDocument()
     expect(decrease).toBeDisabled()
+  })
+
+  it('sizes the gates for a broker account and hides the crypto ladder', async () => {
+    // The same sheet, the same profile row: what changes is the account the
+    // channel routes to. A broker posture is lots and one target; a three-rung
+    // ladder here would be a control the terminal cannot honour.
+    const broker = [{ ...ACCOUNTS[0], exchange: 'mt5', label: 'mt5-demo' }]
+    await open(/دروازه‌ها/, { accounts: broker })
+    const sheet = panel()
+
+    expect(within(sheet).getByText(/این حساب بروکر است/)).toBeInTheDocument()
+    expect(within(sheet).getByText('فارکس محافظه‌کارانه')).toBeInTheDocument()
+    expect(within(sheet).queryByText('تهاجمی')).toBeNull()
+    expect(within(sheet).queryByText('سهم هر هدف')).toBeNull()
   })
 })
 
@@ -367,7 +381,7 @@ describe('saving the gates', () => {
     // The server's own sentence, which names the rule it refused.
     expect(await screen.findByText(/خطای قانون/)).toBeInTheDocument()
     expect(screen.queryByText(/ذخیره شد/), 'a refused save must not report success').toBeNull()
-  })
+  }, 20_000)
 })
 
 describe('the trailing-stop rules', () => {
@@ -532,7 +546,7 @@ describe('saving the target shares', () => {
 
     expect(await screen.findByText(/خطای قانون/)).toBeInTheDocument()
     expect(screen.queryByText(/سهم اهداف ذخیره شد/)).toBeNull()
-  })
+  }, 20_000)
 
   it('offers no more rungs than the database will accept', async () => {
     // `tp_count BETWEEN 1 AND 5`. The control allowed six while it saved

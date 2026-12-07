@@ -21,6 +21,7 @@ from __future__ import annotations
 from pydantic import Field
 
 from src.api.schemas.base import ApiResponse, Timestamp
+from src.domain.enums import VenueKind
 
 
 class EnumValue(ApiResponse):
@@ -102,6 +103,10 @@ class RiskTemplate(ApiResponse):
     #: One line saying who the posture is for, shown under the name.
     fa_note: str
     en_note: str
+    #: ``crypto_perp`` or ``mt5``. The client shows only the postures for the
+    #: venue of the account the gates route to; a broker has no use for a
+    #: three-rung take-profit ladder and a perp has no lot size.
+    venue: VenueKind
     gates: dict[str, object] = Field(default_factory=dict)
 
 
