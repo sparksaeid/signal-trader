@@ -6,7 +6,7 @@
   "baseline": "specs/001-platform-v1",
   "current_feature": "specs/001-platform-v1",
   "current_feature_status": "released",
-  "current_action": "v1.1.0 is tagged and published (tag v1.1.0 at commit c767199, CI run 47802210069, GitHub release v1.1.0). The VPS is synced to the same commit with readiness 200, package 1.1.0, and /meta/risk-templates serving two postures per venue. It is a SemVer minor: venue-aware gates plus the completed MT5 pending/reconciliation path.",
+  "current_action": "v1.1.0 is tagged and published (tag v1.1.0 at commit c767199, CI run 47802210069, GitHub release v1.1.0). Post-release fix b1a40a95 (PR #10) is deployed: a signal card keeps its channel title while the channel is disabled, instead of showing '?'. The VPS is synced with readiness 200 and package 1.1.0.",
   "phase": 1,
   "next_feature": null,
   "next_action": "Finish the v1.1.0 qualification, tag and deployment, then continue broker parity: T919 entry-only channel hints, T914 ping retention, and MT5 notifications and reports.",
@@ -63,7 +63,8 @@
     "Pending MT5 entries and the signal feed: a LIMIT/STOP entry is acknowledged OPEN with zero filled, the signal tab has Signals/Rejected/All, and a resting EURUSD limit was placed and cancelled on the demo account (PR #3, deployed at 96a0523)",
     "Hosted MT5 demo acceptance complete: a market entry with SL/TP survived an agent/terminal restart, and a resting limit with SL/TP was cancelled through the Mini App API (ticket 47574780). The reconciler now matches ticketed trades by position id, adoption keeps the venue stop/ticket, and MT5 fetch_order answers from the terminal's order list",
     "Venue-aware gates: the sheet derives the account's venue, so a broker account sizes in lots, uses USD, reaches the broker leverage ceiling, hides the multi-target ladder and offers forex starter postures; MT5 execution forces one take-profit (T920, deployed at aace8a1)",
-    "v1.1.0 published: SemVer minor with venue-aware gates and the MT5 pending/reconciliation path; tag v1.1.0 at c767199, CI run 47802210069, GitHub release, VPS synced with readiness 200 and image sha256:27eb356c248abb653f76672118cbe7843b24894bea6f620a62075ebc9d385720"
+    "v1.1.0 published: SemVer minor with venue-aware gates and the MT5 pending/reconciliation path; tag v1.1.0 at c767199, CI run 47802210069, GitHub release, VPS synced with readiness 200 and image sha256:27eb356c248abb653f76672118cbe7843b24894bea6f620a62075ebc9d385720",
+    "Post-1.1.0 fix deployed at b1a40a95 (PR #10, CI run 47814147368): signal titles resolve against the owner's full channel list, so a card no longer says '?' while its channel is disabled"
   ],
   "in_progress": [
     "Broker/exchange parity audit: entry-only channel hints (T919), ping retention (T914), notifications/reports/streams for MT5, and the remaining T901-T916 items (tasks/09-broker-parity.md)",
