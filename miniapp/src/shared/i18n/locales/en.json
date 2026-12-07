@@ -290,6 +290,11 @@
     "entryRung": "Rung {{n}}"
   },
   "signals": {
+    "kind": {
+      "signals": "Signals",
+      "incomplete": "Rejected / incomplete",
+      "all": "All"
+    },
     "ago": {
       "minutes": "{{n}}m ago",
       "hours": "{{n}}h ago",

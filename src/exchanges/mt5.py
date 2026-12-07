@@ -285,15 +285,30 @@ class Mt5Adapter:
                 venue="mt5",
                 retcode=result.get("retcode"),
             )
-        filled = _dec_or_none(result.get("filled_volume")) or request.amount
+        # A LIMIT/STOP request is a pending order, not a fill. The worker
+        # returns the pending ticket and a volume, which the first version read
+        # as filled -- the trade then waited for a position the venue had not
+        # created and the reconciler closed it.
+        pending = request.order_type is not OrderType.MARKET
+        filled = (
+            Decimal("0")
+            if pending
+            else (_dec_or_none(result.get("filled_volume")) or request.amount)
+        )
         return OrderAck(
             client_order_id=request.client_order_id,
             exchange_order_id=str(result.get("ticket")) if result.get("ticket") else None,
             symbol=request.symbol,
-            status=OrderStatus.FILLED if filled >= request.amount else OrderStatus.OPEN,
+            status=(
+                OrderStatus.OPEN
+                if pending
+                else OrderStatus.FILLED
+                if filled >= request.amount
+                else OrderStatus.OPEN
+            ),
             purpose=OrderPurpose.ENTRY,
             filled=filled,
-            average=_dec_or_none(result.get("price")) or request.price,
+            average=None if pending else (_dec_or_none(result.get("price")) or request.price),
             stop_attached=request.stop_loss is not None,
             submitted_at=utcnow(),
             raw=result,
