@@ -6,7 +6,7 @@
   "baseline": "specs/001-platform-v1",
   "current_feature": "specs/001-platform-v1",
   "current_feature_status": "released",
-  "current_action": "v1.0.1 is published. The hosted MT5 pending-entry acceptance and the ticket/snapshot reconciliation are deployed (PR #5, #6), and the gates sheet is in review for venue-aware sizing: broker accounts use lots, USD, the broker leverage ceiling, one take-profit and forex starter postures; exchange accounts keep the crypto ladder.",
+  "current_action": "v1.0.1 is published. The hosted MT5 pending-entry acceptance and the ticket/snapshot reconciliation are deployed (PR #5, #6). Venue-aware gates are deployed at aace8a1 (PR #7): broker accounts use lots, USD, the broker leverage ceiling, one take-profit and forex starter postures; exchange accounts keep the crypto ladder. Readiness is 200 and /meta/risk-templates serves two postures per venue.",
   "phase": 1,
   "next_feature": null,
   "next_action": "Merge and deploy the venue-aware gates, then continue broker parity: T919 entry-only channel hints, T914 ping retention, and MT5 notifications and reports.",
@@ -62,7 +62,7 @@
     "v1.0.1 published: private GitHub repository sparksaeid/signal-trader, releases v1.0.0 and v1.0.1, CI run 47511410771 passed backend/miniapp/docker, and the VPS synced to f363391 with /health/ready 200",
     "Pending MT5 entries and the signal feed: a LIMIT/STOP entry is acknowledged OPEN with zero filled, the signal tab has Signals/Rejected/All, and a resting EURUSD limit was placed and cancelled on the demo account (PR #3, deployed at 96a0523)",
     "Hosted MT5 demo acceptance complete: a market entry with SL/TP survived an agent/terminal restart, and a resting limit with SL/TP was cancelled through the Mini App API (ticket 47574780). The reconciler now matches ticketed trades by position id, adoption keeps the venue stop/ticket, and MT5 fetch_order answers from the terminal's order list",
-    "Venue-aware gates: the sheet derives the account's venue, so a broker account sizes in lots, uses USD, reaches the broker leverage ceiling, hides the multi-target ladder and offers forex starter postures; MT5 execution forces one take-profit (T920)"
+    "Venue-aware gates: the sheet derives the account's venue, so a broker account sizes in lots, uses USD, reaches the broker leverage ceiling, hides the multi-target ladder and offers forex starter postures; MT5 execution forces one take-profit (T920, deployed at aace8a1)"
   ],
   "in_progress": [
     "Broker/exchange parity audit: entry-only channel hints (T919), ping retention (T914), notifications/reports/streams for MT5, and the remaining T901-T916 items (tasks/09-broker-parity.md)",
