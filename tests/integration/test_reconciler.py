@@ -917,6 +917,112 @@ class TestLateEntryFill:
         assert len(active) == 1
 
 
+class TestCancelledEntryThatClosed:
+    async def test_a_cancelled_entry_that_filled_and_hit_its_target_is_priced(
+        self,
+        world: World,
+        reconciler: Reconciler,
+        adapter,
+        uow_factory,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Trade 53's full story: cancelled, filled, then the target hit.
+
+        The row says cancelled and nothing closed; the deals say the position
+        opened at 100 and the broker's target closed it at 105. Reopening on
+        the entry deal and booking the close is what turns that into "target
+        reached, +5" instead of silence.
+        """
+        trade_id = await bare_trade(
+            uow_factory,
+            world,
+            status=TradeStatus.CANCELLED,
+            filled_qty=Decimal("0.01"),
+            avg_entry_price=Decimal("100"),
+            sl_price=Decimal("95"),
+            initial_sl_price=Decimal("95"),
+            exchange_position_id="V-54",
+            opened_at=utcnow() - dt.timedelta(hours=2),
+        )
+        async with uow_factory() as uow:
+            uow.orders.add(
+                ExchangeOrder(
+                    trade_id=trade_id,
+                    exchange_account_id=world.account.id,
+                    client_order_id="sst-54-entry-1-deadbeef",
+                    exchange_order_id="V-54",
+                    symbol=SYMBOL,
+                    purpose=OrderPurpose.ENTRY,
+                    order_type=OrderType.MARKET,
+                    side=OrderSide.BUY,
+                    amount=Decimal("0.01"),
+                    filled=Decimal("0.01"),
+                    avg_fill_price=Decimal("100"),
+                    status=OrderStatus.FILLED,
+                )
+            )
+        entry = FillSnapshot(
+            exchange_trade_id="deal-54-entry",
+            exchange_order_id="V-54",
+            client_order_id=None,
+            symbol=SYMBOL,
+            side=OrderSide.BUY,
+            price=Decimal("100"),
+            amount=Decimal("0.01"),
+            realized_pnl=Decimal("0"),
+            timestamp=utcnow() - dt.timedelta(hours=1),
+            position_side=Side.LONG,
+            position_id="V-54",
+            venue_order_type="MARKET",
+        )
+        close = FillSnapshot(
+            exchange_trade_id="deal-54-tp",
+            exchange_order_id="venue-54-tp",
+            client_order_id=None,
+            symbol=SYMBOL,
+            side=OrderSide.SELL,
+            price=Decimal("105"),
+            amount=Decimal("0.01"),
+            fee=Decimal("0.01"),
+            realized_pnl=Decimal("5"),
+            timestamp=utcnow() - dt.timedelta(minutes=30),
+            position_side=Side.LONG,
+            position_id="V-54",
+            venue_order_type="TAKE_PROFIT",
+        )
+
+        async def deals(symbol=None, since=None):
+            return (entry, close)
+
+        monkeypatch.setattr(adapter, "fetch_my_trades", deals)
+        monkeypatch.setattr(adapter, "code", "mt5")
+        await reconciler.run_once()
+
+        async with uow_factory.read_only() as uow:
+            trade = await uow.trades.get(trade_id)
+            assert trade is not None
+            status, reason, pnl = trade.status, trade.exit_reason, trade.realized_pnl
+            keys = {
+                row.dedupe_key
+                for row in (
+                    await uow.session.execute(
+                        select(NotificationOutbox).where(
+                            NotificationOutbox.dedupe_key.in_(
+                                [f"late_fill:{trade_id}", f"closed:{trade_id}"]
+                            )
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            }
+
+        assert status is TradeStatus.CLOSED
+        assert reason is ExitReason.TP
+        assert pnl == Decimal("5")
+        assert keys == {f"late_fill:{trade_id}", f"closed:{trade_id}"}
+
+
 class TestDuplicateAdoption:
     async def test_a_ticket_any_trade_has_claimed_is_never_adopted_twice(
         self,

@@ -447,6 +447,59 @@ class Reconciler:
                 contracts=str(position.contracts),
             )
 
+    async def _reopen_cancelled_entry(self, trade_id: int) -> bool:
+        """Undo a cancellation that raced a fill the venue had already made.
+
+        The deals for the position ticket are the proof the position existed;
+        the row says cancelled with nothing closed. Reopening is the only
+        truthful state, and the owner was never told a position opened.
+        """
+        async with self._uow() as uow:
+            trade = await uow.trades.get(trade_id)
+            if (
+                trade is None
+                or trade.status is not TradeStatus.CANCELLED
+                or trade.closed_qty != ZERO
+                or trade.filled_qty <= ZERO
+            ):
+                return False
+            trade.status = TradeStatus.OPEN
+            trade.closed_at = None
+            trade.exit_reason = None
+            trade.notes = _append_note(
+                trade.notes,
+                "reopened by the reconciler: the cancelled entry had already filled",
+            )
+            await uow.outbox.release_dedupe_key(f"cancelled:{trade_id}", suffix="revoked:late-fill")
+            await uow.audit.record(
+                actor=AuditActor.RECONCILER,
+                action="trade.reopened",
+                entity_type="trade",
+                entity_id=trade_id,
+                after={
+                    "symbol": trade.symbol,
+                    "side": trade.side.value,
+                    "contracts": str(trade.filled_qty),
+                    "reason": "late entry fill",
+                },
+                correlation_id=trade.correlation_id,
+            )
+            await uow.outbox.enqueue(
+                kind=NotificationKind.SYSTEM_ERROR,
+                payload={
+                    "kind": "late_entry_fill",
+                    "trade_id": trade_id,
+                    "symbol": trade.symbol,
+                    "side": trade.side.value,
+                    "contracts": str(trade.filled_qty),
+                    "entry": str(trade.avg_entry_price),
+                },
+                dedupe_key=f"late_fill:{trade_id}",
+                correlation_id=trade.correlation_id,
+            )
+        log.warning("reconcile.late_entry_fill", trade_id=trade_id)
+        return True
+
     async def _revive_late_fill(
         self,
         account_id: int,
@@ -859,6 +912,14 @@ class Reconciler:
                     continue
                 trade_id, symbol, side = int(trade.id), trade.symbol, trade.side
                 opened_at, status = trade.opened_at, trade.status
+            if status is TradeStatus.CANCELLED:
+                # The entry filled after the cancel -- and the deals may also
+                # already contain its close at the venue (trade 53's target hit
+                # while the row still said cancelled). Reopen first so the
+                # ordinary booking and close path can price what happened.
+                if not await self._reopen_cancelled_entry(trade_id):
+                    continue
+                status = TradeStatus.OPEN
             if status not in ACTIVE_TRADE_STATUSES and status is not TradeStatus.CLOSED:
                 continue
             try:
