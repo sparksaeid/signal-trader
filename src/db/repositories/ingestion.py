@@ -378,6 +378,28 @@ class RawMessageRepository(OwnerScopedRepository):
         # an UPDATE always yields the former.
         return bool(cast("CursorResult[Any]", result).rowcount)
 
+    async def requeue_failed(self, *, since: dt.datetime) -> int:
+        """Put recent infrastructure failures back in the parse queue.
+
+        ``FAILED`` is reserved for provider outages and unexpected exceptions,
+        not for messages the model read and refused. Without this reset a
+        transient 503 was permanent: the poller only claims ``RECEIVED``, so a
+        complete gold signal that arrived during a model outage never reached
+        the executor. ``since`` bounds the retry window so an old message is
+        not re-read after its trade window has closed.
+        """
+        stmt = (
+            update(RawMessage)
+            .where(
+                RawMessage.owner_id == self.owner_id,
+                RawMessage.status == RawMessageStatus.FAILED,
+                RawMessage.received_at >= since,
+            )
+            .values(status=RawMessageStatus.RECEIVED)
+        )
+        result = await self.session.execute(stmt)
+        return int(getattr(result, "rowcount", 0) or 0)
+
     async def claim_pending(self, limit: int = 20) -> Sequence[RawMessage]:
         """Take the next batch of unparsed messages.
 

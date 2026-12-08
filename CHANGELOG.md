@@ -8,6 +8,10 @@ All notable changes are recorded here. The format follows
 
 ### Fixed
 
+- A signal that arrived while the model was unreachable was marked `failed`
+  and never read again: the parse poller claims only `received`. Recent
+  infrastructure failures are now requeued once a minute for thirty minutes, so
+  a transient 503 no longer costs a trade.
 - MT5 commands could collide on `(link_id, seq)` after a row was written out of
   band, turning every reconcile and every execution into a 500 and leaving the
   Signals tab with `execution_error`. The allocator now takes the higher of

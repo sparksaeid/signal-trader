@@ -32,6 +32,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import datetime as dt
+import time
 from typing import Protocol
 
 from src.config.logging import get_logger
@@ -76,6 +77,12 @@ QUEUE_TIMEOUT_SECONDS = 2.0
 #: model is called is a good way to make a slow provider look like a database
 #: problem.
 POLL_BATCH = 5
+
+#: A provider outage is not a verdict on the message. Retry failed rows for this
+#: long (wall clock, from receipt), once a minute. The window is the signal's
+#: own useful life: re-reading a 3 a.m. gold call at noon buys a stale trade.
+RETRY_FAILED_SECONDS = 60.0
+FAILED_RETRY_WINDOW = dt.timedelta(minutes=30)
 
 
 class ParseWorker:
@@ -124,6 +131,9 @@ class ParseWorker:
         #: channel they watch. This says only "the signal list changed", which
         #: is all the client needs to ask again.
         self._hub = hub
+        #: Throttle for the failed-row requeue; kept in memory because a restart
+        #: sweeps anyway.
+        self._last_retry = 0.0
 
     async def run(self) -> None:
         """Drain the queue, and sweep for anything it missed, until cancelled."""
@@ -146,8 +156,27 @@ class ParseWorker:
                 continue
 
             # Nothing queued: sweep. This is the path that survives a restart.
+            await self._maybe_retry_failed()
             for claimed in await self._claim():
                 await self._safely(claimed)
+
+    async def _maybe_retry_failed(self) -> None:
+        """Requeue recent provider failures, at most once a minute.
+
+        ``FAILED`` rows are the ones the worker could not read because the model
+        was unreachable -- not the ones it read and refused. Without this they
+        were stuck forever: the poller claims only ``RECEIVED``, so a complete
+        signal that arrived during a 503 never reached the executor.
+        """
+        now = time.monotonic()
+        if now - self._last_retry < RETRY_FAILED_SECONDS:
+            return
+        self._last_retry = now
+        since = dt.datetime.now(dt.UTC) - FAILED_RETRY_WINDOW
+        async with self._uow() as uow:
+            count = await uow.messages.requeue_failed(since=since)
+        if count:
+            log.info("parse.retry_failed", count=count, since=since.isoformat())
 
     async def _claim_one(self, message_id: int) -> bool:
         """Win the right to parse one specific row, or let it go."""

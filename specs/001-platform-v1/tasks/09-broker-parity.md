@@ -109,6 +109,11 @@ things to fix, ahead of the broader audit.
   signal execution returned the generic `execution_error`. The allocator now
   reads `max(seq)` and takes the higher value, and the live counter was
   repaired. A repository test pins the out-of-band case.
+- [x] T923 **A provider failure was permanent.** `FAILED` meant "retry when the
+  provider is back", but the parse poller claims only `RECEIVED`, so the four
+  signals that hit Gemini's 503 on 2026-12-08 were never read again. The parser
+  now requeues recent failures once a minute for thirty minutes; `_persist`
+  already replaces rather than accumulates, so a retry is safe.
 
 ## References
 
