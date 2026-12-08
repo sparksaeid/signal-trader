@@ -40,6 +40,13 @@ from src.parsing.reasons import RejectCode
 #: whatever mode it is in -- so this is only here to reject nonsense early.
 MAX_LEVERAGE_HINT = 200
 
+#: Words a model has mistaken for a ticker in an entry-only post ("#Buy 3774").
+#: They are directions, never symbols; without this the canonicaliser invented
+#: ``BUY/USDT:USDT`` and the card looked like a signal from a coin called BUY.
+_DIRECTION_WORDS = frozenset(
+    {"BUY", "SELL", "LONG", "SHORT", "BUY NOW", "SELL NOW", "خرید", "فروش", "لانگ", "شورت"}
+)
+
 
 def check_geometry(
     side: Side,
@@ -222,6 +229,11 @@ def validate(proposed: Extraction) -> Extraction:
         return proposed
 
     if proposed.symbol_raw is None:
+        return proposed.with_rejection(RejectCode.NO_SYMBOL, "no coin named")
+    if proposed.symbol_raw.strip().upper() in _DIRECTION_WORDS:
+        proposed = replace_extraction(proposed, symbol_raw=None).with_note(
+            "the direction word was not a symbol"
+        )
         return proposed.with_rejection(RejectCode.NO_SYMBOL, "no coin named")
 
     proposed = _prune_entries(proposed)

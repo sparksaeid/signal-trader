@@ -153,6 +153,13 @@ class TestModelAnswerIsValidated:
         assert found.rejection is not None
         assert found.rejection.code == "no_symbol"
 
+    async def test_a_direction_word_is_not_a_symbol(self) -> None:
+        """``#Buy 3774`` names no coin; "Buy" is the direction, not a ticker."""
+        provider = FakeProvider({**GOOD_PAYLOAD, "symbol": "BUY", "side": None})
+        found = await read_message("#Buy 3774", provider=provider)
+        assert found.rejection is not None
+        assert found.rejection.code == "no_symbol"
+
     async def test_no_side_is_refused(self) -> None:
         provider = FakeProvider({**GOOD_PAYLOAD, "side": None})
         found = await read_message(SIGNAL, provider=provider)

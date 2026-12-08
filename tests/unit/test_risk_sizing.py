@@ -352,6 +352,11 @@ def test_a_trade_that_cannot_meet_the_minimum_at_all_is_denied() -> None:
             leverage=5,
         )
     assert exc.value.denial.code is DenyCode.BELOW_MIN_NOTIONAL
+    # The message needs the two numbers that make it actionable: what the
+    # smallest order would risk, and what this trade was allowed to risk.
+    assert "min_risk_usd" in exc.value.denial.detail
+    assert "risk_budget_usd" in exc.value.denial.detail
+    assert "equity" in exc.value.denial.detail
 
 
 # ==========================================================================

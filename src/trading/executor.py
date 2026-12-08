@@ -492,6 +492,19 @@ class Executor:
                 # cannot hold. The screen hides the ladder for a broker, and this
                 # is the enforcement behind it.
                 risk = replace(risk, tp_count=1, tp_shares=(ONE,))
+                # Leverage at a broker is an account setting, not a per-trade
+                # choice: `order_send` has no leverage field. Sizing against the
+                # profile's 10x when the account is 1:300 overstates margin
+                # thirtyfold and can shrink or refuse a trade the broker would
+                # accept. Use the terminal's number, which the heartbeat stores.
+                link = await uow.mt5_links.for_account(int(row.id))
+                snapshot = link.account_snapshot if link is not None else None
+                # The heartbeat stores the account fields at the top level; an
+                # older shape nested them under "account". Accept both.
+                account_info = snapshot.get("account") if isinstance(snapshot, dict) else None
+                broker_leverage = int((account_info or snapshot or {}).get("leverage") or 0)
+                if broker_leverage > 0:
+                    risk = replace(risk, leverage=broker_leverage, max_leverage=broker_leverage)
             gates = gate_settings_from(
                 profile_row, allow_parallel_same_symbol=route.allow_parallel_same_symbol
             )

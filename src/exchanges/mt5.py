@@ -246,6 +246,15 @@ class Mt5Adapter:
                 wanted.add(_resolve_symbol(self._specs, symbol))
             except SymbolNotSupportedError:
                 continue
+        # MT5 leverage is account-wide. An adopted position must carry it, or
+        # the row says 1x and every margin/exposure number built from it is
+        # wrong.
+        leverage: int | None = None
+        async with self._uow.read_only() as uow:
+            link = await uow.mt5_links.get(self._link_id)
+            if link is not None and link.account_snapshot:
+                raw_leverage = link.account_snapshot.get("leverage")
+                leverage = int(raw_leverage) if raw_leverage else None
         out: list[PositionSnapshot] = []
         for raw in positions:
             symbol = str(raw.get("symbol") or "")
@@ -264,6 +273,7 @@ class Mt5Adapter:
                     take_profit=_dec_or_none(raw.get("tp")) or None,
                     mark_price=_dec_or_none(raw.get("price_current")),
                     unrealized_pnl=_dec_or_none(raw.get("profit")),
+                    leverage=leverage,
                 )
             )
         return out

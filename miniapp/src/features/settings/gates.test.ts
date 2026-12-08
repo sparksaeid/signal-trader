@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   GATES,
+  defaultRiskValue,
   gatesFrom,
   hasChanges,
   patchFor,
@@ -197,12 +198,38 @@ describe('the venue the account belongs to', () => {
     expect(riskValueShape('fixed_qty').valueKey).toBe('settings.gates.riskPerTrade.qty')
   })
 
-  it("lets a broker's leverage ceiling reach 1:500", () => {
-    const mt5 = gatesFrom(profile(), {}, 'mt5')
+  it('hides leverage rows on a broker account', () => {
+    // A broker sets leverage on the account; `order_send` has no leverage
+    // field. Showing a per-trade ceiling there is a control that does nothing.
+    const keys = gatesFrom(profile(), {}, 'mt5').map((row) => row.spec.key)
+    expect(keys).not.toContain('maxLeverage')
+    expect(keys).not.toContain('leverageMode')
+    expect(keys).not.toContain('leverage')
+
     const crypto = gatesFrom(profile(), {}, 'crypto')
-    const max = (rows: typeof mt5) => rows.find((row) => row.spec.key === 'maxLeverage')!.spec.max
-    expect(max(mt5)).toBe(500)
-    expect(max(crypto)).toBe(125)
+    expect(crypto.find((row) => row.spec.key === 'maxLeverage')!.spec.max).toBe(125)
+  })
+
+  it('starts a broker fixed quantity at one minimum lot', () => {
+    const shape = riskValueShape('fixed_qty', 'mt5')
+    expect(shape.min).toBe(0.01)
+    expect(shape.step).toBe(0.01)
+    expect(shape.max).toBe(100)
+    expect(defaultRiskValue('fixed_qty', 'mt5')).toBe(0.01)
+    expect(defaultRiskValue('fixed_qty', 'crypto')).toBe(0.001)
+    expect(defaultRiskValue('percent_balance', 'mt5')).toBe(1)
+  })
+
+  it('hides the hard ceiling in percent mode and the entry count without a ladder', () => {
+    const percent = gatesFrom(profile({ risk_mode: 'percent_balance', entry_mode: 'first_only' }))
+    const keys = percent.map((row) => row.spec.key)
+    expect(keys).not.toContain('maxRisk')
+    expect(keys).not.toContain('maxEntries')
+
+    const fixed = gatesFrom(profile({ risk_mode: 'fixed_qty', entry_mode: 'ladder' }))
+    expect(fixed.map((row) => row.spec.key)).toEqual(
+      expect.arrayContaining(['maxRisk', 'maxEntries']),
+    )
   })
 
   it('asks for a lot-unit label that both languages have', () => {
