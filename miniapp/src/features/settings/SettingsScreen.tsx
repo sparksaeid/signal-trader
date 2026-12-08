@@ -54,7 +54,6 @@ import { useTheme, type ThemePreference } from '@/app/theme'
 import { setLanguage } from '@/shared/i18n'
 import { type AdaptedAccount, adaptAccounts, adaptChannels } from '@/features/settings/adapt'
 import {
-  GATES,
   type GateValue,
   type GateVenue,
   defaultRiskValue,
@@ -374,7 +373,6 @@ export function SettingsScreen() {
             />
             <Row
               label={c.t('settings.risk.gates')}
-              value={c.tn('settings.risk.gatesValue', GATES.length)}
               hint={c.t('settings.risk.defaultsHint')}
               // Cleared, or this row would reopen on whichever channel's rules
               // were edited last -- the defaults edited under a channel's name.

@@ -30,6 +30,8 @@ All notable changes are recorded here. The format follows
 
 ### Fixed
 
+- A total-position-cap refusal now says what the new trade would add, not only
+  what is already open, so "0 of 500" is no longer a dead end.
 - An entry-only `#Buy 3774` was parsed as a coin called `BUY` (`BUY/USDT:USDT`).
   Direction words are now rejected as `no_symbol`.
 - A `below_min_notional` refusal now says what the broker's smallest order would
