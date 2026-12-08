@@ -54,3 +54,9 @@ quantity seeds `0.01 lots`, Advanced holds seven rules, the channel search
 filters, and the Signals tab names the source channels. A controlled EURUSD
 limit then sized `0.01` lots at the account's 1:300, placed ticket `47646375`,
 and was cancelled through the API.
+
+The multi-target restoration was exercised live on trade 45: three TP legs
+(`0.02` / `0.01` / `0.02`) were written, the entry attached the last rung, and
+`TargetManager` closed TP1 (`0.02`, ticket `47659997`) at market when its price
+was reached. The leg became `filled`, the trade moved to `scaling_out`, and the
+remaining `0.03` closed through `POST /trades/45/close`.
