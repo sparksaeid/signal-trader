@@ -6,7 +6,7 @@
   "baseline": "specs/001-platform-v1",
   "current_feature": "specs/001-platform-v1",
   "current_feature_status": "released",
-  "current_action": "v1.1.0 is tagged and published (tag v1.1.0 at commit c767199, CI run 47802210069, GitHub release v1.1.0). Post-release fixes are deployed on main: b1a40a95 (PR #10) keeps a signal's channel title while the channel is disabled, and 0aa67f94 (PR #11) makes MT5 wait for a positive quote, prefer XAUUSD over the XAUUSDT synthetic, and deny a missing live price as no_market_price instead of no_entries. The VPS is synced with readiness 200 and package 1.1.0.",
+  "current_action": "v1.1.0 is tagged and published (tag v1.1.0 at commit c767199, CI run 47802210069, GitHub release v1.1.0). Post-release fixes are deployed on main: b1a40a95 (PR #10) channel titles, 0aa67f94 (PR #11) MT5 gold quotes, 1fd6f084 (PR #12) the command-sequence self-heal after the live counter collision, and a4f92e19 (PR #13) automatic retry of model-outage failures. The live MT5 next_seq was repaired, reconciliation is clean, and the VPS readiness is 200 at package 1.1.0.",
   "phase": 1,
   "next_feature": null,
   "next_action": "Finish the v1.1.0 qualification, tag and deployment, then continue broker parity: T919 entry-only channel hints, T914 ping retention, and MT5 notifications and reports.",
@@ -65,7 +65,9 @@
     "Venue-aware gates: the sheet derives the account's venue, so a broker account sizes in lots, uses USD, reaches the broker leverage ceiling, hides the multi-target ladder and offers forex starter postures; MT5 execution forces one take-profit (T920, deployed at aace8a1)",
     "v1.1.0 published: SemVer minor with venue-aware gates and the MT5 pending/reconciliation path; tag v1.1.0 at c767199, CI run 47802210069, GitHub release, VPS synced with readiness 200 and image sha256:27eb356c248abb653f76672118cbe7843b24894bea6f620a62075ebc9d385720",
     "Post-1.1.0 fix deployed at b1a40a95 (PR #10, CI run 47814147368): signal titles resolve against the owner's full channel list, so a card no longer says '?' while its channel is disabled",
-    "Post-1.1.0 gold-price fix deployed at 0aa67f94 (PR #11, CI run 47864302927): the MT5 worker waits for a positive tick after selecting a symbol, XAU/USDT resolves to XAUUSD rather than the XAUUSDT synthetic, and a market entry with no live quote is denied no_market_price. A live XAUUSD ping returned 3760.93 after the worker update"
+    "Post-1.1.0 gold-price fix deployed at 0aa67f94 (PR #11, CI run 47864302927): the MT5 worker waits for a positive tick after selecting a symbol, XAU/USDT resolves to XAUUSD rather than the XAUUSDT synthetic, and a market entry with no live quote is denied no_market_price. A live XAUUSD ping returned 3760.93 after the worker update",
+    "Post-1.1.0 execution outage repaired: a manual maintenance command left mt5_link.next_seq behind max(seq), so every command insert hit the unique (link_id, seq), reconciliation failed every 30 seconds and execution returned execution_error. The live counter was repaired; 1fd6f084 (PR #12) makes the allocator take max(seq)+1, and a repository test pins it",
+    "Post-1.1.0 provider-retry fix deployed at a4f92e19 (PR #13): recent FAILED parses are requeued once a minute for thirty minutes, so a transient model 503 no longer costs a trade; an integration test pins the requeue"
   ],
   "in_progress": [
     "Broker/exchange parity audit: entry-only channel hints (T919), ping retention (T914), notifications/reports/streams for MT5, and the remaining T901-T916 items (tasks/09-broker-parity.md)",
@@ -77,6 +79,7 @@
     "Telegram login is unit-tested against a fake client; a real phone + code + 2FA round trip was completed manually on 2026-12-03.",
     "alembic check reports enum-value CHECK constraints that the database enforces but model metadata does not declare; the migration-parity test ignores constraint diffs by design.",
     "GitHub branch protection and rulesets are unavailable on a private repository on the free plan (HTTP 403: upgrade to Pro or make it public). Main is kept green by CI and the PR process; enabling enforcement needs a plan upgrade or a public repository.",
+    "GitHub Actions jobs do not start: the account reports failed payments or a spending limit that needs to be increased (run 47986708098). Local ruff/mypy/pytest and the frontend suite are the qualification until billing is restored.",
     "The frontend admin surface is deliberately inside Settings rather than a sixth tab, matching the five-tab product shape."
   ],
   "open_gates": [
