@@ -91,7 +91,7 @@ from src.domain.enums import (
     VenueKind,
 )
 from src.domain.money import ONE
-from src.domain.risk import RiskSettings
+from src.domain.risk import RiskSettings, with_venue_costs
 from src.domain.signal import SignalIntent, split_by_entry
 from src.exchanges.errors import AmbiguousResultError, ExchangeError, SymbolNotSupportedError
 from src.exchanges.models import Balance, SymbolSpec
@@ -486,6 +486,7 @@ class Executor:
             targets = await uow.signals.targets(parsed_signal_id)
             intent = signal_intent_from(signal, targets, invert=route.invert_side)
             risk = risk_settings_from(profile_row, size_multiplier=route.size_multiplier)
+            risk = with_venue_costs(risk, row.venue_kind)
             if row.venue_kind is VenueKind.MT5:
                 # MT5 v1 carries one attached take-profit; a three-target
                 # profile must not make the planner split a ladder the terminal
