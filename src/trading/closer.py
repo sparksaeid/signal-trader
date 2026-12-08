@@ -133,14 +133,21 @@ class Closer:
         trade_id: int,
         *,
         percent: Decimal | None = None,
+        quantity: Decimal | None = None,
         reason: ExitReason = ExitReason.MANUAL,
         actor: AuditActor = AuditActor.OWNER,
+        target_leg_id: int | None = None,
     ) -> CloseResult:
-        """Close all of a position, or a percentage of what is left.
+        """Close all of a position, a percentage of what is left, or an exact qty.
 
         ``percent`` is of the *remaining* quantity, not of the original. "Close
         half" said twice closes half and then half of the half, which is what
         the words mean and what a second tap on a phone should do.
+
+        ``quantity`` is the target manager's route: an exact rung size, already
+        expressed in venue units. ``target_leg_id`` links the close order to the
+        take-profit leg so ``sync_legs`` marks that rung filled when the order
+        fills, instead of leaving it pending behind a completed target.
         """
         async with self._uow.read_only() as uow:
             trade = await uow.trades.get(trade_id)
@@ -157,11 +164,12 @@ class Closer:
 
         spec = adapter.spec(symbol)
         reference_price = await adapter.mark_price(symbol)
-        qty = (
-            remaining
-            if percent is None
-            else spec.round_amount(percent_of(remaining, min(percent, HUNDRED)), RoundDir.DOWN)
-        )
+        if quantity is not None:
+            qty = min(spec.round_amount(quantity, RoundDir.DOWN), remaining)
+        elif percent is None:
+            qty = remaining
+        else:
+            qty = spec.round_amount(percent_of(remaining, min(percent, HUNDRED)), RoundDir.DOWN)
         if qty <= ZERO:
             return CloseResult(
                 trade_id=trade_id,
@@ -175,7 +183,15 @@ class Closer:
 
         async with self._locks.hold(trade_key(account_id, symbol)):
             return await self._send_close(
-                trade_id, adapter, account_id, symbol, side, qty, reason, actor
+                trade_id,
+                adapter,
+                account_id,
+                symbol,
+                side,
+                qty,
+                reason,
+                actor,
+                target_leg_id=target_leg_id,
             )
 
     async def _send_close(
@@ -188,6 +204,8 @@ class Closer:
         qty: Decimal,
         reason: ExitReason,
         actor: AuditActor,
+        *,
+        target_leg_id: int | None = None,
     ) -> CloseResult:
         async with self._uow() as uow:
             trade = await uow.trades.get(trade_id)
@@ -205,13 +223,18 @@ class Closer:
             )
             row = new_order_row(
                 trade=trade,
-                purpose=OrderPurpose.CLOSE,
+                purpose=OrderPurpose.TP if target_leg_id is not None else OrderPurpose.CLOSE,
                 leg=leg,
                 order_type=OrderType.MARKET,
                 side=closing_order_side(side),
                 amount=qty,
                 reduce_only=True,
-                request={"reason": reason.value, "actor": actor.value},
+                position_leg_id=target_leg_id,
+                request={
+                    "reason": reason.value,
+                    "actor": actor.value,
+                    **({"target_leg_id": target_leg_id} if target_leg_id else {}),
+                },
             )
             uow.orders.add(row)
             if qty >= trade.remaining_qty:

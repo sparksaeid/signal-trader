@@ -1208,13 +1208,13 @@ function GatesSheet({
             sheet of its own reached from a row on the settings screen, which
             meant a channel given "its own settings" got its own eleven gates
             and went on sharing everybody else's ladder. */}
-        {venue !== 'mt5' && <TargetShares open={open} profileId={profileId} onChange={setLadder} />}
+        <TargetShares open={open} profileId={profileId} onChange={setLadder} />
 
         {profile && (
           <TrailingRules
             open={open}
             profile={profile}
-            targets={venue === 'mt5' ? 1 : (ladder?.length ?? profile.tp_count)}
+            targets={ladder?.length ?? profile.tp_count}
             onChange={setTrail}
           />
         )}

@@ -215,10 +215,10 @@ describe('the pre-trade gates', () => {
     expect(decrease).toBeDisabled()
   })
 
-  it('sizes the gates for a broker account and hides the crypto ladder', async () => {
+  it('sizes the gates for a broker account and keeps the multi-target ladder', async () => {
     // The same sheet, the same profile row: what changes is the account the
-    // channel routes to. A broker posture is lots and one target; a three-rung
-    // ladder here would be a control the terminal cannot honour.
+    // channel routes to. A broker posture is lots and account leverage; the
+    // ladder is still read because earlier targets are managed by the bot.
     const broker = [{ ...ACCOUNTS[0], exchange: 'mt5', label: 'mt5-demo' }]
     await open(/دروازه‌ها/, { accounts: broker })
     const sheet = panel()
@@ -227,7 +227,7 @@ describe('the pre-trade gates', () => {
     expect(within(sheet).getByText(/اهرم را بروکر/)).toBeInTheDocument()
     expect(within(sheet).getByText('فارکس محافظه‌کارانه')).toBeInTheDocument()
     expect(within(sheet).queryByText('تهاجمی')).toBeNull()
-    expect(within(sheet).queryByText('سهم هر هدف')).toBeNull()
+    expect(within(sheet).getByText('سهم هر هدف')).toBeInTheDocument()
     // Leverage is an account setting at a broker, not a per-trade rule.
     expect(sheet.querySelector('[data-gate="maxLeverage"]')).toBeNull()
     expect(sheet.querySelector('[data-gate="leverage"]')).toBeNull()

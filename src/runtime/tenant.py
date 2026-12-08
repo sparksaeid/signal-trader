@@ -52,6 +52,7 @@ from src.trading.executor import Executor
 from src.trading.marks import Marks
 from src.trading.reconciler import Reconciler
 from src.trading.streams import StreamSupervisor
+from src.trading.targets import TargetManager
 from src.trading.trailing import TrailingEngine
 from src.trading.updates import OrderUpdates
 from src.trading.watchdog import ProtectionWatchdog
@@ -157,6 +158,7 @@ class TenantRuntime:
             )
             watchdog = ProtectionWatchdog(self.uow, pool, brackets, lifecycle=self.lifecycle)
             streams = StreamSupervisor(self.uow, pool, updates, marks=self.marks, hub=self.hub)
+            targets = TargetManager(self.uow, pool, closer)
             self.closer = closer
             self.executor = executor
 
@@ -170,6 +172,7 @@ class TenantRuntime:
 
             self._add("execution", ExecutionWorker(self.uow, self._tradeable, executor).run)
             self._add("watchdog", watchdog.run)
+            self._add("targets", targets.run)
             self._add(
                 "reconcile",
                 ReconcileLoop(

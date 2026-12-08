@@ -10,6 +10,9 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- MT5 reads the full take-profit ladder again. The broker holds the last target
+  on the position; the bot closes the earlier targets at market as they are
+  reached. The target-shares editor is back on the broker gates sheet.
 - The add-channel picker has a search box that filters by channel name or
   `@username`, so a 200-channel account does not have to scroll.
 - The gates sheet keeps the day-to-day rules on the first screen and puts the

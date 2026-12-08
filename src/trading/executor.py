@@ -488,11 +488,12 @@ class Executor:
             risk = risk_settings_from(profile_row, size_multiplier=route.size_multiplier)
             risk = with_venue_costs(risk, row.venue_kind)
             if row.venue_kind is VenueKind.MT5:
-                # MT5 v1 carries one attached take-profit; a three-target
-                # profile must not make the planner split a ladder the terminal
-                # cannot hold. The screen hides the ladder for a broker, and this
-                # is the enforcement behind it.
-                risk = replace(risk, tp_count=1, tp_shares=(ONE,))
+                # MT5 holds one take-profit on the position. The profile's
+                # ladder is still read: the last target rides on the entry and
+                # the earlier rungs are closed by the target manager at market.
+                # Forcing tp_count=1 here silently discarded TP2/TP3, which is
+                # the bug this branch used to cause.
+                #
                 # Leverage at a broker is an account setting, not a per-trade
                 # choice: `order_send` has no leverage field. Sizing against the
                 # profile's 10x when the account is 1:300 overstates margin
@@ -949,12 +950,13 @@ class Executor:
         """
         stop = StopSpec(trigger_price=placement.plan.stop_price)
         attach = adapter.capabilities.stop_on_entry
-        # A venue with one TP per position (MT5) gets the first target attached
-        # to the entry. The bracket manager skips the ladder for that capability
-        # rather than trying to place triggers the broker cannot hold.
+        # A venue with one TP per position (MT5) gets the **last** target
+        # attached to the entry. The earlier rungs are taken at market by the
+        # target manager as the price reaches them, so the whole ladder is read
+        # instead of silently discarding TP2/TP3.
         take_profit = None
         if not adapter.capabilities.multi_target_positions and placement.plan.targets:
-            take_profit = StopSpec(trigger_price=placement.plan.targets[0].price)
+            take_profit = StopSpec(trigger_price=placement.plan.targets[-1].price)
 
         async with self._uow.read_only() as uow:
             rows = [
