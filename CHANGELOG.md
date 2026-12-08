@@ -6,6 +6,8 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-08
+
 ### Fixed
 
 - A signal that arrived while the model was unreachable was marked `failed`
@@ -26,6 +28,11 @@ All notable changes are recorded here. The format follows
   lookup listed only enabled channels, so every card from a channel that was
   temporarily switched off fell back to the placeholder. Signals from it are
   still in the feed; naming the channel does not enable it.
+
+### Changed
+
+- The repository is public so GitHub Actions runs without a paid plan. `NOTICE`
+  now says that visibility is not a license; the source remains proprietary.
 
 ## [1.1.0] - 2026-12-07
 
