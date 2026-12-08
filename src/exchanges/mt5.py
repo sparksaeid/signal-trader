@@ -399,6 +399,12 @@ class Mt5Adapter:
         # found nothing and every close answered "no MT5 position".
         ticket = await self._ticket_for(symbol, side)
         if ticket is None:
+            # The cached snapshot is written by the heartbeat, which can be a
+            # minute behind. A close issued seconds after the entry (trade 50,
+            # 2026-12-08) then answered "no position" for a position that was
+            # right there. Ask the terminal before believing the cache.
+            ticket = await self._ticket_for(symbol, side, fresh=True)
+        if ticket is None:
             raise PositionGoneError(f"no MT5 position in {symbol} to close")
         status, result = await self._command(
             "close",
@@ -672,17 +678,26 @@ class Mt5Adapter:
             f"no bridge result for command {command_uid} within the timeout; not resent"
         )
 
-    async def _ticket_for(self, symbol: str, side: OrderSide | Side) -> str | None:
+    async def _ticket_for(
+        self, symbol: str, side: OrderSide | Side, *, fresh: bool = False
+    ) -> str | None:
+        if fresh:
+            wanted = Side.LONG if side in (OrderSide.BUY, Side.LONG) else Side.SHORT
+            live = await self.fetch_positions([symbol], fresh=True)
+            for position in live:
+                if position.side is wanted and position.ticket is not None:
+                    return str(position.ticket)
+            return None
         async with self._uow.read_only() as uow:
             link = await uow.mt5_links.get(self._link_id)
-            positions = (
+            cached = (
                 list(link.account_snapshot.get("positions", []))
                 if link is not None and link.account_snapshot
                 else []
             )
         want = _clean_symbol(_broker_symbol(self._specs, symbol))
         want_side = "BUY" if side in (OrderSide.BUY, Side.LONG) else "SELL"
-        for raw in positions:
+        for raw in cached:
             if _clean_symbol(str(raw.get("symbol") or "")) != want:
                 continue
             if str(raw.get("type", "")).upper() != want_side:
