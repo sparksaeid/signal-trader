@@ -6,7 +6,7 @@
   "baseline": "specs/001-platform-v1",
   "current_feature": "specs/001-platform-v1",
   "current_feature_status": "released",
-  "current_action": "v1.2.1 is the current patch release: MT5 reads the full take-profit ladder again (the last rung rides on the position, earlier rungs are closed by TargetManager at market), and the forex cost buffer is tightened to 0.3 + 0.5 bps. Release qualification, tag and deployment are in progress.",
+  "current_action": "v1.2.1 is tagged and published (tag v1.2.1 at commit 1e03edd, CI run 48065301749, GitHub release v1.2.1). MT5 reads the full take-profit ladder again: the last rung rides on the position, TargetManager closes the earlier rungs at market, and the forex cost buffer is 0.3 + 0.5 bps. The VPS is synced with readiness 200, package 1.2.1 and image sha256:292c4c601fa5e4df03ee876cf11af9b96719c852b36fdc7ce20c3be8af579fa3.",
   "phase": 1,
   "next_feature": null,
   "next_action": "Watch the next fresh channel signal through parsing and execution, then continue broker parity: T919 entry-only channel hints, T914 ping retention, MT5 notifications/reports, and the remaining T901-T916 items.",
@@ -73,7 +73,9 @@
     "A main-protection ruleset is active on the now-public repository: pull request, backend/miniapp/docker checks, strict up-to-date checks, no deletion or force-push; admins keep a recovery bypass",
     "v1.2.0 published: minor release with the Essential/Advanced gates, venue-sized fixed quantity and MT5 account leverage, the forex cost buffer, channel search and clearer refusals; tag v1.2.0 at 913eec9, CI run 48024771607, GitHub release, VPS at package 1.2.0 with readiness 200",
     "Live Mini App pass through the SSH tunnel: MT5 gates hide leverage, fixed quantity seeds 0.01 lots, the Advanced section contains the seven caps/entry rules, channel search filters the Forex channels, and the Signals tab shows the source channel names",
-    "Controlled EURUSD demo acceptance after the cost-buffer fix: a fresh limit signal sized 0.01 lots at 1:300, placed ticket 47646375 with SL 1.08450, then cancelled through the API (trade 36 and order 19 both cancelled)"
+    "Controlled EURUSD demo acceptance after the cost-buffer fix: a fresh limit signal sized 0.01 lots at 1:300, placed ticket 47646375 with SL 1.08450, then cancelled through the API (trade 36 and order 19 both cancelled)",
+    "v1.2.1 published: patch release restoring the full MT5 take-profit ladder and tightening the forex cost buffer; tag v1.2.1 at 1e03edd, CI run 48065301749, GitHub release, VPS at package 1.2.1 with readiness 200",
+    "Multi-target MT5 acceptance on trade 45: three TP legs (0.02/0.01/0.02), the last attached to the position, TargetManager closed TP1 at market (ticket 47659997), the leg became filled and the trade scaling_out; the remaining 0.03 closed through the API"
   ],
   "in_progress": [
     "Broker/exchange parity audit: entry-only channel hints (T919), ping retention (T914), notifications/reports/streams for MT5, and the remaining T901-T916 items (tasks/09-broker-parity.md)",
@@ -85,6 +87,7 @@
     "Telegram login is unit-tested against a fake client; a real phone + code + 2FA round trip was completed manually on 2026-12-03.",
     "alembic check reports enum-value CHECK constraints that the database enforces but model metadata does not declare; the migration-parity test ignores constraint diffs by design.",
     "A `main-protection` ruleset is active since 2026-12-08: main requires a pull request and the backend/miniapp/docker checks, with strict up-to-date checks and no deletion or force-push. Repository admins keep a bypass for recovery.",
+    "MT5 holds one take-profit on the position; the earlier rungs are closed by TargetManager every five seconds. If the process is down, an earlier target is skipped, but the last take-profit and the stop remain at the venue.",
     "The frontend admin surface is deliberately inside Settings rather than a sixth tab, matching the five-tab product shape."
   ],
   "open_gates": [
