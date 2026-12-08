@@ -6,6 +6,8 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-08
+
 ### Added
 
 - The add-channel picker has a search box that filters by channel name or
