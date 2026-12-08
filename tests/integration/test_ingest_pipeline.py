@@ -286,6 +286,26 @@ class TestWorkerPersistence:
         assert row is not None
         assert row.status is RawMessageStatus.FAILED
 
+    async def test_a_provider_outage_is_requeued_for_a_later_sweep(
+        self, session: AsyncSession, owner, channel: Channel
+    ) -> None:
+        """A 503 is not a permanent verdict, and the poller claims only RECEIVED.
+
+        Without this reset a complete signal that arrived during a model outage
+        stayed ``failed`` forever and nothing downstream ever saw it.
+        """
+        message_id = await self._record(session, owner, channel, 1006)
+        worker = ParseWorker(factory(session, owner), asyncio.Queue(), provider=None)
+        await worker.parse_one(message_id)
+
+        since = dt.datetime.now(dt.UTC) - dt.timedelta(minutes=5)
+        async with factory(session, owner)() as uow:
+            assert await uow.messages.requeue_failed(since=since) >= 1
+
+        row = await UnitOfWork(session, owner.id).messages.get(message_id)
+        assert row is not None
+        assert row.status is RawMessageStatus.RECEIVED
+
     async def test_re_parsing_replaces_rather_than_accumulates(
         self, session: AsyncSession, owner, channel: Channel
     ) -> None:
