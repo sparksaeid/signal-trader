@@ -16,6 +16,10 @@ All notable changes are recorded here. The format follows
 
 ### Changed
 
+- MT5 sizing uses a forex cost buffer (1 bp commission + 2 bps slippage)
+  instead of the crypto 5 + 20 bps. The old buffer turned a five-pip EURUSD
+  stop into a $3.76 minimum-lot risk against a $0.97 budget and denied valid
+  signals on the small demo account.
 - The gates follow the account's venue: a broker sizes a fixed quantity in
   lots from `0.01` with a `0.01` step, and leverage rows are hidden because the
   broker sets leverage on the account. MT5 sizing uses the account leverage

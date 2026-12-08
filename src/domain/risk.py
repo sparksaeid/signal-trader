@@ -38,7 +38,7 @@ equivalent at ``E`` must produce the same total risk.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 
 from src.domain.deny import DenyCode, TradeDeniedError
@@ -49,6 +49,7 @@ from src.domain.enums import (
     OnInsufficientMargin,
     RiskMode,
     Side,
+    VenueKind,
 )
 from src.domain.money import (
     HUNDRED,
@@ -69,6 +70,26 @@ from src.domain.signal import SignalIntent
 #: BingX is 5 bps on USDT-M perpetuals. Phase 5 reads the real number off the
 #: market; until then this is deliberately not optimistic.
 DEFAULT_TAKER_FEE_BPS = Decimal(5)
+
+#: A retail MT5 account pays the spread in the quoted price, not five basis
+#: points a side, and 20 bps of slippage is a crypto default that swamps a
+#: five-pip forex stop: it turned a $0.50 minimum-lot risk into $3.76 and denied
+#: a valid EURUSD signal on a $97 demo (2026-12-08).
+MT5_TAKER_FEE_BPS = Decimal(1)
+MT5_SLIPPAGE_BPS = Decimal(2)
+
+
+def with_venue_costs(settings: RiskSettings, venue: VenueKind) -> RiskSettings:
+    """The cost buffer the venue actually charges.
+
+    Crypto perps keep the profile's taker fee and slippage. A broker's spread is
+    already in the price, so the buffer is a small commission/slippage allowance;
+    using the crypto numbers here inflates every stop and makes small accounts
+    fail the minimum-lot check for no real reason.
+    """
+    if venue is VenueKind.MT5:
+        return replace(settings, taker_fee_bps=MT5_TAKER_FEE_BPS, slippage_bps=MT5_SLIPPAGE_BPS)
+    return settings
 
 
 @dataclass(frozen=True, slots=True)
