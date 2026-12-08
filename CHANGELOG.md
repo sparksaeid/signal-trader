@@ -8,6 +8,10 @@ All notable changes are recorded here. The format follows
 
 ### Fixed
 
+- MT5 commands could collide on `(link_id, seq)` after a row was written out of
+  band, turning every reconcile and every execution into a 500 and leaving the
+  Signals tab with `execution_error`. The allocator now takes the higher of
+  `mt5_link.next_seq` and `max(seq) + 1`, so it heals instead of staying stuck.
 - A gold signal that wrote `Entry: 3788` was denied as "no entry price" while
   the market was open. The MT5 worker read the first tick of a just-selected
   symbol — `(0, 0, 0)` until its feed starts — as a real quote, and the broker

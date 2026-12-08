@@ -551,7 +551,11 @@ class Mt5Adapter:
                 raise ExchangeUnavailableError("the bridge link no longer exists")
             if link.status.value == "revoked":
                 raise ExchangeUnavailableError("the bridge link is revoked")
-            seq = int(link.next_seq)
+            # The counter is the allocator, but rows written out of band can
+            # leave it behind; the unique (link_id, seq) then turns every new
+            # command into a 500. Take the higher of the counter and max+1.
+            highest = await uow.mt5_commands.max_seq(self._link_id)
+            seq = max(int(link.next_seq), highest + 1)
             link.next_seq = seq + 1
             uow.session.add(
                 Mt5Command(

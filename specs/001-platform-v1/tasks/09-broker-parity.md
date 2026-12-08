@@ -103,6 +103,12 @@ things to fix, ahead of the broader audit.
   retries for a positive tick, MT5 prefers base+USD over base+USDT, the adapter
   refuses a zero price, and a missing live price has its own `no_market_price`
   reason.
+- [x] T922 **Every execution said `execution_error`.** After a manual MT5
+  command advanced `max(seq)` past `mt5_link.next_seq`, every command insert
+  hit `uq_mt5_command_link_id_seq`; reconciliation failed every 30 seconds and
+  signal execution returned the generic `execution_error`. The allocator now
+  reads `max(seq)` and takes the higher value, and the live counter was
+  repaired. A repository test pins the out-of-band case.
 
 ## References
 

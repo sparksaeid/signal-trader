@@ -7,7 +7,7 @@ import uuid
 from collections.abc import Sequence
 from typing import ClassVar
 
-from sqlalchemy import update
+from sqlalchemy import func, update
 
 from src.db.base import utcnow
 from src.db.models.mt5 import Mt5Command, Mt5Event, Mt5Link
@@ -59,6 +59,21 @@ class Mt5CommandRepository(OwnerScopedRepository):
             .limit(limit)
         )
         return (await self.session.execute(stmt)).scalars().all()
+
+    async def max_seq(self, link_id: int) -> int:
+        """The highest sequence already written for this link.
+
+        ``Mt5Link.next_seq`` is the allocator, but it can fall behind rows
+        written out of band -- a manual maintenance command, a restore, an old
+        worker row. The unique ``(link_id, seq)`` then turns every new command
+        into a 500 until the counter is repaired; one indexed max is cheaper
+        than that outage.
+        """
+        stmt = self.scoped_on(Mt5Command, func.max(Mt5Command.seq)).where(
+            Mt5Command.link_id == link_id
+        )
+        highest = (await self.session.execute(stmt)).scalar_one_or_none()
+        return int(highest or 0)
 
     async def claim(self, command: Mt5Command) -> None:
         command.status = Mt5CommandStatus.SENT
