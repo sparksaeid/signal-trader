@@ -6,13 +6,24 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
-## [1.2.0] - 2026-12-08
+## [1.2.1] - 2026-12-08
 
 ### Added
 
 - MT5 reads the full take-profit ladder again. The broker holds the last target
   on the position; the bot closes the earlier targets at market as they are
   reached. The target-shares editor is back on the broker gates sheet.
+
+### Changed
+
+- MT5 sizing uses a forex cost buffer of 0.3 bps commission a side plus 0.5 bps
+  slippage (1.1 bps total). The first attempt at 1 + 2 bps is still 4.3 pips on
+  EURUSD and made a 1.8-pip stop look like six pips of risk.
+
+## [1.2.0] - 2026-12-08
+
+### Added
+
 - The add-channel picker has a search box that filters by channel name or
   `@username`, so a 200-channel account does not have to scroll.
 - The gates sheet keeps the day-to-day rules on the first screen and puts the
@@ -21,10 +32,6 @@ All notable changes are recorded here. The format follows
 
 ### Changed
 
-- MT5 sizing uses a forex cost buffer (1 bp commission + 2 bps slippage)
-  instead of the crypto 5 + 20 bps. The old buffer turned a five-pip EURUSD
-  stop into a $3.76 minimum-lot risk against a $0.97 budget and denied valid
-  signals on the small demo account.
 - The gates follow the account's venue: a broker sizes a fixed quantity in
   lots from `0.01` with a `0.01` step, and leverage rows are hidden because the
   broker sets leverage on the account. MT5 sizing uses the account leverage
