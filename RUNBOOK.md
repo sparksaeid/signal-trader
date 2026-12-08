@@ -173,8 +173,8 @@ pass, then reconnect. Never retry a code automatically.
 
 Versions follow SemVer 2.0.0. Patch releases are compatible fixes, minor
 releases add a capability, and major releases break a public contract. `v1.0.0`
-is the baseline; `v1.0.1` is a patch; `v1.1.0` is the current minor and adds the
-venue-aware gates and the completed MT5 pending/reconciliation path.
+is the baseline; `v1.1.0` added venue-aware gates and the MT5 pending path;
+`v1.1.1` is the current patch for the execution and parsing fixes.
 `trading_enabled` and `production_ready` stay false until the manual gates have
 evidence, regardless of the code version.
 

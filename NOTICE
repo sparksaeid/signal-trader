@@ -3,9 +3,10 @@ Signal Trader
 
 Copyright (c) 2026 the Signal Trader owners. All rights reserved.
 
-This repository is proprietary and confidential. It is not published under an
-open-source license: no right to use, copy, modify, distribute or sublicense is
-granted except by a separate written agreement with the copyright holder.
+This repository's source is publicly visible so that CI can run without a paid
+plan and so the code can be reviewed. **Visibility is not a license.** It remains
+proprietary: no right to use, copy, modify, distribute or sublicense is granted
+except by a separate written agreement with the copyright holder.
 
 Third-party components keep their own licenses. The principal ones are:
 
