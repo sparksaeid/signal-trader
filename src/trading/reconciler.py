@@ -788,7 +788,6 @@ class Reconciler:
         """
         before_status = found_targets = None
         after_status = None
-        revised = False
         async with self._uow() as uow:
             trade = await uow.trades.get(trade_id)
             if trade is None:
@@ -808,35 +807,53 @@ class Reconciler:
             after_status = trade.status
             if before_status in ACTIVE_TRADE_STATUSES and after_status is TradeStatus.CLOSED:
                 report.closed_out.append(trade_id)
-            closed_recently = (
-                trade.closed_at is not None and trade.closed_at >= utcnow() - dt.timedelta(days=2)
-            )
-            revised = (
+            money_moved = abs(trade.realized_pnl - pnl_before) >= Decimal("0.01")
+            if (
                 before_status is TradeStatus.CLOSED
                 and after_status is TradeStatus.CLOSED
-                and closed_recently
-                and (was_reconciled or abs(trade.realized_pnl - pnl_before) >= Decimal("0.01"))
-            )
-            if revised:
+                and trade.closed_at is not None
+                and trade.closed_at >= utcnow() - dt.timedelta(days=2)
+            ):
                 balances = await uow.accounts.latest_balances()
                 balance = balances.get(int(trade.exchange_account_id))
-                await uow.outbox.enqueue(
-                    kind=NotificationKind.POSITION_CLOSED,
-                    payload={
-                        "trade_id": trade_id,
-                        "symbol": trade.symbol,
-                        "side": trade.side.value,
-                        "qty": str(trade.filled_qty),
-                        "avg_entry": str(trade.avg_entry_price),
-                        "realized_pnl": str(trade.realized_pnl),
-                        "fees": str(trade.fees_paid),
-                        "currency": balance.asset if balance is not None else "USDT",
-                        "exit_reason": trade.exit_reason.value if trade.exit_reason else None,
-                        "revised": True,
-                    },
-                    dedupe_key=f"closed-revised:{trade_id}",
-                    correlation_id=trade.correlation_id,
-                )
+                payload = {
+                    "trade_id": trade_id,
+                    "symbol": trade.symbol,
+                    "side": trade.side.value,
+                    "qty": str(trade.filled_qty),
+                    "avg_entry": str(trade.avg_entry_price),
+                    "realized_pnl": str(trade.realized_pnl),
+                    "fees": str(trade.fees_paid),
+                    "currency": balance.asset if balance is not None else "USDT",
+                    "exit_reason": trade.exit_reason.value if trade.exit_reason else None,
+                }
+                announced = await uow.outbox.has_dedupe_key(f"closed:{trade_id}")
+                revised_sent = await uow.outbox.has_dedupe_key(f"closed-revised:{trade_id}")
+                # A full close from the Mini App on MT5 has no stream event to
+                # announce it, and the ordinary close path instead waits for
+                # one; the deal report is the first moment such a trade is
+                # priced. If it is minutes old and nobody has been told, send
+                # the ordinary message -- not a "correction" to a message the
+                # owner never received.
+                if (
+                    not announced
+                    and not revised_sent
+                    and trade.closed_at >= utcnow() - dt.timedelta(minutes=5)
+                ):
+                    await uow.outbox.enqueue(
+                        kind=NotificationKind.POSITION_CLOSED,
+                        payload=payload,
+                        dedupe_key=f"closed:{trade_id}",
+                        correlation_id=trade.correlation_id,
+                    )
+                elif (was_reconciled or money_moved) and not revised_sent:
+                    payload["revised"] = True
+                    await uow.outbox.enqueue(
+                        kind=NotificationKind.POSITION_CLOSED,
+                        payload=payload,
+                        dedupe_key=f"closed-revised:{trade_id}",
+                        correlation_id=trade.correlation_id,
+                    )
         if before_status in ACTIVE_TRADE_STATUSES and (
             booked is not None or found_targets or after_status is not before_status
         ):

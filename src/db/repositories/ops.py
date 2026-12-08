@@ -209,6 +209,17 @@ class NotificationOutboxRepository(OwnerScopedRepository):
             )
         return (await self.session.execute(base.returning(NotificationOutbox))).scalar_one_or_none()
 
+    async def has_dedupe_key(self, dedupe_key: str) -> bool:
+        """Whether this exact notification was already written.
+
+        Used by the reconciler before it sends a close the ordinary close path
+        may have missed: a duplicate key is a duplicate message, and a message
+        that says "corrected" about a close nobody was ever told about is
+        worse than either.
+        """
+        stmt = self.scoped(NotificationOutbox.id).where(NotificationOutbox.dedupe_key == dedupe_key)
+        return (await self.session.execute(stmt)).scalar_one_or_none() is not None
+
     async def release_dedupe_key(self, dedupe_key: str, *, suffix: str) -> None:
         """Let a spent key be used again, keeping the row that spent it.
 

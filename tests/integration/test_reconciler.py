@@ -41,6 +41,7 @@ from src.domain.enums import (
 from src.exchanges.models import FillSnapshot, PositionSnapshot
 from src.exchanges.port import EntryRequest, StopSpec, make_client_order_id
 from src.trading.bracket import BracketManager
+from src.trading.closer import Closer
 from src.trading.executor import Executor
 from src.trading.reconciler import Reconciler
 from tests.support.world import SYMBOL, World
@@ -633,6 +634,81 @@ class TestVenueDeals:
         assert leg_states[target_id] is LegStatus.FILLED
         assert closed_payload["exit_reason"] == "tp"
         assert Decimal(closed_payload["realized_pnl"]) == Decimal("12.5")
+
+    async def test_a_full_manual_close_is_announced_from_the_deal_report(
+        self,
+        world: World,
+        executor: Executor,
+        brackets: BracketManager,
+        reconciler: Reconciler,
+        adapter,
+        pool,
+        uow_factory,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """MT5 has no stream, and a full close is not announced by the closer.
+
+        The close sets the trade CLOSED and returns, waiting for a stream event
+        that MT5 never sends. The deal pass is the first moment the trade has a
+        real P&L, so it must send the ordinary close message -- not a
+        "correction" to a message nobody received.
+        """
+        opened = (await executor.open_trade((await world.signal()).id, world.route))[0]
+        trade_id = opened.trade_id or 0
+        await brackets.sync(trade_id)
+        result = await Closer(uow_factory, pool, brackets).close(trade_id, percent=Decimal(100))
+        assert result.accepted
+
+        real = adapter.fetch_my_trades
+        ticket = "BROKER-MANUAL-1"
+
+        async def as_broker_deals(symbol=None, since=None):
+            fills = await real(symbol, since)
+            return tuple(
+                replace(
+                    fill,
+                    position_id=ticket,
+                    realized_pnl=(
+                        Decimal("7")
+                        if fill.client_order_id == result.client_order_id
+                        else fill.realized_pnl
+                    ),
+                )
+                for fill in fills
+            )
+
+        async with uow_factory() as uow:
+            trade = await uow.trades.get(trade_id)
+            assert trade is not None
+            trade.exchange_position_id = ticket
+
+        monkeypatch.setattr(adapter, "fetch_my_trades", as_broker_deals)
+        monkeypatch.setattr(adapter, "code", "mt5")
+
+        await reconciler.run_once()
+
+        async with uow_factory.read_only() as uow:
+            trade = await uow.trades.get(trade_id)
+            assert trade is not None
+            pnl = trade.realized_pnl
+            rows = (
+                (
+                    await uow.session.execute(
+                        select(NotificationOutbox).where(
+                            NotificationOutbox.dedupe_key.in_(
+                                [f"closed:{trade_id}", f"closed-revised:{trade_id}"]
+                            )
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            keys = {row.dedupe_key: dict(row.payload) for row in rows}
+
+        assert pnl == Decimal("7")
+        assert set(keys) == {f"closed:{trade_id}"}, "one message, the ordinary one"
+        assert "revised" not in keys[f"closed:{trade_id}"]
 
     async def test_a_reconciled_close_is_repaired_from_the_deal_history(
         self,
