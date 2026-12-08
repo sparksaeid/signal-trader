@@ -6,7 +6,7 @@
   "baseline": "specs/001-platform-v1",
   "current_feature": "specs/001-platform-v1",
   "current_feature_status": "released",
-  "current_action": "v1.1.1 is the current patch release: channel titles while a channel is disabled, the MT5 gold quote and symbol mapping, the command-sequence self-heal that ended the execution_error outage, and automatic retry of model-outage failures. The repository is public so GitHub Actions runs without a paid plan. Release qualification, tag and deployment are in progress.",
+  "current_action": "v1.1.1 is tagged and published (tag v1.1.1 at commit e9ac64f, CI run 47994509417, GitHub release v1.1.1). It closes the execution_error outage caused by the MT5 command sequence, retries model-outage parses, fixes the gold symbol/tick path, and keeps channel titles while a channel is disabled. The repository is public; the VPS is synced with readiness 200, package 1.1.1 and image sha256:d84a59e349f52985e23e8786cadba28f5f2fca3e1ac73f3f5a3c21ef1d22f12a.",
   "phase": 1,
   "next_feature": null,
   "next_action": "Finish the v1.1.0 qualification, tag and deployment, then continue broker parity: T919 entry-only channel hints, T914 ping retention, and MT5 notifications and reports.",
@@ -68,7 +68,8 @@
     "Post-1.1.0 gold-price fix deployed at 0aa67f94 (PR #11, CI run 47864302927): the MT5 worker waits for a positive tick after selecting a symbol, XAU/USDT resolves to XAUUSD rather than the XAUUSDT synthetic, and a market entry with no live quote is denied no_market_price. A live XAUUSD ping returned 3760.93 after the worker update",
     "Post-1.1.0 execution outage repaired: a manual maintenance command left mt5_link.next_seq behind max(seq), so every command insert hit the unique (link_id, seq), reconciliation failed every 30 seconds and execution returned execution_error. The live counter was repaired; 1fd6f084 (PR #12) makes the allocator take max(seq)+1, and a repository test pins it",
     "Post-1.1.0 provider-retry fix deployed at a4f92e19 (PR #13): recent FAILED parses are requeued once a minute for thirty minutes, so a transient model 503 no longer costs a trade; an integration test pins the requeue",
-    "Repository made public on 2026-12-08 so GitHub Actions runs on the free plan; NOTICE now states that visibility is not a license and the source remains proprietary"
+    "Repository made public on 2026-12-08 so GitHub Actions runs on the free plan; NOTICE now states that visibility is not a license and the source remains proprietary",
+    "v1.1.1 published: patch release with the execution-outage self-heal, parser retry, MT5 gold quote fix and channel-title fix; tag v1.1.1 at e9ac64f, CI run 47994509417, GitHub release, VPS at package 1.1.1 with readiness 200"
   ],
   "in_progress": [
     "Broker/exchange parity audit: entry-only channel hints (T919), ping retention (T914), notifications/reports/streams for MT5, and the remaining T901-T916 items (tasks/09-broker-parity.md)",
