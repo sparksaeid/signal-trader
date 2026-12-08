@@ -247,12 +247,17 @@ def execute(command: dict) -> dict:
 
     if kind == "sync_account":
         account = mt5.account_info()
-        return {
+        result = {
             "status": "OK",
             "account": _account(account),
             "orders": _orders(),
             "positions": _positions(),
         }
+        # Deal history is only needed when the reconciler prices a close; asking
+        # on every heartbeat would carry 24 hours of executions each time.
+        if payload.get("deals"):
+            result["deals"] = _deals(payload)
+        return result
 
     if kind == "sync_symbols":
         return {"status": "OK", "symbols": _symbols()}
@@ -459,6 +464,51 @@ def _positions() -> list[dict]:
             }
         )
     return out
+
+
+def _deals(payload: dict) -> list[dict]:
+    """Recent executions, including the ones the broker made for us.
+
+    A take-profit or stop attached to the position executes with no order row in
+    this system. Its deal is the only record of the price, profit, fee and why
+    it closed; without it the reconciler booked the close as `reconciled` with a
+    zero P&L.
+
+    **The range end is deliberately far in the future.** MT5's history is
+    stamped in the broker's server time, which runs ahead of UTC; asking for
+    ``now + 60`` silently hid every deal of the last hour (trade 41's target hit
+    was reported as a reconciled close with a zero P&L for exactly this reason).
+    Asking to ``now + 2 days`` covers any server offset we have seen.
+    """
+    now = int(time.time())
+    start = int(payload.get("deals_since") or (now - 7 * 86_400))
+    rows = mt5.history_deals_get(start, now + 2 * 86_400) or ()
+    out: list[dict] = []
+    for deal in rows:
+        out.append(
+            {
+                "ticket": int(deal.ticket),
+                "order": int(deal.order),
+                "position": int(getattr(deal, "position_id", 0) or 0),
+                "symbol": str(deal.symbol or ""),
+                "type": "BUY" if int(deal.type) == 0 else "SELL",
+                "entry": int(getattr(deal, "entry", 0) or 0),
+                "volume": str(deal.volume),
+                "price": str(deal.price),
+                "profit": str(deal.profit),
+                "commission": str(getattr(deal, "commission", 0) or 0),
+                "swap": str(getattr(deal, "swap", 0) or 0),
+                "fee": str(getattr(deal, "fee", 0) or 0),
+                # MT5: 4 = stop-loss, 5 = take-profit, others are client/venue.
+                "reason": int(getattr(deal, "reason", 0) or 0),
+                "comment": str(getattr(deal, "comment", "") or ""),
+                "time": int(deal.time),
+            }
+        )
+    # A busy account can close hundreds of positions in a week. The newest two
+    # thousand still covers every trade the reconciler can be pricing, and the
+    # core filters by position ticket anyway.
+    return sorted(out, key=lambda row: row["time"])[-2000:]
 
 
 def _orders() -> list[dict]:

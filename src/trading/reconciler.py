@@ -42,13 +42,14 @@ what it must never do is finish quietly having skipped an arm.
 from __future__ import annotations
 
 import datetime as dt
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
 
 from src.config.logging import get_logger
 from src.db.base import utcnow
 from src.db.models.order import ExchangeOrder
-from src.db.models.trade import Trade
+from src.db.models.trade import PositionLeg, Trade
 from src.db.uow import UnitOfWorkFactory
 from src.domain.enums import (
     ACTIVE_TRADE_STATUSES,
@@ -56,6 +57,7 @@ from src.domain.enums import (
     Environment,
     ExitReason,
     LegKind,
+    LegStatus,
     NotificationKind,
     OrderPurpose,
     OrderStatus,
@@ -192,6 +194,10 @@ class Reconciler:
         """
         report = AccountReport(account_id=account_id)
         await self._settle_orders(account_id, adapter, report)
+        # Before positions: a take-profit or stop the broker executed is a
+        # *deal*, and pricing it here is what lets the close be named and its
+        # money recorded instead of a reconciled close with a zero P&L.
+        await self._settle_deals(account_id, adapter, report)
         positions = await self._positions(adapter)
         await self._adopt_unknown(account_id, adapter, positions, report)
         await self._close_vanished(account_id, adapter, positions, report)
@@ -207,13 +213,37 @@ class Reconciler:
         """Ask the venue about everything we have not settled."""
         async with self._uow.read_only() as uow:
             outstanding = [
-                (order.client_order_id, order.symbol, order.status, order.exchange_order_id)
+                (
+                    order.client_order_id,
+                    order.symbol,
+                    order.status,
+                    order.exchange_order_id,
+                    order.updated_at,
+                )
                 for order in await uow.orders.unsettled(exchange_account_id=account_id)
             ]
 
-        for client_order_id, symbol, status, exchange_order_id in outstanding:
+        now = utcnow()
+        for client_order_id, symbol, status, exchange_order_id, updated_at in outstanding:
             try:
-                if status in (OrderStatus.INTENT, OrderStatus.SUBMITTING, OrderStatus.UNKNOWN):
+                if status is OrderStatus.INTENT:
+                    # Committed but not sent yet. The executor owns this row,
+                    # and asking the venue now gets "never heard of it" for an
+                    # order that is about to be sent. On trade 53 (2026-12-08)
+                    # that answer marked a live entry NOT_PLACED, cancelled the
+                    # trade, and the fill arrived half a second later: a
+                    # protected position with no active trade behind it.
+                    continue
+                if status is OrderStatus.SUBMITTING:
+                    # In flight. Only a row this old is a crash remnant rather
+                    # than a request being answered right now.
+                    if updated_at is not None and updated_at >= now - STALE_SUBMITTING:
+                        continue
+                    await self._settle_uncertain(
+                        account_id, adapter, client_order_id, symbol, report
+                    )
+                    continue
+                if status is OrderStatus.UNKNOWN:
                     await self._settle_uncertain(
                         account_id, adapter, client_order_id, symbol, report
                     )
@@ -318,11 +348,15 @@ class Reconciler:
         """
         async with self._uow.read_only() as uow:
             active = list(await uow.trades.get_active_for_account(account_id))
+            # Tickets already claimed by *any* trade, including one closed a
+            # second ago. A close request is written before the venue fills it;
+            # a sweep in that window still sees the position, and adopting it
+            # created a duplicate trade from the same ticket (trade 46 after 45).
             claimed_tickets = {
                 trade.exchange_position_id
                 for trade in active
                 if trade.exchange_position_id is not None
-            }
+            } | await uow.trades.position_tickets(account_id)
             # A venue that does not report position tickets can only claim the
             # slot. A ticket-aware venue uses the ticket, so a parallel stranger
             # on the same symbol/side is still adopted rather than hidden.
@@ -335,6 +369,12 @@ class Reconciler:
                 if (position.symbol, position.side) in claimed_slots:
                     continue
             elif position.ticket in claimed_tickets:
+                # The ticket belongs to a trade row. If that trade was
+                # cancelled before the venue confirmed the entry, the fill may
+                # still have landed: reopen it rather than leave a live
+                # position behind a terminal row (trade 53, 2026-12-08).
+                if await self._revive_late_fill(account_id, position, report):
+                    continue
                 continue
             try:
                 adopted = await self._revive(account_id, position, report)
@@ -406,6 +446,133 @@ class Reconciler:
                 side=position.side.value,
                 contracts=str(position.contracts),
             )
+
+    async def _reopen_cancelled_entry(self, trade_id: int) -> bool:
+        """Undo a cancellation that raced a fill the venue had already made.
+
+        The deals for the position ticket are the proof the position existed;
+        the row says cancelled with nothing closed. Reopening is the only
+        truthful state, and the owner was never told a position opened.
+        """
+        async with self._uow() as uow:
+            trade = await uow.trades.get(trade_id)
+            if (
+                trade is None
+                or trade.status is not TradeStatus.CANCELLED
+                or trade.closed_qty != ZERO
+                or trade.filled_qty <= ZERO
+            ):
+                return False
+            trade.status = TradeStatus.OPEN
+            trade.closed_at = None
+            trade.exit_reason = None
+            trade.notes = _append_note(
+                trade.notes,
+                "reopened by the reconciler: the cancelled entry had already filled",
+            )
+            await uow.outbox.release_dedupe_key(f"cancelled:{trade_id}", suffix="revoked:late-fill")
+            await uow.audit.record(
+                actor=AuditActor.RECONCILER,
+                action="trade.reopened",
+                entity_type="trade",
+                entity_id=trade_id,
+                after={
+                    "symbol": trade.symbol,
+                    "side": trade.side.value,
+                    "contracts": str(trade.filled_qty),
+                    "reason": "late entry fill",
+                },
+                correlation_id=trade.correlation_id,
+            )
+            await uow.outbox.enqueue(
+                kind=NotificationKind.SYSTEM_ERROR,
+                payload={
+                    "kind": "late_entry_fill",
+                    "trade_id": trade_id,
+                    "symbol": trade.symbol,
+                    "side": trade.side.value,
+                    "contracts": str(trade.filled_qty),
+                    "entry": str(trade.avg_entry_price),
+                },
+                dedupe_key=f"late_fill:{trade_id}",
+                correlation_id=trade.correlation_id,
+            )
+        log.warning("reconcile.late_entry_fill", trade_id=trade_id)
+        return True
+
+    async def _revive_late_fill(
+        self,
+        account_id: int,
+        position: PositionSnapshot,
+        report: AccountReport,
+    ) -> bool:
+        """A cancelled entry that the venue had already filled.
+
+        The reconciler once treated an in-flight ``intent`` as an order the
+        venue had never seen, marked it ``not_placed`` and cancelled the trade.
+        The fill then arrived half a second later: the position is open and
+        protected, but the row says cancelled, so the watchdog and the ladder
+        ignore it. The only truthful repair is to reopen the trade it belongs
+        to -- and to say so, because the owner was never told a position
+        opened.
+        """
+        if position.ticket is None:
+            return False
+        async with self._uow() as uow:
+            trade = await uow.trades.by_position_ticket(account_id, position.ticket)
+            if (
+                trade is None
+                or trade.status is not TradeStatus.CANCELLED
+                or trade.closed_qty != ZERO
+                or trade.initial_sl_price is None
+                or position.entry_price is None
+                or trade.avg_entry_price != position.entry_price
+                or position.contracts > trade.filled_qty
+            ):
+                return False
+            trade_id = int(trade.id)
+            trade.status = TradeStatus.OPEN
+            trade.closed_at = None
+            trade.exit_reason = None
+            trade.notes = _append_note(
+                trade.notes,
+                "reopened by the reconciler: the cancelled entry had already filled",
+            )
+            await uow.outbox.release_dedupe_key(f"cancelled:{trade_id}", suffix="revoked:late-fill")
+            await uow.audit.record(
+                actor=AuditActor.RECONCILER,
+                action="trade.reopened",
+                entity_type="trade",
+                entity_id=trade_id,
+                after={
+                    "symbol": position.symbol,
+                    "side": position.side.value,
+                    "contracts": str(position.contracts),
+                    "reason": "late entry fill",
+                },
+                correlation_id=trade.correlation_id,
+            )
+            await uow.outbox.enqueue(
+                kind=NotificationKind.SYSTEM_ERROR,
+                payload={
+                    "kind": "late_entry_fill",
+                    "trade_id": trade_id,
+                    "symbol": position.symbol,
+                    "side": position.side.value,
+                    "contracts": str(position.contracts),
+                    "entry": str(position.entry_price),
+                },
+                dedupe_key=f"late_fill:{trade_id}",
+                correlation_id=trade.correlation_id,
+            )
+        report.revived.append(trade_id)
+        log.warning(
+            "reconcile.late_entry_fill",
+            account_id=account_id,
+            trade_id=trade_id,
+            symbol=position.symbol,
+        )
+        return True
 
     async def _revive(
         self, account_id: int, position: PositionSnapshot, report: AccountReport
@@ -671,6 +838,8 @@ class Reconciler:
                 after={"symbol": symbol, "side": side.value},
                 correlation_id=trade.correlation_id,
             )
+            balances = await uow.accounts.latest_balances()
+            balance = balances.get(account_id)
             await uow.outbox.enqueue(
                 kind=NotificationKind.POSITION_CLOSED,
                 payload={
@@ -679,6 +848,7 @@ class Reconciler:
                     "side": side.value,
                     "exit_reason": trade.exit_reason.value,
                     "realized_pnl": str(trade.realized_pnl),
+                    "currency": balance.asset if balance is not None else "USDT",
                     "reconciled": True,
                 },
                 dedupe_key=f"closed:{trade_id}",
@@ -696,6 +866,174 @@ class Reconciler:
         async with self._uow.read_only() as uow:
             trade = await uow.trades.get(trade_id)
             return trade is not None and trade.status is TradeStatus.CLOSED
+
+    # ------------------------------------------------------------------ deals
+
+    async def _settle_deals(
+        self, account_id: int, adapter: ExchangeAdapter, report: AccountReport
+    ) -> None:
+        """Price the closes the venue made, and repair a reconciled one.
+
+        **MT5 has no fill stream.** A take-profit attached to the position, or a
+        stop, executes as a deal; the only record of its price, profit, fee and
+        reason is ``history_deals_get``. Without this pass the position simply
+        vanished and the close was booked as ``reconciled`` with a zero P&L --
+        trade 41 took its +10.17 target on 2026-12-08 and was reported as
+        "settled against the exchange, 0".
+
+        **Our own closes need it too.** A close order row carries quantity and
+        price, not contract size, so the formula P&L on 0.05 EURUSD lots was
+        ``-0.0000046`` where the venue made ``-0.46``. The deal carries the
+        venue's own number, so it is trusted over our arithmetic.
+
+        Two days is the window: the pass runs every reconcile tick, and a trade
+        older than that has already been priced by an earlier pass or by the
+        vanished-position arm.
+        """
+        if adapter.code != "mt5":
+            return
+        since = utcnow() - dt.timedelta(days=2)
+        try:
+            fills = await adapter.fetch_my_trades(None, since=since)
+        except ExchangeError as exc:
+            log.warning("reconcile.deals_failed", account_id=account_id, error=str(exc))
+            return
+
+        by_position: dict[str, list[FillSnapshot]] = {}
+        for fill in fills:
+            if fill.position_id is None:
+                continue
+            by_position.setdefault(fill.position_id, []).append(fill)
+
+        for position_id, group in by_position.items():
+            async with self._uow.read_only() as uow:
+                trade = await uow.trades.by_position_ticket(account_id, position_id)
+                if trade is None:
+                    continue
+                trade_id, symbol, side = int(trade.id), trade.symbol, trade.side
+                opened_at, status = trade.opened_at, trade.status
+            if status is TradeStatus.CANCELLED:
+                # The entry filled after the cancel -- and the deals may also
+                # already contain its close at the venue (trade 53's target hit
+                # while the row still said cancelled). Reopen first so the
+                # ordinary booking and close path can price what happened.
+                if not await self._reopen_cancelled_entry(trade_id):
+                    continue
+                status = TradeStatus.OPEN
+            if status not in ACTIVE_TRADE_STATUSES and status is not TradeStatus.CLOSED:
+                continue
+            try:
+                booked = await self._book_venue_exits(
+                    account_id,
+                    adapter,
+                    trade_id,
+                    symbol,
+                    side,
+                    opened_at,
+                    fills=group,
+                    closed_ok=True,
+                )
+            except Exception:
+                # One unreadable deal must not take the account's sweep down;
+                # its own repair rolls back and the next tick asks again.
+                log.exception("reconcile.deal_failed", account_id=account_id, trade_id=trade_id)
+                continue
+            await self._settle_deal_trade(trade_id, booked, report)
+
+    async def _settle_deal_trade(
+        self, trade_id: int, booked: OrderPurpose | None, report: AccountReport
+    ) -> None:
+        """Apply the deals to one trade and announce what changed.
+
+        A trade the deals just closed is announced through the ordinary
+        ``OrderUpdates`` path -- that is what carries the target/stop message and
+        cancels the ladder. A trade that was already closed keeps that message
+        (its dedupe key is spent), so a correction is sent instead when the
+        reason or the money changed materially.
+        """
+        before_status = found_targets = None
+        after_status = None
+        async with self._uow() as uow:
+            trade = await uow.trades.get(trade_id)
+            if trade is None:
+                return
+            before_status = trade.status
+            was_reconciled = trade.exit_reason is ExitReason.RECONCILED
+            pnl_before = trade.realized_pnl
+            if was_reconciled:
+                # Let the recomputation name the close from the rows we now
+                # have: ``apply`` only writes an exit reason when it is empty.
+                trade.exit_reason = None
+            found = await refresh(uow, trade_id)
+            trade = await uow.trades.get(trade_id)
+            if trade is None:
+                return
+            found_targets = found.filled_targets if found is not None else ()
+            after_status = trade.status
+            if before_status in ACTIVE_TRADE_STATUSES and after_status is TradeStatus.CLOSED:
+                report.closed_out.append(trade_id)
+            money_moved = abs(trade.realized_pnl - pnl_before) >= Decimal("0.01")
+            if (
+                before_status is TradeStatus.CLOSED
+                and after_status is TradeStatus.CLOSED
+                and trade.closed_at is not None
+                and trade.closed_at >= utcnow() - dt.timedelta(days=2)
+            ):
+                balances = await uow.accounts.latest_balances()
+                balance = balances.get(int(trade.exchange_account_id))
+                payload = {
+                    "trade_id": trade_id,
+                    "symbol": trade.symbol,
+                    "side": trade.side.value,
+                    "qty": str(trade.filled_qty),
+                    "avg_entry": str(trade.avg_entry_price),
+                    "realized_pnl": str(trade.realized_pnl),
+                    "fees": str(trade.fees_paid),
+                    "currency": balance.asset if balance is not None else "USDT",
+                    "exit_reason": trade.exit_reason.value if trade.exit_reason else None,
+                }
+                announced = await uow.outbox.has_dedupe_key(f"closed:{trade_id}")
+                revised_sent = await uow.outbox.has_dedupe_key(f"closed-revised:{trade_id}")
+                # A full close from the Mini App on MT5 has no stream event to
+                # announce it, and the ordinary close path instead waits for
+                # one; the deal report is the first moment such a trade is
+                # priced. If it is minutes old and nobody has been told, send
+                # the ordinary message -- not a "correction" to a message the
+                # owner never received.
+                if (
+                    not announced
+                    and not revised_sent
+                    and trade.closed_at >= utcnow() - dt.timedelta(minutes=5)
+                ):
+                    await uow.outbox.enqueue(
+                        kind=NotificationKind.POSITION_CLOSED,
+                        payload=payload,
+                        dedupe_key=f"closed:{trade_id}",
+                        correlation_id=trade.correlation_id,
+                    )
+                elif (was_reconciled or money_moved) and not revised_sent:
+                    payload["revised"] = True
+                    await uow.outbox.enqueue(
+                        kind=NotificationKind.POSITION_CLOSED,
+                        payload=payload,
+                        dedupe_key=f"closed-revised:{trade_id}",
+                        correlation_id=trade.correlation_id,
+                    )
+        if before_status in ACTIVE_TRADE_STATUSES and (
+            booked is not None or found_targets or after_status is not before_status
+        ):
+            # The same consequences a stream event would have had: the target
+            # or stop announced, the ladder taken off the venue.
+            await self._updates.react(
+                UpdateResult(
+                    trade_id=trade_id,
+                    status=after_status,
+                    purpose=booked,
+                    changed=True,
+                    filled_more=True,
+                    filled_targets=found_targets or (),
+                )
+            )
 
     async def _ingest_recent_fills(
         self,
@@ -724,6 +1062,7 @@ class Reconciler:
         side: Side,
         opened_at: dt.datetime | None,
         *,
+        fills: Sequence[FillSnapshot] | None = None,
         closed_ok: bool = False,
     ) -> OrderPurpose | None:
         """Write down the venue's own closing executions that no row explains.
@@ -748,11 +1087,12 @@ class Reconciler:
         Returns the purpose of what was booked, or ``None`` when nothing was.
         """
         since = (opened_at - VENUE_FILL_SLACK) if opened_at is not None else None
-        try:
-            fills = await adapter.fetch_my_trades(symbol, since=since)
-        except ExchangeError as exc:
-            log.warning("reconcile.venue_fills_failed", trade_id=trade_id, error=str(exc))
-            return None
+        if fills is None:
+            try:
+                fills = await adapter.fetch_my_trades(symbol, since=since)
+            except ExchangeError as exc:
+                log.warning("reconcile.venue_fills_failed", trade_id=trade_id, error=str(exc))
+                return None
 
         closing = closing_order_side(side)
         booked: OrderPurpose | None = None
@@ -765,12 +1105,26 @@ class Reconciler:
             ):
                 return None
             orders = list(await uow.orders.for_trade(trade_id))
+            legs = list(await uow.trades.legs(trade_id))
             ours = {order.exchange_order_id: order for order in orders if order.exchange_order_id}
             entry_ids = {
                 order.exchange_order_id
                 for order in orders
                 if order.purpose is OrderPurpose.ENTRY and order.exchange_order_id
             }
+            ticket = str(trade.exchange_position_id) if trade.exchange_position_id else None
+
+            def this_position(fill: FillSnapshot) -> bool:
+                """Whether a venue execution belongs to this trade.
+
+                The ticket is authoritative when both sides have one. Symbol and
+                side are not enough: the same symbol can be traded twice in a
+                day, and the second trade's stop must not price the first.
+                """
+                if ticket is None or fill.position_id is None:
+                    return True
+                return str(fill.position_id) == ticket
+
             # Nothing can close this position before it was opened. The venue's
             # own time of our first entry execution is the exact bound; the
             # recorded open is when we *learned* of it, so it only bounds with
@@ -789,14 +1143,18 @@ class Reconciler:
                     continue
                 if fill.exchange_order_id in entry_ids:
                     continue
+                if not this_position(fill):
+                    continue
                 if fill.position_side is not None and fill.position_side is not side:
                     continue
                 if start is not None and fill.timestamp is not None and fill.timestamp < start:
                     continue
                 groups.setdefault(fill.exchange_order_id, []).append(fill)
-            if not groups:
-                return None
 
+            # No early return when ``groups`` is empty: the entry and our own
+            # close still have deals, and their price, fee and P&L are the
+            # venue's numbers. Missing them was why a 0.05-lot close made
+            # -0.0000046 on paper.
             elsewhere = {
                 order.exchange_order_id
                 for order in await uow.orders.by_exchange_ids(
@@ -809,14 +1167,11 @@ class Reconciler:
             )
             unexplained = trade.filled_qty - explained
             stop_leg = next(
-                (
-                    leg
-                    for leg in await uow.trades.legs(trade_id)
-                    if leg.kind is LegKind.SL and leg.leg_index == 1
-                ),
+                (leg for leg in legs if leg.kind is LegKind.SL and leg.leg_index == 1),
                 None,
             )
 
+            created: dict[str, ExchangeOrder] = {}
             for order_id, pieces in groups.items():
                 if unexplained <= ZERO:
                     break
@@ -848,47 +1203,78 @@ class Reconciler:
 
                 take = min(qty, unexplained)
                 purpose = _exit_purpose(trade, pieces[0], average)
-                uow.orders.add(
-                    ExchangeOrder(
-                        trade_id=trade_id,
-                        position_leg_id=(
-                            stop_leg.id
-                            if purpose is OrderPurpose.SL and stop_leg is not None
-                            else None
+                leg_id = None
+                if purpose is OrderPurpose.SL and stop_leg is not None:
+                    leg_id = stop_leg.id
+                elif purpose is OrderPurpose.TP:
+                    tp_leg = _match_tp_leg(legs, average)
+                    leg_id = tp_leg.id if tp_leg is not None else None
+                row = ExchangeOrder(
+                    trade_id=trade_id,
+                    position_leg_id=leg_id,
+                    exchange_account_id=account_id,
+                    client_order_id=make_client_order_id(
+                        trade_id=trade_id, purpose=purpose, leg=9, nonce=order_id[-8:]
+                    ),
+                    exchange_order_id=order_id,
+                    symbol=symbol,
+                    purpose=purpose,
+                    order_type=_EXIT_ORDER_TYPE[purpose],
+                    side=closing,
+                    reduce_only=True,
+                    amount=take,
+                    filled=take,
+                    avg_fill_price=average,
+                    fee=fee,
+                    fee_currency=pieces[0].fee_currency,
+                    status=OrderStatus.FILLED,
+                    placed_at=pieces[0].timestamp,
+                    closed_at=pieces[-1].timestamp or utcnow(),
+                    request_payload={
+                        "source": "venue",
+                        "detail": (
+                            "closed on the venue by an order with no client id of ours: "
+                            "the stop attached to the entry, or a close made in the "
+                            "venue app"
                         ),
-                        exchange_account_id=account_id,
-                        client_order_id=make_client_order_id(
-                            trade_id=trade_id, purpose=purpose, leg=9, nonce=order_id[-8:]
-                        ),
-                        exchange_order_id=order_id,
-                        symbol=symbol,
-                        purpose=purpose,
-                        order_type=_EXIT_ORDER_TYPE[purpose],
-                        side=closing,
-                        reduce_only=True,
-                        amount=take,
-                        filled=take,
-                        avg_fill_price=average,
-                        fee=fee,
-                        fee_currency=pieces[0].fee_currency,
-                        status=OrderStatus.FILLED,
-                        placed_at=pieces[0].timestamp,
-                        closed_at=pieces[-1].timestamp or utcnow(),
-                        request_payload={
-                            "source": "venue",
-                            "detail": (
-                                "closed on the venue by an order with no client id of ours: "
-                                "the stop attached to the entry, or a close made in the "
-                                "venue app"
-                            ),
-                        },
-                    )
+                    },
                 )
+                uow.orders.add(row)
+                created[order_id] = row
                 unexplained -= take
                 booked = booked or purpose
+
             if booked is not None:
+                # The new rows need their ids before a fill can point at them.
                 await uow.flush()
                 trade.notes = _append_note(trade.notes, "exit priced from the venue's executions")
+
+            # The venue's own executions, stored with their own profit and fee.
+            # ``recompute`` then uses those numbers instead of arithmetic that
+            # does not know a contract's size. ``ingest`` dedupes on the venue's
+            # trade id, so asking again every thirty seconds is a no-op.
+            for fill in fills:
+                if not this_position(fill):
+                    continue
+                order = ours.get(fill.exchange_order_id or "") or created.get(
+                    fill.exchange_order_id or ""
+                )
+                if order is None:
+                    continue
+                await uow.fills.ingest(
+                    exchange_account_id=account_id,
+                    exchange_order_id_fk=order.id,
+                    trade_id=trade_id,
+                    exchange_trade_id=fill.exchange_trade_id,
+                    symbol=fill.symbol,
+                    price=fill.price,
+                    qty=fill.amount,
+                    fee=fill.fee,
+                    fee_currency=fill.fee_currency,
+                    is_maker=fill.is_maker,
+                    realized_pnl=fill.realized_pnl,
+                    traded_at=fill.timestamp,
+                )
         if booked is not None:
             log.warning(
                 "reconcile.venue_exit_booked",
@@ -1060,6 +1446,11 @@ class Reconciler:
 #: open is stamped when we *learned* of the fill, which can be a moment after it.
 VENUE_FILL_SLACK = dt.timedelta(minutes=2)
 
+#: A row stuck in ``submitting`` for longer than a request can take is a crash
+#: remnant, and the reconciler may ask the venue about it. Anything younger is
+#: still in flight, and settling it races the send.
+STALE_SUBMITTING = dt.timedelta(minutes=2)
+
 _EXIT_ORDER_TYPE: dict[OrderPurpose, OrderType] = {
     OrderPurpose.SL: OrderType.STOP_MARKET,
     OrderPurpose.TP: OrderType.TAKE_PROFIT_MARKET,
@@ -1092,6 +1483,23 @@ def _exit_purpose(trade: Trade, fill: FillSnapshot, average: Decimal) -> OrderPu
         return OrderPurpose.CLOSE
     losing = average < entry if trade.side is Side.LONG else average > entry
     return OrderPurpose.SL if losing else OrderPurpose.CLOSE
+
+
+def _match_tp_leg(legs: Sequence[PositionLeg], price: Decimal) -> PositionLeg | None:
+    """The rung a venue-made take-profit belongs to.
+
+    MT5 holds exactly one take-profit on the position -- the last rung of the
+    ladder -- so when one rung is still pending it is that one. With several
+    pending, the price has to match: linking the wrong rung marks the wrong
+    portion of the size as taken out.
+    """
+    pending = [leg for leg in legs if leg.kind is LegKind.TP and leg.status is not LegStatus.FILLED]
+    if len(pending) == 1:
+        return pending[0]
+    return next(
+        (leg for leg in pending if leg.target_price is not None and leg.target_price == price),
+        None,
+    )
 
 
 def _append_note(existing: str | None, note: str) -> str:

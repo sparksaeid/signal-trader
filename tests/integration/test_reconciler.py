@@ -14,17 +14,22 @@ restart, so a position that filled during the outage is never protected again.
 
 from __future__ import annotations
 
+import datetime as dt
 from dataclasses import replace
 from decimal import Decimal
 
 import pytest
+from sqlalchemy import select
 
 from src.db.base import utcnow
+from src.db.models.ops import NotificationOutbox
 from src.db.models.order import ExchangeOrder
 from src.db.models.trade import Trade
 from src.domain.enums import (
     EntryOrderType,
     ExitReason,
+    LegKind,
+    LegStatus,
     NotificationKind,
     OrderPurpose,
     OrderSide,
@@ -33,9 +38,10 @@ from src.domain.enums import (
     Side,
     TradeStatus,
 )
-from src.exchanges.models import PositionSnapshot
+from src.exchanges.models import FillSnapshot, PositionSnapshot
 from src.exchanges.port import EntryRequest, StopSpec, make_client_order_id
 from src.trading.bracket import BracketManager
+from src.trading.closer import Closer
 from src.trading.executor import Executor
 from src.trading.reconciler import Reconciler
 from tests.support.world import SYMBOL, World
@@ -91,20 +97,20 @@ async def intent_row(
 
 
 class TestUncertainOrders:
-    async def test_an_order_the_venue_never_saw_settles_as_never_placed(
+    async def test_an_unknown_order_the_venue_never_saw_settles_as_never_placed(
         self,
         world: World,
         reconciler: Reconciler,
         uow_factory,
     ) -> None:
-        """The crash between committing the intent and sending the request.
+        """A timeout left the order unknown, and the venue has no record.
 
-        The venue has no record, so the order never landed. Settling it is the
-        whole payoff of committing the id first: without one this would be a
-        permanent unknown, and the position slot would stay occupied for ever.
+        Settling it is the whole payoff of committing the id first: without one
+        this would be a permanent unknown, and the position slot would stay
+        occupied for ever.
         """
         trade_id = await bare_trade(uow_factory, world)
-        client_order_id = await intent_row(uow_factory, world, trade_id, status=OrderStatus.INTENT)
+        client_order_id = await intent_row(uow_factory, world, trade_id, status=OrderStatus.UNKNOWN)
 
         report = await reconciler.run_once()
         assert client_order_id in report.accounts[0].never_placed
@@ -121,6 +127,36 @@ class TestUncertainOrders:
         # Nothing filled and every entry settled, so the trade is over and it
         # stops holding the (account, symbol, side) slot.
         assert trade_status is TradeStatus.CANCELLED
+
+    async def test_an_intent_is_left_for_the_executor_not_settled_here(
+        self,
+        world: World,
+        reconciler: Reconciler,
+        uow_factory,
+    ) -> None:
+        """A row committed but not sent yet is not the reconciler's to settle.
+
+        Asking the venue then answers "never heard of it" for an order that is
+        about to be sent. Trade 53 (2026-12-08) was cancelled this way, and its
+        fill arrived half a second later -- a live position with no active
+        trade behind it.
+        """
+        trade_id = await bare_trade(uow_factory, world)
+        client_order_id = await intent_row(uow_factory, world, trade_id, status=OrderStatus.INTENT)
+
+        report = await reconciler.run_once()
+        assert client_order_id not in report.accounts[0].never_placed
+
+        async with uow_factory.read_only() as uow:
+            order = await uow.orders.get_by_client_id(
+                exchange_account_id=world.account.id, client_order_id=client_order_id
+            )
+            trade = await uow.trades.get(trade_id)
+            assert order is not None and trade is not None
+            order_status, trade_status = order.status, trade.status
+
+        assert order_status is OrderStatus.INTENT
+        assert trade_status is TradeStatus.PENDING
 
     async def test_an_order_that_did_land_is_recovered_by_our_own_id(
         self,
@@ -503,7 +539,20 @@ class TestPositions:
         async def as_venue_stop(symbol=None, since=None):
             fills = await real(symbol, since)
             return tuple(
-                replace(fill, client_order_id=None, price=stop, venue_order_type="STOP")
+                replace(
+                    fill,
+                    client_order_id=None,
+                    price=stop,
+                    venue_order_type="STOP",
+                    # The venue's execution is the source of the money, so the
+                    # fake has to be internally consistent: a stop at ``stop``
+                    # made this much on this many contracts. The old test let
+                    # the price move to the stop while leaving the paper fill's
+                    # P&L at the market price it really closed at.
+                    realized_pnl=(stop - entry)
+                    * fill.amount
+                    * (Decimal(-1) if side is Side.SHORT else Decimal(1)),
+                )
                 if fill.client_order_id == "venue-stop"
                 else fill
                 for fill in fills
@@ -520,6 +569,501 @@ class TestPositions:
 
         assert reason is ExitReason.SL
         assert pnl == (stop - entry) * qty if side is Side.LONG else (entry - stop) * qty
+
+
+class TestVenueDeals:
+    """The broker's own executions are the record of what happened.
+
+    MT5 has no fill stream. A take-profit or stop attached to the position
+    closes it with a deal, and the deal is the only place the price, profit and
+    reason exist -- trade 41 took +10.17 on 2026-12-08 and was reported as a
+    reconciled close with a zero P&L.
+    """
+
+    async def test_a_broker_target_prices_the_close_and_fills_its_rung(
+        self,
+        world: World,
+        executor: Executor,
+        brackets: BracketManager,
+        reconciler: Reconciler,
+        adapter,
+        uow_factory,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        opened = (
+            await executor.open_trade(
+                (await world.signal(tps=["74000", "76000", "78000"])).id, world.route
+            )
+        )[0]
+        trade_id = opened.trade_id or 0
+        await brackets.sync(trade_id)
+
+        async with uow_factory.read_only() as uow:
+            trade = await uow.trades.get(trade_id)
+            assert trade is not None
+            qty, side = trade.remaining_qty, trade.side
+            target = max(
+                (leg for leg in await uow.trades.legs(trade_id) if leg.kind is LegKind.TP),
+                key=lambda leg: leg.leg_index,
+            )
+            target_id, target_price = target.id, target.target_price
+        assert target_price is not None
+
+        # The venue's position closes, and its own stop/target orders go with
+        # it. This is the execution the broker will report as a deal.
+        await adapter.close_position(SYMBOL, side, client_order_id="venue-tp", amount=qty)
+        real = adapter.fetch_my_trades
+        ticket = "BROKER-41"
+
+        async def as_broker_target(symbol=None, since=None):
+            fills = await real(symbol, since)
+            return tuple(
+                replace(
+                    fill,
+                    client_order_id=None,
+                    position_id=ticket,
+                    price=target_price,
+                    venue_order_type="TAKE_PROFIT",
+                    realized_pnl=(
+                        Decimal("12.5") if fill.client_order_id == "venue-tp" else fill.realized_pnl
+                    ),
+                )
+                for fill in fills
+            )
+
+        async with uow_factory() as uow:
+            trade = await uow.trades.get(trade_id)
+            assert trade is not None
+            trade.exchange_position_id = ticket
+
+        monkeypatch.setattr(adapter, "fetch_my_trades", as_broker_target)
+        monkeypatch.setattr(adapter, "code", "mt5")
+
+        report = await reconciler.run_once()
+        assert trade_id in report.accounts[0].closed_out
+
+        async with uow_factory.read_only() as uow:
+            trade = await uow.trades.get(trade_id)
+            assert trade is not None
+            reason, pnl = trade.exit_reason, trade.realized_pnl
+            leg_states = {leg.id: leg.status for leg in await uow.trades.legs(trade_id)}
+            closed_payload = dict(
+                (
+                    await uow.session.execute(
+                        select(NotificationOutbox).where(
+                            NotificationOutbox.dedupe_key == f"closed:{trade_id}"
+                        )
+                    )
+                )
+                .scalar_one()
+                .payload
+            )
+
+        assert reason is ExitReason.TP
+        assert pnl == Decimal("12.5"), "the venue's profit, not our arithmetic"
+        assert leg_states[target_id] is LegStatus.FILLED
+        assert closed_payload["exit_reason"] == "tp"
+        assert Decimal(closed_payload["realized_pnl"]) == Decimal("12.5")
+
+    async def test_a_full_manual_close_is_announced_from_the_deal_report(
+        self,
+        world: World,
+        executor: Executor,
+        brackets: BracketManager,
+        reconciler: Reconciler,
+        adapter,
+        pool,
+        uow_factory,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """MT5 has no stream, and a full close is not announced by the closer.
+
+        The close sets the trade CLOSED and returns, waiting for a stream event
+        that MT5 never sends. The deal pass is the first moment the trade has a
+        real P&L, so it must send the ordinary close message -- not a
+        "correction" to a message nobody received.
+        """
+        opened = (await executor.open_trade((await world.signal()).id, world.route))[0]
+        trade_id = opened.trade_id or 0
+        await brackets.sync(trade_id)
+        result = await Closer(uow_factory, pool, brackets).close(trade_id, percent=Decimal(100))
+        assert result.accepted
+
+        real = adapter.fetch_my_trades
+        ticket = "BROKER-MANUAL-1"
+
+        async def as_broker_deals(symbol=None, since=None):
+            fills = await real(symbol, since)
+            return tuple(
+                replace(
+                    fill,
+                    position_id=ticket,
+                    realized_pnl=(
+                        Decimal("7")
+                        if fill.client_order_id == result.client_order_id
+                        else fill.realized_pnl
+                    ),
+                )
+                for fill in fills
+            )
+
+        async with uow_factory() as uow:
+            trade = await uow.trades.get(trade_id)
+            assert trade is not None
+            trade.exchange_position_id = ticket
+
+        monkeypatch.setattr(adapter, "fetch_my_trades", as_broker_deals)
+        monkeypatch.setattr(adapter, "code", "mt5")
+
+        await reconciler.run_once()
+
+        async with uow_factory.read_only() as uow:
+            trade = await uow.trades.get(trade_id)
+            assert trade is not None
+            pnl = trade.realized_pnl
+            rows = (
+                (
+                    await uow.session.execute(
+                        select(NotificationOutbox).where(
+                            NotificationOutbox.dedupe_key.in_(
+                                [f"closed:{trade_id}", f"closed-revised:{trade_id}"]
+                            )
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            keys = {row.dedupe_key: dict(row.payload) for row in rows}
+
+        assert pnl == Decimal("7")
+        assert set(keys) == {f"closed:{trade_id}"}, "one message, the ordinary one"
+        assert "revised" not in keys[f"closed:{trade_id}"]
+
+    async def test_a_reconciled_close_is_repaired_from_the_deal_history(
+        self,
+        world: World,
+        reconciler: Reconciler,
+        adapter,
+        uow_factory,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """The row already said "reconciled, 0"; the deals say "target, +5".
+
+        This is trade 41's shape. The correction must rewrite the reason and
+        the money and send one revised notice -- the original close message
+        cannot be edited, and its dedupe key is already spent.
+        """
+        trade_id = await bare_trade(
+            uow_factory,
+            world,
+            status=TradeStatus.CLOSED,
+            exit_reason=ExitReason.RECONCILED,
+            filled_qty=Decimal("0.01"),
+            closed_qty=Decimal("0.01"),
+            avg_entry_price=Decimal("100"),
+            exchange_position_id="BROKER-OLD-1",
+            opened_at=utcnow() - dt.timedelta(hours=2),
+            closed_at=utcnow() - dt.timedelta(hours=1),
+        )
+        async with uow_factory() as uow:
+            uow.orders.add(
+                ExchangeOrder(
+                    trade_id=trade_id,
+                    exchange_account_id=world.account.id,
+                    client_order_id="sst-old-entry-1-deadbeef",
+                    exchange_order_id="venue-old-entry",
+                    symbol=SYMBOL,
+                    purpose=OrderPurpose.ENTRY,
+                    order_type=OrderType.MARKET,
+                    side=OrderSide.BUY,
+                    amount=Decimal("0.01"),
+                    filled=Decimal("0.01"),
+                    avg_fill_price=Decimal("100"),
+                    status=OrderStatus.FILLED,
+                )
+            )
+
+        deal = FillSnapshot(
+            exchange_trade_id="deal-old-1",
+            exchange_order_id="venue-old-tp",
+            client_order_id=None,
+            symbol=SYMBOL,
+            side=OrderSide.SELL,
+            price=Decimal("105"),
+            amount=Decimal("0.01"),
+            fee=Decimal("0.01"),
+            realized_pnl=Decimal("5"),
+            timestamp=utcnow() - dt.timedelta(minutes=50),
+            position_side=Side.LONG,
+            position_id="BROKER-OLD-1",
+            venue_order_type="TAKE_PROFIT",
+        )
+
+        async def deals(symbol=None, since=None):
+            return (deal,)
+
+        monkeypatch.setattr(adapter, "fetch_my_trades", deals)
+        monkeypatch.setattr(adapter, "code", "mt5")
+
+        await reconciler.run_once()
+
+        async with uow_factory.read_only() as uow:
+            trade = await uow.trades.get(trade_id)
+            assert trade is not None
+            reason, pnl = trade.exit_reason, trade.realized_pnl
+            revised_payload = dict(
+                (
+                    await uow.session.execute(
+                        select(NotificationOutbox).where(
+                            NotificationOutbox.dedupe_key == f"closed-revised:{trade_id}"
+                        )
+                    )
+                )
+                .scalar_one()
+                .payload
+            )
+
+        assert reason is ExitReason.TP
+        assert pnl == Decimal("5")
+        assert revised_payload["revised"] is True
+        assert revised_payload["exit_reason"] == "tp"
+
+
+class TestLateEntryFill:
+    async def test_a_cancelled_entry_that_filled_is_reopened_and_announced(
+        self,
+        world: World,
+        reconciler: Reconciler,
+        adapter,
+        uow_factory,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Trade 53: cancelled at :48.340, filled at :48.559.
+
+        The row said cancelled with no quantity closed, and the venue held a
+        protected position. Reopening is the only truthful repair, and the owner
+        must be told because no "position opened" message was ever sent.
+        """
+        trade_id = await bare_trade(
+            uow_factory,
+            world,
+            status=TradeStatus.CANCELLED,
+            filled_qty=Decimal("0.03"),
+            avg_entry_price=Decimal("100"),
+            sl_price=Decimal("95"),
+            initial_sl_price=Decimal("95"),
+            exchange_position_id="V-53",
+            opened_at=utcnow(),
+        )
+        async with uow_factory() as uow:
+            uow.orders.add(
+                ExchangeOrder(
+                    trade_id=trade_id,
+                    exchange_account_id=world.account.id,
+                    client_order_id="sst-53-entry-1-deadbeef",
+                    exchange_order_id="V-53",
+                    symbol=SYMBOL,
+                    purpose=OrderPurpose.ENTRY,
+                    order_type=OrderType.MARKET,
+                    side=OrderSide.BUY,
+                    amount=Decimal("0.03"),
+                    filled=Decimal("0.03"),
+                    avg_fill_price=Decimal("100"),
+                    status=OrderStatus.FILLED,
+                )
+            )
+        snap = PositionSnapshot(
+            symbol=SYMBOL,
+            side=Side.LONG,
+            contracts=Decimal("0.03"),
+            entry_price=Decimal("100"),
+            ticket="V-53",
+            stop_loss=Decimal("95"),
+        )
+
+        async def positions(symbols=None, fresh=False):
+            return (snap,)
+
+        monkeypatch.setattr(adapter, "fetch_positions", positions)
+        report = await reconciler.run_once()
+
+        assert trade_id in report.accounts[0].revived
+        async with uow_factory.read_only() as uow:
+            trade = await uow.trades.get(trade_id)
+            assert trade is not None
+            status = trade.status
+            payload = dict(
+                (
+                    await uow.session.execute(
+                        select(NotificationOutbox).where(
+                            NotificationOutbox.dedupe_key == f"late_fill:{trade_id}"
+                        )
+                    )
+                )
+                .scalar_one()
+                .payload
+            )
+            active = list(await uow.trades.get_active_for_account(world.account.id))
+
+        assert status is TradeStatus.OPEN
+        assert payload["kind"] == "late_entry_fill"
+        assert len(active) == 1, "reopened, not duplicated"
+
+        # A second sweep sees the same active trade and changes nothing.
+        await reconciler.run_once()
+        async with uow_factory.read_only() as uow:
+            active = list(await uow.trades.get_active_for_account(world.account.id))
+        assert len(active) == 1
+
+
+class TestCancelledEntryThatClosed:
+    async def test_a_cancelled_entry_that_filled_and_hit_its_target_is_priced(
+        self,
+        world: World,
+        reconciler: Reconciler,
+        adapter,
+        uow_factory,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Trade 53's full story: cancelled, filled, then the target hit.
+
+        The row says cancelled and nothing closed; the deals say the position
+        opened at 100 and the broker's target closed it at 105. Reopening on
+        the entry deal and booking the close is what turns that into "target
+        reached, +5" instead of silence.
+        """
+        trade_id = await bare_trade(
+            uow_factory,
+            world,
+            status=TradeStatus.CANCELLED,
+            filled_qty=Decimal("0.01"),
+            avg_entry_price=Decimal("100"),
+            sl_price=Decimal("95"),
+            initial_sl_price=Decimal("95"),
+            exchange_position_id="V-54",
+            opened_at=utcnow() - dt.timedelta(hours=2),
+        )
+        async with uow_factory() as uow:
+            uow.orders.add(
+                ExchangeOrder(
+                    trade_id=trade_id,
+                    exchange_account_id=world.account.id,
+                    client_order_id="sst-54-entry-1-deadbeef",
+                    exchange_order_id="V-54",
+                    symbol=SYMBOL,
+                    purpose=OrderPurpose.ENTRY,
+                    order_type=OrderType.MARKET,
+                    side=OrderSide.BUY,
+                    amount=Decimal("0.01"),
+                    filled=Decimal("0.01"),
+                    avg_fill_price=Decimal("100"),
+                    status=OrderStatus.FILLED,
+                )
+            )
+        entry = FillSnapshot(
+            exchange_trade_id="deal-54-entry",
+            exchange_order_id="V-54",
+            client_order_id=None,
+            symbol=SYMBOL,
+            side=OrderSide.BUY,
+            price=Decimal("100"),
+            amount=Decimal("0.01"),
+            realized_pnl=Decimal("0"),
+            timestamp=utcnow() - dt.timedelta(hours=1),
+            position_side=Side.LONG,
+            position_id="V-54",
+            venue_order_type="MARKET",
+        )
+        close = FillSnapshot(
+            exchange_trade_id="deal-54-tp",
+            exchange_order_id="venue-54-tp",
+            client_order_id=None,
+            symbol=SYMBOL,
+            side=OrderSide.SELL,
+            price=Decimal("105"),
+            amount=Decimal("0.01"),
+            fee=Decimal("0.01"),
+            realized_pnl=Decimal("5"),
+            timestamp=utcnow() - dt.timedelta(minutes=30),
+            position_side=Side.LONG,
+            position_id="V-54",
+            venue_order_type="TAKE_PROFIT",
+        )
+
+        async def deals(symbol=None, since=None):
+            return (entry, close)
+
+        monkeypatch.setattr(adapter, "fetch_my_trades", deals)
+        monkeypatch.setattr(adapter, "code", "mt5")
+        await reconciler.run_once()
+
+        async with uow_factory.read_only() as uow:
+            trade = await uow.trades.get(trade_id)
+            assert trade is not None
+            status, reason, pnl = trade.status, trade.exit_reason, trade.realized_pnl
+            keys = {
+                row.dedupe_key
+                for row in (
+                    await uow.session.execute(
+                        select(NotificationOutbox).where(
+                            NotificationOutbox.dedupe_key.in_(
+                                [f"late_fill:{trade_id}", f"closed:{trade_id}"]
+                            )
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            }
+
+        assert status is TradeStatus.CLOSED
+        assert reason is ExitReason.TP
+        assert pnl == Decimal("5")
+        assert keys == {f"late_fill:{trade_id}", f"closed:{trade_id}"}
+
+
+class TestDuplicateAdoption:
+    async def test_a_ticket_any_trade_has_claimed_is_never_adopted_twice(
+        self,
+        world: World,
+        reconciler: Reconciler,
+        adapter,
+        uow_factory,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Trade 46 was trade 45's own remainder, adopted a second later.
+
+        The close request writes the row first; the venue fills it a moment
+        later. A sweep in that window still sees the position, and the old
+        check only looked at *active* tickets.
+        """
+        await bare_trade(
+            uow_factory,
+            world,
+            status=TradeStatus.CLOSED,
+            filled_qty=Decimal("0.03"),
+            closed_qty=Decimal("0.03"),
+            exchange_position_id="V-46",
+        )
+        snap = PositionSnapshot(
+            symbol=SYMBOL,
+            side=Side.LONG,
+            contracts=Decimal("0.03"),
+            entry_price=Decimal("100"),
+            ticket="V-46",
+        )
+
+        async def positions(symbols=None, fresh=False):
+            return (snap,)
+
+        monkeypatch.setattr(adapter, "fetch_positions", positions)
+        report = await reconciler.run_once()
+
+        assert report.accounts[0].adopted == []
+        async with uow_factory.read_only() as uow:
+            active = list(await uow.trades.get_active_for_account(world.account.id))
+        assert active == []
 
 
 async def managed_trade(world: World, executor: Executor, brackets: BracketManager) -> int:

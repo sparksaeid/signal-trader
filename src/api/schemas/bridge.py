@@ -75,6 +75,7 @@ class BridgeResultIn(ApiRequest):
     account: dict[str, Any] | None = None
     orders: list[dict[str, Any]] | None = None
     positions: list[dict[str, Any]] | None = None
+    deals: list[dict[str, Any]] | None = None
 
 
 class BridgeHeartbeatIn(ApiRequest):

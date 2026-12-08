@@ -389,6 +389,35 @@ class TestAccounting:
         assert found.realized_pnl == Decimal(2000)
         assert found.fees_paid == Decimal("3.7")
 
+    def test_an_entry_fill_of_zero_does_not_erase_the_closing_pnl(self) -> None:
+        """MT5 reports an entry deal with profit 0 and a close deal with the
+        money. A sweep that received only the entry execution must not replace
+        the closing order rows' P&L with that zero."""
+        fills = [
+            Fill(
+                exchange_account_id=1,
+                exchange_trade_id="entry-deal",
+                symbol=SYMBOL,
+                price=Decimal(72_000),
+                qty=Decimal(1),
+                fee=Decimal(0),
+                realized_pnl=Decimal(0),
+                traded_at=None,
+            )
+        ]
+        closing = order(OrderPurpose.TP, amount="1", filled="1", price="74000", order_id=2)
+        closing.fee = Decimal("3.7")
+        found = recompute(
+            trade(status=TradeStatus.OPEN),
+            [
+                order(OrderPurpose.ENTRY, amount="1", filled="1", price="72000", order_id=1),
+                closing,
+            ],
+            fills,
+        )
+        assert found.realized_pnl == Decimal(2000)
+        assert found.fees_paid == Decimal("3.7")
+
     def test_without_fill_rows_the_order_rows_still_give_pnl_and_fees(self) -> None:
         """The ETH short closed on the client's demo account, 2026-09-13.
 

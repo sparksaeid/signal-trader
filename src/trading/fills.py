@@ -120,6 +120,12 @@ def recompute(
     avg_entry = _weighted_average(entries) or trade.avg_entry_price
     fill_pnl = [fill.realized_pnl for fill in fills if fill.realized_pnl is not None]
     fill_fees = [fill.fee for fill in fills if fill.fee is not None]
+    # An entry execution reports a P&L of zero, and a venue that returns only
+    # that fill must not override the closing order rows with it. A genuine
+    # scratch close is zero by both routes, so a non-zero figure is the only
+    # one worth preferring.
+    venue_pnl = _sum(fill_pnl) if any(value != ZERO for value in fill_pnl) else None
+    venue_fees = _sum(fill_fees) if any(value != ZERO for value in fill_fees) else None
     return TradeState(
         filled_qty=filled_qty,
         closed_qty=closed_qty,
@@ -131,8 +137,10 @@ def recompute(
         # and made ~290 VST was recorded with a realized P&L of 0 and no fees,
         # which is what every report and daily summary then showed. The order
         # rows had the fill price, quantity and fee all along.
-        realized_pnl=(_sum(fill_pnl) if fill_pnl else _pnl_from_orders(trade, closers, avg_entry)),
-        fees_paid=_sum(fill_fees) if fill_fees else _sum(_fees(orders)),
+        realized_pnl=(
+            venue_pnl if venue_pnl is not None else _pnl_from_orders(trade, closers, avg_entry)
+        ),
+        fees_paid=venue_fees if venue_fees is not None else _sum(_fees(orders)),
         status=_status_for(trade, orders, filled_qty=filled_qty, closed_qty=closed_qty),
         exit_reason=(
             _exit_reason(trade, closers) if filled_qty > ZERO and closed_qty >= filled_qty else None

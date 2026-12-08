@@ -152,7 +152,7 @@ LABELS: dict[DenyCode, dict[Language, str]] = {
         Language.EN: "The signal is not actionable",
     },
     DenyCode.UNKNOWN_SYMBOL: {
-        Language.FA: "این نماد روی صرافی وجود ندارد",
+        Language.FA: "این نماد روی مقصد معامله وجود ندارد",
         Language.EN: "The exchange does not list this symbol",
     },
     DenyCode.SYMBOL_NOT_ALLOWED: {
@@ -248,20 +248,20 @@ LABELS: dict[DenyCode, dict[Language, str]] = {
         Language.EN: "The stop is further away than the profile allows",
     },
     DenyCode.STOP_TOO_TIGHT: {
-        Language.FA: "حد ضرر از یک تیک صرافی نزدیک‌تر است",
-        Language.EN: "The stop is closer than one exchange tick",
+        Language.FA: "حد ضرر از یک تیک مقصد معامله نزدیک‌تر است",
+        Language.EN: "The stop is closer than one venue tick",
     },
     DenyCode.TARGETS_INCONSISTENT: {
         Language.FA: "ترتیب اهداف سود با جهت معامله نمی‌خواند",
         Language.EN: "The take-profit ladder does not run in the trade's direction",
     },
     DenyCode.BELOW_MIN_NOTIONAL: {
-        Language.FA: "حجم محاسبه‌شده از حداقل مجاز صرافی کمتر است",
-        Language.EN: "The computed size is below the exchange minimum",
+        Language.FA: "حجم محاسبه‌شده از حداقل مجاز مقصد معامله کمتر است",
+        Language.EN: "The computed size is below the venue minimum",
     },
     DenyCode.ABOVE_MAX_QTY: {
-        Language.FA: "حجم محاسبه‌شده از سقف مجاز صرافی بیشتر است",
-        Language.EN: "The computed size is above the exchange maximum",
+        Language.FA: "حجم محاسبه‌شده از سقف مجاز مقصد معامله بیشتر است",
+        Language.EN: "The computed size is above the venue maximum",
     },
     DenyCode.RISK_EXCEEDED: {
         Language.FA: "ریسک این معامله از «سقف ریسک هر معامله» بیشتر است",

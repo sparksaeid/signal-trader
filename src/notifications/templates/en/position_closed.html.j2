@@ -1,4 +1,4 @@
-{% if p.get('partial') %}{{ icon }} <b>Part of a position closed</b>{% else %}{{ icon }} <b>{{ title }}</b>{% endif %}
+{% if p.get('revised') %}{{ icon }} <b>Trade result corrected</b>{% elif p.get('partial') %}{{ icon }} <b>Part of a position closed</b>{% else %}{{ icon }} <b>{{ title }}</b>{% endif %}
 
 {{ symbol }} · {{ side|side(lang) }}
 {% if p.get('exit_reason') %}
@@ -13,13 +13,15 @@ Average entry: <code>{{ avg_entry|num }}</code>
 Size: <code>{{ qty|num }}</code>
 {% endif %}
 {% if 'realized_pnl' in p %}
-P&L: <code>{{ realized_pnl|signed }}</code> USDT{% if 'fees' in p %} · fees <code>{{ fees|money }}</code>{% endif %}
+P&L: <code>{{ realized_pnl|signed }}</code> {{ currency|default('USDT') }}{% if 'fees' in p %} · fees <code>{{ fees|money }}</code>{% endif %}
 
 {% endif %}
 {% if p.get('remaining_qty') %}
 Remaining: <code>{{ remaining_qty|num }}</code>
 {% endif %}
-{% if p.get('reconciled') %}
-Learned from reconciliation with the exchange, not from the order itself.
+{% if p.get('revised') %}
+Corrected from the venue's execution report.
+{% elif p.get('reconciled') %}
+Learned from the venue's own report, not from an order of ours.
 {% endif %}
 id <code>#{{ trade_id }}</code>

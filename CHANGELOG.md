@@ -6,6 +6,34 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-08
+
+### Fixed
+
+- A broker stop or target closes as `sl` / `tp` with the venue's own price and
+  P&L, not as "settled against the exchange" with zero. MT5 reports the close as
+  a deal; the bridge asked for deals in a window that its server time pushed
+  out, so every recent execution was hidden. Trade 41's `+10.17` target was
+  recorded as a reconciled close with `0` and is now corrected.
+- Our own broker closes are priced from the same deals. A `0.05`-lot EURUSD
+  close booked `-0.0000046` because the order arithmetic did not know a
+  contract's size; it now books the venue's `-0.46` gross and `0.36` fees.
+- Executions are matched to a trade by its position ticket, not by symbol and
+  side, so a second trade on the same symbol cannot price the first.
+- A position ticket that any trade has claimed, closed ones included, is never
+  adopted as a second trade. Trade 46 was trade 45's own remainder adopted a
+  second later.
+- The reconciler no longer settles an `intent` order as "never placed" while the
+  request is still in flight. Trade 53 was cancelled 0.2 seconds before its
+  fill; a cancelled entry that actually filled is reopened, announced and
+  priced, including a target that closed before the sweep saw it.
+- A full manual close on MT5 sends the ordinary close message instead of only a
+  "corrected" one, and a close issued seconds after an entry asks the terminal
+  rather than trusting a heartbeat snapshot that has not caught up.
+- Close messages carry the account's asset (USD on the broker), and generic
+  labels and denial explanations say "venue" rather than "exchange" for a
+  broker.
+
 ## [1.2.1] - 2026-12-08
 
 ### Added
