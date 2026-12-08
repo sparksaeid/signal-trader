@@ -21,8 +21,10 @@ change with a test; no task is a rewrite.
   explains both in the owner's language.
 - [x] T1006 **A logical default profile.** Owner 1's default is 1% risk, 3%
   ceiling, 10x/20x leverage for crypto, 3 positions, one per symbol, first-only,
-  240-minute expiry, shrink/close, 2 daily stops, $5 daily loss cap and a $500
-  total position cap. The MT5 account's 1:300 overrides leverage.
+  240-minute expiry, shrink/close, 2 daily stops, $5 daily loss cap and a $5,000
+  total position cap (one EURUSD minimum lot is about $1,085 notional, so $500
+  would block the smallest valid trade). The MT5 account's 1:300 overrides
+  leverage.
 - [x] T1007 **"Buy" is not a ticker.** An entry-only `#Buy 3774` was parsed as
   `BUY/USDT:USDT`; direction words are now rejected as `no_symbol`.
 

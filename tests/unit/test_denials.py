@@ -57,6 +57,15 @@ def test_an_unknown_code_is_shown_as_it_is() -> None:
     assert explain("something_new", None, Language.FA) == "something_new"
 
 
+def test_a_total_cap_names_what_the_new_trade_adds() -> None:
+    text = explain(
+        DenyCode.MAX_TOTAL_NOTIONAL,
+        {"open_usd": "0", "adding_usd": "1085", "limit_usd": "500"},
+        Language.EN,
+    )
+    assert "adds" in text and "500" in text and ("1085" in text or "1,085" in text)
+
+
 def test_a_minimum_lot_says_what_the_smallest_order_risks() -> None:
     """ "Below minimum" without the gap is a dead end on a small account."""
     text = explain(

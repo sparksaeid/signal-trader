@@ -204,6 +204,22 @@ def _below_min_notional(d: Mapping[str, Any], lang: Language) -> str | None:
     )
 
 
+def _total_notional(d: Mapping[str, Any], lang: Language) -> str | None:
+    if not {"open_usd", "adding_usd", "limit_usd"} <= d.keys():
+        return None
+    if lang is Language.FA:
+        return (
+            f"ارزش پوزیشن‌های باز {_n(d['open_usd'], 2)} دلار است، این معامله "
+            f"{_n(d['adding_usd'], 2)} دلار اضافه می‌کند و «سقف کل پوزیشن» "
+            f"{_n(d['limit_usd'], 2)} دلار است."
+        )
+    return (
+        f"Open positions are worth {_n(d['open_usd'], 2)} USD; this trade adds "
+        f"{_n(d['adding_usd'], 2)} USD and the total position cap is "
+        f"{_n(d['limit_usd'], 2)} USD."
+    )
+
+
 EXPLAIN: dict[DenyCode, Explainer] = {
     DenyCode.RISK_EXCEEDED: _risk_exceeded,
     DenyCode.PRICE_MOVED: _price_moved,
@@ -239,12 +255,7 @@ EXPLAIN: dict[DenyCode, Explainer] = {
         "pnl_usd",
         "limit_usd",
     ),
-    DenyCode.MAX_TOTAL_NOTIONAL: _counted(
-        "ارزش پوزیشن‌های باز {used} دلار است و «سقف کل نوشنال» {cap} دلار.",
-        "Open positions are worth {used} USD; the total cap is {cap}.",
-        "open_usd",
-        "limit_usd",
-    ),
+    DenyCode.MAX_TOTAL_NOTIONAL: _total_notional,
     DenyCode.MAX_POSITION_NOTIONAL: _counted(
         "ارزش این پوزیشن {used} دلار می‌شد و سقف هر پوزیشن {cap} دلار است.",
         "This position would be worth {used} USD; the per-position cap is {cap}.",
