@@ -27,6 +27,12 @@ change with a test; no task is a rewrite.
   leverage.
 - [x] T1007 **"Buy" is not a ticker.** An entry-only `#Buy 3774` was parsed as
   `BUY/USDT:USDT`; direction words are now rejected as `no_symbol`.
+- [x] T1008 **The full take-profit ladder.** MT5 still holds one TP on the
+  position, but the profile's ladder is read again: the executor attaches the
+  **last** rung and `TargetManager` closes the earlier rungs at market when
+  their price is reached. The TargetShares editor is back on the broker sheet.
+  The close order is a `TP` linked to the position leg, so the fills reconciler
+  marks that rung filled and trailing reacts to it.
 
 ## Acceptance
 

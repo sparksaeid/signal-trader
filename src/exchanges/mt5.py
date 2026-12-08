@@ -347,11 +347,13 @@ class Mt5Adapter:
         )
 
     async def place_bracket(self, request: BracketRequest) -> BracketAck:
-        """MT5 v1 has one TP per position, sent on the entry; no ladder.
+        """MT5 holds one take-profit on the position; the ladder is bot-managed.
 
-        The bracket manager skips this call when ``multi_target_positions`` is
-        false. Returning an empty acknowledgement is the honest answer if a
-        caller reaches it anyway: there is nothing resting that we placed.
+        The executor attaches the **last** rung to the entry, and
+        :class:`~src.trading.targets.TargetManager` closes the earlier rungs at
+        the market as their prices are reached. There is no separate trigger
+        order to place here; returning an empty acknowledgement is the honest
+        answer if a caller reaches it anyway.
         """
         return BracketAck()
 

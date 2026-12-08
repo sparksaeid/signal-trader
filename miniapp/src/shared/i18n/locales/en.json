@@ -628,7 +628,7 @@
       },
       "title": "Gates",
       "venue": {
-        "mt5": "This is a broker account, so the gates are sized for forex: volume in lots, money in USD, one entry and one take-profit per position. Leverage is set by the broker on the account, so the leverage rows are hidden."
+        "mt5": "This is a broker account: volume is in lots, money in USD, and leverage is set by the broker. MT5 holds the last take-profit on the position; earlier targets are closed by the bot at market as they are reached."
       },
       "unprotected": {
         "hint": "When a position opened but the exchange did not accept its stop. Closing is the safe answer.",

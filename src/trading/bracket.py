@@ -234,14 +234,14 @@ class BracketManager:
             return SyncReport(trade_id=trade_id, notes=["the account has no started adapter"])
 
         if not adapter.capabilities.multi_target_positions:
-            # The entry carried the stop and the one take-profit the broker can
-            # hold. There is no separate ladder to place; reporting a missing
-            # trigger here would turn a venue limitation into a false alarm.
+            # The entry carried the stop and the last take-profit the broker can
+            # hold. Earlier rungs are taken at market by TargetManager; there is
+            # no separate ladder to place here.
             async with self._locks.hold(trade_key(account_id, symbol)):
                 return SyncReport(
                     trade_id=trade_id,
                     protected=True,
-                    notes=["the entry carries the stop and the single take-profit"],
+                    notes=["the entry carries the stop and the last take-profit"],
                 )
 
         async with self._locks.hold(trade_key(account_id, symbol)):
