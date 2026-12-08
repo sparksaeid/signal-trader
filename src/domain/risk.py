@@ -73,10 +73,12 @@ DEFAULT_TAKER_FEE_BPS = Decimal(5)
 
 #: A retail MT5 account pays the spread in the quoted price, not five basis
 #: points a side, and 20 bps of slippage is a crypto default that swamps a
-#: five-pip forex stop: it turned a $0.50 minimum-lot risk into $3.76 and denied
-#: a valid EURUSD signal on a $97 demo (2026-12-08).
-MT5_TAKER_FEE_BPS = Decimal(1)
-MT5_SLIPPAGE_BPS = Decimal(2)
+#: five-pip forex stop. Commission is about 0.3 bps a side on a standard
+#: account; half a basis point of slippage is a conservative allowance. The old
+#: 4 bps total was 4.3 *pips* on EURUSD and turned a 1.8-pip stop into a
+#: six-pip loss, denying a valid signal on a $97 demo (2026-12-08).
+MT5_TAKER_FEE_BPS = Decimal("0.3")
+MT5_SLIPPAGE_BPS = Decimal("0.5")
 
 
 def with_venue_costs(settings: RiskSettings, venue: VenueKind) -> RiskSettings:
