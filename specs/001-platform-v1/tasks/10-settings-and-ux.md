@@ -39,3 +39,12 @@ change with a test; no task is a rewrite.
 - A trade whose minimum lot risk exceeds the budget explains the two numbers.
 - `ruff`, `mypy`, full `pytest`, Mini App typecheck/lint/build and the frontend
   suite pass.
+
+## Evidence
+
+v1.2.0 (tag `913eec9`, CI `48024771607`) shipped this batch. A live Mini App
+pass through an SSH tunnel confirmed the MT5 sheet hides leverage, fixed
+quantity seeds `0.01 lots`, Advanced holds seven rules, the channel search
+filters, and the Signals tab names the source channels. A controlled EURUSD
+limit then sized `0.01` lots at the account's 1:300, placed ticket `47646375`,
+and was cancelled through the API.

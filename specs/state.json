@@ -6,10 +6,10 @@
   "baseline": "specs/001-platform-v1",
   "current_feature": "specs/001-platform-v1",
   "current_feature_status": "released",
-  "current_action": "v1.2.0 is the current minor release: a short default gates sheet with an Advanced disclosure, venue-sized fixed-quantity and leverage semantics (MT5 uses the account's 1:300 and a forex cost buffer), a searchable channel picker, clearer minimum-lot and total-cap refusals, and the direction-word parser fix. Release qualification, tag and deployment are in progress.",
+  "current_action": "v1.2.0 is tagged and published (tag v1.2.0 at commit 913eec9, CI run 48024771607, GitHub release v1.2.0). It simplifies the gates into Essential + Advanced, makes MT5 sizing use the account's 1:300 leverage and a forex cost buffer, seeds fixed quantity at 0.01 lots, adds channel search, and clarifies minimum-lot and total-cap refusals. The VPS is synced with readiness 200, package 1.2.0 and image sha256:db34771f538f42a7aada884aad9f269855c621fe31eec2b5dd37ff359dbaf37b. A controlled EURUSD demo limit sized 0.01 lots, placed ticket 47646375 and was cancelled through the API.",
   "phase": 1,
   "next_feature": null,
-  "next_action": "Finish the v1.1.0 qualification, tag and deployment, then continue broker parity: T919 entry-only channel hints, T914 ping retention, and MT5 notifications and reports.",
+  "next_action": "Watch the next fresh channel signal through parsing and execution, then continue broker parity: T919 entry-only channel hints, T914 ping retention, MT5 notifications/reports, and the remaining T901-T916 items.",
   "trading_enabled": false,
   "production_ready": false,
   "release_status": "released",
@@ -70,7 +70,10 @@
     "Post-1.1.0 provider-retry fix deployed at a4f92e19 (PR #13): recent FAILED parses are requeued once a minute for thirty minutes, so a transient model 503 no longer costs a trade; an integration test pins the requeue",
     "Repository made public on 2026-12-08 so GitHub Actions runs on the free plan; NOTICE now states that visibility is not a license and the source remains proprietary",
     "v1.1.1 published: patch release with the execution-outage self-heal, parser retry, MT5 gold quote fix and channel-title fix; tag v1.1.1 at e9ac64f, CI run 47994509417, GitHub release, VPS at package 1.1.1 with readiness 200",
-    "A main-protection ruleset is active on the now-public repository: pull request, backend/miniapp/docker checks, strict up-to-date checks, no deletion or force-push; admins keep a recovery bypass"
+    "A main-protection ruleset is active on the now-public repository: pull request, backend/miniapp/docker checks, strict up-to-date checks, no deletion or force-push; admins keep a recovery bypass",
+    "v1.2.0 published: minor release with the Essential/Advanced gates, venue-sized fixed quantity and MT5 account leverage, the forex cost buffer, channel search and clearer refusals; tag v1.2.0 at 913eec9, CI run 48024771607, GitHub release, VPS at package 1.2.0 with readiness 200",
+    "Live Mini App pass through the SSH tunnel: MT5 gates hide leverage, fixed quantity seeds 0.01 lots, the Advanced section contains the seven caps/entry rules, channel search filters the Forex channels, and the Signals tab shows the source channel names",
+    "Controlled EURUSD demo acceptance after the cost-buffer fix: a fresh limit signal sized 0.01 lots at 1:300, placed ticket 47646375 with SL 1.08450, then cancelled through the API (trade 36 and order 19 both cancelled)"
   ],
   "in_progress": [
     "Broker/exchange parity audit: entry-only channel hints (T919), ping retention (T914), notifications/reports/streams for MT5, and the remaining T901-T916 items (tasks/09-broker-parity.md)",
