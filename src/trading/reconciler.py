@@ -213,13 +213,37 @@ class Reconciler:
         """Ask the venue about everything we have not settled."""
         async with self._uow.read_only() as uow:
             outstanding = [
-                (order.client_order_id, order.symbol, order.status, order.exchange_order_id)
+                (
+                    order.client_order_id,
+                    order.symbol,
+                    order.status,
+                    order.exchange_order_id,
+                    order.updated_at,
+                )
                 for order in await uow.orders.unsettled(exchange_account_id=account_id)
             ]
 
-        for client_order_id, symbol, status, exchange_order_id in outstanding:
+        now = utcnow()
+        for client_order_id, symbol, status, exchange_order_id, updated_at in outstanding:
             try:
-                if status in (OrderStatus.INTENT, OrderStatus.SUBMITTING, OrderStatus.UNKNOWN):
+                if status is OrderStatus.INTENT:
+                    # Committed but not sent yet. The executor owns this row,
+                    # and asking the venue now gets "never heard of it" for an
+                    # order that is about to be sent. On trade 53 (2026-12-08)
+                    # that answer marked a live entry NOT_PLACED, cancelled the
+                    # trade, and the fill arrived half a second later: a
+                    # protected position with no active trade behind it.
+                    continue
+                if status is OrderStatus.SUBMITTING:
+                    # In flight. Only a row this old is a crash remnant rather
+                    # than a request being answered right now.
+                    if updated_at is not None and updated_at >= now - STALE_SUBMITTING:
+                        continue
+                    await self._settle_uncertain(
+                        account_id, adapter, client_order_id, symbol, report
+                    )
+                    continue
+                if status is OrderStatus.UNKNOWN:
                     await self._settle_uncertain(
                         account_id, adapter, client_order_id, symbol, report
                     )
@@ -345,6 +369,12 @@ class Reconciler:
                 if (position.symbol, position.side) in claimed_slots:
                     continue
             elif position.ticket in claimed_tickets:
+                # The ticket belongs to a trade row. If that trade was
+                # cancelled before the venue confirmed the entry, the fill may
+                # still have landed: reopen it rather than leave a live
+                # position behind a terminal row (trade 53, 2026-12-08).
+                if await self._revive_late_fill(account_id, position, report):
+                    continue
                 continue
             try:
                 adopted = await self._revive(account_id, position, report)
@@ -416,6 +446,80 @@ class Reconciler:
                 side=position.side.value,
                 contracts=str(position.contracts),
             )
+
+    async def _revive_late_fill(
+        self,
+        account_id: int,
+        position: PositionSnapshot,
+        report: AccountReport,
+    ) -> bool:
+        """A cancelled entry that the venue had already filled.
+
+        The reconciler once treated an in-flight ``intent`` as an order the
+        venue had never seen, marked it ``not_placed`` and cancelled the trade.
+        The fill then arrived half a second later: the position is open and
+        protected, but the row says cancelled, so the watchdog and the ladder
+        ignore it. The only truthful repair is to reopen the trade it belongs
+        to -- and to say so, because the owner was never told a position
+        opened.
+        """
+        if position.ticket is None:
+            return False
+        async with self._uow() as uow:
+            trade = await uow.trades.by_position_ticket(account_id, position.ticket)
+            if (
+                trade is None
+                or trade.status is not TradeStatus.CANCELLED
+                or trade.closed_qty != ZERO
+                or trade.initial_sl_price is None
+                or position.entry_price is None
+                or trade.avg_entry_price != position.entry_price
+                or position.contracts > trade.filled_qty
+            ):
+                return False
+            trade_id = int(trade.id)
+            trade.status = TradeStatus.OPEN
+            trade.closed_at = None
+            trade.exit_reason = None
+            trade.notes = _append_note(
+                trade.notes,
+                "reopened by the reconciler: the cancelled entry had already filled",
+            )
+            await uow.outbox.release_dedupe_key(f"cancelled:{trade_id}", suffix="revoked:late-fill")
+            await uow.audit.record(
+                actor=AuditActor.RECONCILER,
+                action="trade.reopened",
+                entity_type="trade",
+                entity_id=trade_id,
+                after={
+                    "symbol": position.symbol,
+                    "side": position.side.value,
+                    "contracts": str(position.contracts),
+                    "reason": "late entry fill",
+                },
+                correlation_id=trade.correlation_id,
+            )
+            await uow.outbox.enqueue(
+                kind=NotificationKind.SYSTEM_ERROR,
+                payload={
+                    "kind": "late_entry_fill",
+                    "trade_id": trade_id,
+                    "symbol": position.symbol,
+                    "side": position.side.value,
+                    "contracts": str(position.contracts),
+                    "entry": str(position.entry_price),
+                },
+                dedupe_key=f"late_fill:{trade_id}",
+                correlation_id=trade.correlation_id,
+            )
+        report.revived.append(trade_id)
+        log.warning(
+            "reconcile.late_entry_fill",
+            account_id=account_id,
+            trade_id=trade_id,
+            symbol=position.symbol,
+        )
+        return True
 
     async def _revive(
         self, account_id: int, position: PositionSnapshot, report: AccountReport
@@ -1280,6 +1384,11 @@ class Reconciler:
 #: How far before the recorded open to look for the venue's executions. The
 #: open is stamped when we *learned* of the fill, which can be a moment after it.
 VENUE_FILL_SLACK = dt.timedelta(minutes=2)
+
+#: A row stuck in ``submitting`` for longer than a request can take is a crash
+#: remnant, and the reconciler may ask the venue about it. Anything younger is
+#: still in flight, and settling it races the send.
+STALE_SUBMITTING = dt.timedelta(minutes=2)
 
 _EXIT_ORDER_TYPE: dict[OrderPurpose, OrderType] = {
     OrderPurpose.SL: OrderType.STOP_MARKET,

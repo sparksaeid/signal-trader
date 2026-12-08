@@ -5,6 +5,9 @@ It counts towards the exposure limits, but it is not managed: no ladder is place
 {% elif p.get('kind') == 'revived_position' %}
 This trade was recorded as closed because its position briefly could not be seen on the exchange. It has been reopened: {{ symbol }} · {{ side|side(lang) }} · <code>{{ contracts|num }}</code>
 The position was still there and is managed again. The earlier "position closed" message was wrong.
+{% elif p.get('kind') == 'late_entry_fill' %}
+The entry was cancelled before the broker confirmed it, but the order had already filled. The position is open on the venue and is managed again: {{ symbol }} · {{ side|side(lang) }} · <code>{{ contracts|num }}</code>
+The stop and target are held by the venue. The earlier "cancelled" message was wrong.
 {% else %}
 {{ p.get('kind', 'unknown') }}{% if p.get('detail') %} — {{ detail }}{% endif %}
 

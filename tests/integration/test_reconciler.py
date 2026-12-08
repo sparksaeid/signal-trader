@@ -97,20 +97,20 @@ async def intent_row(
 
 
 class TestUncertainOrders:
-    async def test_an_order_the_venue_never_saw_settles_as_never_placed(
+    async def test_an_unknown_order_the_venue_never_saw_settles_as_never_placed(
         self,
         world: World,
         reconciler: Reconciler,
         uow_factory,
     ) -> None:
-        """The crash between committing the intent and sending the request.
+        """A timeout left the order unknown, and the venue has no record.
 
-        The venue has no record, so the order never landed. Settling it is the
-        whole payoff of committing the id first: without one this would be a
-        permanent unknown, and the position slot would stay occupied for ever.
+        Settling it is the whole payoff of committing the id first: without one
+        this would be a permanent unknown, and the position slot would stay
+        occupied for ever.
         """
         trade_id = await bare_trade(uow_factory, world)
-        client_order_id = await intent_row(uow_factory, world, trade_id, status=OrderStatus.INTENT)
+        client_order_id = await intent_row(uow_factory, world, trade_id, status=OrderStatus.UNKNOWN)
 
         report = await reconciler.run_once()
         assert client_order_id in report.accounts[0].never_placed
@@ -127,6 +127,36 @@ class TestUncertainOrders:
         # Nothing filled and every entry settled, so the trade is over and it
         # stops holding the (account, symbol, side) slot.
         assert trade_status is TradeStatus.CANCELLED
+
+    async def test_an_intent_is_left_for_the_executor_not_settled_here(
+        self,
+        world: World,
+        reconciler: Reconciler,
+        uow_factory,
+    ) -> None:
+        """A row committed but not sent yet is not the reconciler's to settle.
+
+        Asking the venue then answers "never heard of it" for an order that is
+        about to be sent. Trade 53 (2026-12-08) was cancelled this way, and its
+        fill arrived half a second later -- a live position with no active
+        trade behind it.
+        """
+        trade_id = await bare_trade(uow_factory, world)
+        client_order_id = await intent_row(uow_factory, world, trade_id, status=OrderStatus.INTENT)
+
+        report = await reconciler.run_once()
+        assert client_order_id not in report.accounts[0].never_placed
+
+        async with uow_factory.read_only() as uow:
+            order = await uow.orders.get_by_client_id(
+                exchange_account_id=world.account.id, client_order_id=client_order_id
+            )
+            trade = await uow.trades.get(trade_id)
+            assert order is not None and trade is not None
+            order_status, trade_status = order.status, trade.status
+
+        assert order_status is OrderStatus.INTENT
+        assert trade_status is TradeStatus.PENDING
 
     async def test_an_order_that_did_land_is_recovered_by_our_own_id(
         self,
@@ -798,6 +828,93 @@ class TestVenueDeals:
         assert pnl == Decimal("5")
         assert revised_payload["revised"] is True
         assert revised_payload["exit_reason"] == "tp"
+
+
+class TestLateEntryFill:
+    async def test_a_cancelled_entry_that_filled_is_reopened_and_announced(
+        self,
+        world: World,
+        reconciler: Reconciler,
+        adapter,
+        uow_factory,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Trade 53: cancelled at :48.340, filled at :48.559.
+
+        The row said cancelled with no quantity closed, and the venue held a
+        protected position. Reopening is the only truthful repair, and the owner
+        must be told because no "position opened" message was ever sent.
+        """
+        trade_id = await bare_trade(
+            uow_factory,
+            world,
+            status=TradeStatus.CANCELLED,
+            filled_qty=Decimal("0.03"),
+            avg_entry_price=Decimal("100"),
+            sl_price=Decimal("95"),
+            initial_sl_price=Decimal("95"),
+            exchange_position_id="V-53",
+            opened_at=utcnow(),
+        )
+        async with uow_factory() as uow:
+            uow.orders.add(
+                ExchangeOrder(
+                    trade_id=trade_id,
+                    exchange_account_id=world.account.id,
+                    client_order_id="sst-53-entry-1-deadbeef",
+                    exchange_order_id="V-53",
+                    symbol=SYMBOL,
+                    purpose=OrderPurpose.ENTRY,
+                    order_type=OrderType.MARKET,
+                    side=OrderSide.BUY,
+                    amount=Decimal("0.03"),
+                    filled=Decimal("0.03"),
+                    avg_fill_price=Decimal("100"),
+                    status=OrderStatus.FILLED,
+                )
+            )
+        snap = PositionSnapshot(
+            symbol=SYMBOL,
+            side=Side.LONG,
+            contracts=Decimal("0.03"),
+            entry_price=Decimal("100"),
+            ticket="V-53",
+            stop_loss=Decimal("95"),
+        )
+
+        async def positions(symbols=None, fresh=False):
+            return (snap,)
+
+        monkeypatch.setattr(adapter, "fetch_positions", positions)
+        report = await reconciler.run_once()
+
+        assert trade_id in report.accounts[0].revived
+        async with uow_factory.read_only() as uow:
+            trade = await uow.trades.get(trade_id)
+            assert trade is not None
+            status = trade.status
+            payload = dict(
+                (
+                    await uow.session.execute(
+                        select(NotificationOutbox).where(
+                            NotificationOutbox.dedupe_key == f"late_fill:{trade_id}"
+                        )
+                    )
+                )
+                .scalar_one()
+                .payload
+            )
+            active = list(await uow.trades.get_active_for_account(world.account.id))
+
+        assert status is TradeStatus.OPEN
+        assert payload["kind"] == "late_entry_fill"
+        assert len(active) == 1, "reopened, not duplicated"
+
+        # A second sweep sees the same active trade and changes nothing.
+        await reconciler.run_once()
+        async with uow_factory.read_only() as uow:
+            active = list(await uow.trades.get_active_for_account(world.account.id))
+        assert len(active) == 1
 
 
 class TestDuplicateAdoption:
