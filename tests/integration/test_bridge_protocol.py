@@ -169,6 +169,38 @@ async def test_a_command_is_polled_executed_and_settled_once(
         assert row.result["orders"][0]["ticket"] == 55
 
 
+async def test_max_seq_sees_a_command_written_out_of_band(
+    app, root_factory: UnitOfWorkFactory, session: AsyncSession
+) -> None:
+    """The allocator can lag rows written by maintenance or a restore.
+
+    The unique ``(link_id, seq)`` then turns every new command into a 500 --
+    which is what happened on 2026-12-08 when a manual command advanced max(seq)
+    past ``mt5_link.next_seq``. ``max_seq`` is the repair the allocator consults.
+    """
+    link = await _link(session)
+    owner_factory = root_factory.for_owner(link.owner_id)
+    async with owner_factory() as uow:
+        fresh = await uow.mt5_links.get(link.id)
+        assert fresh is not None
+        fresh.next_seq = 2
+        uow.session.add(
+            Mt5Command(
+                owner_id=fresh.owner_id,
+                link_id=fresh.id,
+                command_uid=str(uuid.uuid4()),
+                seq=9,
+                kind=Mt5CommandKind.PING,
+                payload={"symbols": ["XAUUSD."]},
+                status=Mt5CommandStatus.PENDING,
+                expires_at=utcnow() + dt.timedelta(minutes=2),
+            )
+        )
+
+    async with owner_factory.read_only() as uow:
+        assert await uow.mt5_commands.max_seq(link.id) == 9
+
+
 async def test_an_expired_command_is_not_delivered(
     app, root_factory: UnitOfWorkFactory, session: AsyncSession
 ) -> None:
