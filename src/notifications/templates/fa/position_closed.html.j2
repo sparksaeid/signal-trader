@@ -1,4 +1,4 @@
-{% if p.get('partial') %}{{ icon }} <b>بخشی از پوزیشن بسته شد</b>{% else %}{{ icon }} <b>{{ title }}</b>{% endif %}
+{% if p.get('revised') %}{{ icon }} <b>نتیجه‌ی معامله اصلاح شد</b>{% elif p.get('partial') %}{{ icon }} <b>بخشی از پوزیشن بسته شد</b>{% else %}{{ icon }} <b>{{ title }}</b>{% endif %}
 
 {{ symbol }} · {{ side|side(lang) }}
 {% if p.get('exit_reason') %}
@@ -13,13 +13,15 @@
 حجم: <code>{{ qty|num }}</code>
 {% endif %}
 {% if 'realized_pnl' in p %}
-سود/زیان: <code>{{ realized_pnl|signed }}</code> USDT{% if 'fees' in p %} · کارمزد: <code>{{ fees|money }}</code>{% endif %}
+سود/زیان: <code>{{ realized_pnl|signed }}</code> {{ currency|default('USDT') }}{% if 'fees' in p %} · کارمزد: <code>{{ fees|money }}</code>{% endif %}
 
 {% endif %}
 {% if p.get('remaining_qty') %}
 باقی‌مانده: <code>{{ remaining_qty|num }}</code>
 {% endif %}
-{% if p.get('reconciled') %}
-این را از تطبیق با صرافی فهمیدیم، نه از خود سفارش.
+{% if p.get('revised') %}
+این نتیجه از گزارش اجرای مقصد معامله اصلاح شد.
+{% elif p.get('reconciled') %}
+این را از گزارش مقصد معامله فهمیدیم، نه از خود سفارش.
 {% endif %}
 شناسه: <code>#{{ trade_id }}</code>

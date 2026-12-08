@@ -294,6 +294,8 @@ class OrderUpdates:
             trade = await uow.trades.get(trade_id)
             if trade is None or trade.status is not TradeStatus.CLOSED:  # pragma: no cover
                 return
+            balances = await uow.accounts.latest_balances()
+            balance = balances.get(int(trade.exchange_account_id))
 
             await uow.outbox.enqueue(
                 kind=NotificationKind.POSITION_CLOSED,
@@ -305,6 +307,7 @@ class OrderUpdates:
                     "avg_entry": str(trade.avg_entry_price),
                     "realized_pnl": str(trade.realized_pnl),
                     "fees": str(trade.fees_paid),
+                    "currency": balance.asset if balance is not None else "USDT",
                     "exit_reason": trade.exit_reason.value if trade.exit_reason else None,
                 },
                 dedupe_key=f"closed:{trade_id}",

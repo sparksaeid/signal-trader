@@ -203,6 +203,40 @@ class TradeRepository(OwnerScopedRepository):
         stmt = self.scoped().where(Trade.status.in_(ACTIVE_TRADE_STATUSES))
         return (await self.session.execute(stmt)).scalars().all()
 
+    async def by_position_ticket(self, exchange_account_id: int, position_id: str) -> Trade | None:
+        """The trade that opened this venue position, oldest first.
+
+        The ticket is unique per position, but a bug can leave two rows carrying
+        it -- the reconciler adopted a remainder it had just closed as trade 46
+        beside trade 45 (2026-12-08). The oldest row is the one that opened the
+        position, so that is the one a deal is priced against.
+        """
+        stmt = (
+            self.scoped()
+            .where(
+                Trade.exchange_account_id == exchange_account_id,
+                Trade.exchange_position_id == position_id,
+            )
+            .order_by(Trade.id)
+        )
+        return (await self.session.execute(stmt)).scalars().first()
+
+    async def position_tickets(self, exchange_account_id: int) -> set[str]:
+        """Tickets this account has ever claimed, closed trades included.
+
+        A close is not instantaneous: the request writes the row, the venue
+        fills it a moment later, and a sweep in between still sees the position.
+        Without the closed rows the reconciler adopted that remainder as a new
+        trade with the same ticket, then closed it as "reconciled" with a zero
+        P&L (trade 46 after trade 45, 2026-12-08).
+        """
+        stmt = self.scoped(Trade.exchange_position_id).where(
+            Trade.exchange_account_id == exchange_account_id,
+            Trade.exchange_position_id.is_not(None),
+        )
+        rows = (await self.session.execute(stmt)).all()
+        return {str(row[0]) for row in rows}
+
     async def page(
         self,
         *,

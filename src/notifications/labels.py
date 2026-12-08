@@ -81,7 +81,7 @@ EXIT_REASON: Table = {
     ExitReason.EXPIRED: _t("انقضای سیگنال", "Signal expired"),
     ExitReason.SIGNAL_CLOSE: _t("دستور بستن از کانال", "Close instruction from the channel"),
     ExitReason.EMERGENCY: _t("بستن اضطراری", "Emergency close"),
-    ExitReason.RECONCILED: _t("تطبیق با صرافی", "Settled against the exchange"),
+    ExitReason.RECONCILED: _t("تطبیق با مقصد معامله", "Settled against the venue"),
 }
 
 TRADE_STATUS: Table = {
@@ -180,13 +180,13 @@ ORDER_STATUS: Table = {
     OrderStatus.INTENT: _t("ثبت‌شده نزد ما، هنوز ارسال نشده", "Recorded here, not yet sent"),
     OrderStatus.SUBMITTING: _t("در حال ارسال", "Sending"),
     OrderStatus.SUBMITTED: _t("ارسال شد", "Sent"),
-    OrderStatus.OPEN: _t("باز روی صرافی", "Open on the exchange"),
+    OrderStatus.OPEN: _t("باز در مقصد معامله", "Open at the venue"),
     OrderStatus.PARTIALLY_FILLED: _t("بخشی پر شد", "Partially filled"),
     OrderStatus.FILLED: _t("پر شد", "Filled"),
     OrderStatus.CANCELLED: _t("لغو شد", "Cancelled"),
-    OrderStatus.REJECTED: _t("صرافی رد کرد", "Rejected by the exchange"),
+    OrderStatus.REJECTED: _t("مقصد معامله رد کرد", "Rejected by the venue"),
     OrderStatus.EXPIRED: _t("منقضی شد", "Expired"),
-    OrderStatus.UNKNOWN: _t("نامشخص — صرافی پاسخ نداد", "Unknown - the exchange did not answer"),
+    OrderStatus.UNKNOWN: _t("نامشخص — مقصد معامله پاسخ نداد", "Unknown - the venue did not answer"),
     OrderStatus.NOT_PLACED: _t("هرگز ارسال نشد", "Never placed"),
 }
 
@@ -225,7 +225,7 @@ LEG_STATUS: Table = {
 #: a position card: one of these survives this process dying and the other does
 #: not.
 BRACKET_MODE: Table = {
-    BracketMode.NATIVE: _t("نزد صرافی", "Held by the exchange"),
+    BracketMode.NATIVE: _t("نزد مقصد معامله", "Held by the venue"),
     BracketMode.EMULATED: _t("نزد ربات", "Held by the bot"),
 }
 

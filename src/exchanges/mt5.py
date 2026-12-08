@@ -40,6 +40,7 @@ from src.domain.enums import (
     PositionMode,
     Side,
 )
+from src.domain.money import ZERO
 from src.exchanges.capabilities import MT5, Capabilities
 from src.exchanges.errors import (
     AmbiguousResultError,
@@ -530,7 +531,73 @@ class Mt5Adapter:
     async def fetch_my_trades(
         self, symbol: str | None = None, since: dt.datetime | None = None
     ) -> Sequence[FillSnapshot]:
-        return ()
+        """The terminal's deals, including broker-made TP/SL executions.
+
+        MT5 closes a position with a deal, not an order row we created. The deal
+        carries the price, profit, commission, swap and the reason (4 stop,
+        5 target); without it the reconciler booked a real close as
+        `reconciled` with a zero P&L.
+        """
+        payload: dict[str, Any] = {"deals": True}
+        if since is not None:
+            payload["deals_since"] = int(since.timestamp())
+        status, result = await self._command(
+            "sync_account",
+            payload,
+            wait_seconds=max(self._settings.mt5_command_timeout_seconds, 10),
+        )
+        if status != "ok":
+            raise ExchangeUnavailableError(f"MT5 deal history failed: {result}")
+        wanted = _clean_symbol(symbol) if symbol else None
+        out: list[FillSnapshot] = []
+        for raw in result.get("deals") or ():
+            raw_symbol = _clean_symbol(str(raw.get("symbol") or ""))
+            if not raw_symbol or (wanted is not None and raw_symbol != wanted):
+                continue
+            amount = Decimal(str(raw.get("volume") or "0"))
+            if amount <= ZERO:
+                continue
+            when = dt.datetime.fromtimestamp(int(raw.get("time") or 0), dt.UTC)
+            if since is not None and when < since:
+                continue
+            side = OrderSide.BUY if str(raw.get("type", "")).upper() == "BUY" else OrderSide.SELL
+            entry = int(raw.get("entry") or 0)
+            is_close = entry in (1, 2)
+            position_side = (
+                (Side.SHORT if side is OrderSide.BUY else Side.LONG)
+                if is_close
+                else (Side.LONG if side is OrderSide.BUY else Side.SHORT)
+            )
+            reason = int(raw.get("reason") or 0)
+            venue_type = "TAKE_PROFIT" if reason == 5 else "STOP" if reason == 4 else "MARKET"
+            # MT5 reports costs as negative amounts, and a swap can be a credit.
+            # ``fees_paid`` is a positive cost everywhere else, so carry the net
+            # cost and never a negative fee.
+            charged = -sum(
+                (Decimal(str(raw.get(key) or "0")) for key in ("commission", "swap", "fee")),
+                Decimal("0"),
+            )
+            comment = str(raw.get("comment") or "")
+            order = raw.get("order")
+            position = raw.get("position")
+            out.append(
+                FillSnapshot(
+                    exchange_trade_id=str(raw.get("ticket")),
+                    exchange_order_id=str(order) if order else None,
+                    client_order_id=comment if comment.startswith("sst-") else None,
+                    symbol=raw_symbol,
+                    side=side,
+                    price=Decimal(str(raw.get("price") or "0")),
+                    amount=amount,
+                    fee=charged if charged > ZERO else ZERO,
+                    realized_pnl=_dec_or_none(raw.get("profit")),
+                    timestamp=when,
+                    position_side=position_side,
+                    position_id=str(position) if position else None,
+                    venue_order_type=venue_type,
+                )
+            )
+        return tuple(out)
 
     # ------------------------------------------------------------------ streams
 

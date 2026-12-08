@@ -150,7 +150,7 @@ def _counted(fa: str, en: str, used: str, cap: str) -> Explainer:
 
 def _unhealthy(d: Mapping[str, Any], lang: Language) -> str | None:
     return (
-        "صرافی به بررسی سلامت حساب درست جواب نداده بود؛ تا سالم شدن حساب سیگنالی روی آن "
+        "مقصد معامله به بررسی سلامت حساب درست جواب نداده بود؛ تا سالم شدن حساب سیگنالی روی آن "
         "اجرا نمی‌شود. وضعیت را در تنظیمات ← حساب‌ها ببینید."
         if lang is Language.FA
         else "The venue failed the account's health check; nothing trades on it until it "
@@ -163,7 +163,7 @@ def _unknown_symbol(d: Mapping[str, Any], lang: Language) -> str | None:
     if not symbol:
         return None
     return (
-        f"صرافی، قرارداد آتی {symbol} را ندارد."
+        f"مقصد معامله، قرارداد آتی {symbol} را ندارد."
         if lang is Language.FA
         else f"The venue lists no perpetual for {symbol}."
     )

@@ -279,7 +279,7 @@ _WARNINGS_FA: tuple[tuple[re.Pattern[str], str], ...] = (
     ),
     (
         re.compile(r"^entry (\S+) dropped: its share was below the venue minimum$"),
-        "ورود {0} کنار گذاشته شد: سهمش کمتر از حداقل صرافی بود",
+        "ورود {0} کنار گذاشته شد: سهمش کمتر از حداقل مقصد معامله بود",
     ),
     (
         re.compile(r"^size reduced from (\S+) to (\S+) to fit free margin$"),

@@ -256,6 +256,10 @@ class FillSnapshot:
     #: A sell is a long closing *or* a short opening, and only this tells them
     #: apart.
     position_side: Side | None = None
+    #: The venue's own position ticket, when it reports one (MT5 does). It binds
+    #: an execution to exactly the trade that opened it; symbol and side cannot,
+    #: because the same symbol can be traded twice in a day.
+    position_id: str | None = None
     #: The venue's word for the order that executed (BingX: ``STOP``,
     #: ``TAKE_PROFIT``, ``MARKET``...). Only a hint, for naming a close this
     #: system did not place.
