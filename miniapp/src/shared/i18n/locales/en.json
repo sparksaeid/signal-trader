@@ -457,6 +457,10 @@
       "offline": "Telegram is not connected",
       "offlineBody": "The channel list is read from the Telegram session, and it is not running. It will appear once the bot is fully up.",
       "private": "Private",
+      "search": "Search",
+      "searchPlaceholder": "Channel name or @username",
+      "noResults": "No channel matches “{{query}}”",
+      "noResultsBody": "Check the spelling, or make sure this Telegram account is a member of the channel.",
       "title": "Add channel"
     },
     "channel": {
@@ -545,6 +549,11 @@
     },
     "danger": "Dangerous controls",
     "gates": {
+      "advanced": {
+        "title": "Advanced",
+        "note": "Rarely changed. The defaults are safe; open this only if you know why.",
+        "count": "{{n}} rules"
+      },
       "dailyLoss": {
         "hint": "When today's loss reaches this, no new trades open until tomorrow. Zero means no cap.",
         "label": "Daily loss cap",
@@ -586,7 +595,7 @@
       "noLimit": "No limit",
       "note": "The total notional cap applies across <b>all accounts</b>, not per account — three accounts at one percent risk is three percent on a single signal, and this cap is exactly what that is for.",
       "notionalCap": {
-        "label": "Total notional cap",
+        "label": "Total position cap",
         "value": "{{n}} USDT",
         "valueBroker": "{{n}} USD",
         "hint": "Across all accounts, not per account. Zero means no cap."
@@ -619,16 +628,16 @@
       },
       "title": "Gates",
       "venue": {
-        "mt5": "This is a broker account, so the gates are sized for forex: volume in lots, a broker leverage ceiling, one entry and one take-profit per position. The multi-target ladder is for crypto accounts."
+        "mt5": "This is a broker account, so the gates are sized for forex: volume in lots, money in USD, one entry and one take-profit per position. Leverage is set by the broker on the account, so the leverage rows are hidden."
       },
       "unprotected": {
         "hint": "When a position opened but the exchange did not accept its stop. Closing is the safe answer.",
         "label": "If a position is left unprotected"
       },
       "maxRisk": {
-        "label": "Max risk per trade",
+        "label": "Hard risk ceiling",
         "value": "{{n}}%",
-        "hint": "A trade whose loss at the stop would exceed this share of the balance is refused. In percent mode it has to be at least the risk per trade; raising the risk raises this with it."
+        "hint": "Only used by the fixed-quantity and fixed-margin modes: a trade whose loss at the stop would exceed this share of the balance is refused. In percent mode it follows the risk per trade, so it is hidden."
       },
       "expiry": {
         "label": "Entry order expiry",

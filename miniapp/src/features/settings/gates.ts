@@ -44,6 +44,12 @@ export interface GateSpec {
   nullable?: boolean
   /** Copy key for the *value*, when it is not `settings.gates.<key>.value`. */
   valueKey?: string
+  /**
+   * `advanced` rows are real rules but not day-to-day decisions. The sheet
+   * shows them behind a disclosure; the default view stays short enough to
+   * read on a phone. Omitted means essential.
+   */
+  group?: 'advanced'
 }
 
 /**
@@ -87,16 +93,45 @@ export function riskValueShape(
     case 'fixed_qty':
       // Quantity is per-symbol and can be very small -- 0.001 BTC is a real
       // size -- so this has the finest step and no unit at all: the unit is
-      // whatever coin the signal names.
-      return {
-        min: 0.001,
-        max: 10_000,
-        step: 0.001,
-        valueKey:
-          venue === 'mt5' ? 'settings.gates.riskPerTrade.lots' : 'settings.gates.riskPerTrade.qty',
-      }
+      // whatever coin the signal names. A broker sizes in lots, where 0.01 is
+      // the minimum and a 0.001 step turns one lot into a thousand taps.
+      return venue === 'mt5'
+        ? {
+            min: 0.01,
+            max: 100,
+            step: 0.01,
+            valueKey: 'settings.gates.riskPerTrade.lots',
+          }
+        : {
+            min: 0.001,
+            max: 10_000,
+            step: 0.001,
+            valueKey: 'settings.gates.riskPerTrade.qty',
+          }
     default:
       return { min: 0.1, max: 100, step: 0.1, valueKey: 'settings.gates.riskPerTrade.percent' }
+  }
+}
+
+/**
+ * The number to put in the box when the owner switches risk mode.
+ *
+ * Keeping the old number across a mode change is wrong in both directions: 5
+ * was "five percent" and becomes "five lots" on a broker, which is not a size
+ * anybody meant and takes a thousand taps to leave. A fixed quantity starts at
+ * the venue's smallest sensible size; the money modes start at a small-account
+ * budget rather than at the old percentage.
+ */
+export function defaultRiskValue(mode: string, venue: GateVenue = 'crypto'): number {
+  switch (mode) {
+    case 'fixed_qty':
+      return venue === 'mt5' ? 0.01 : 0.001
+    case 'fixed_usd':
+      return 5
+    case 'fixed_margin':
+      return 10
+    default:
+      return 1
   }
 }
 
@@ -123,8 +158,17 @@ export const GATES: readonly GateSpec[] = [
     max: 100,
     step: 0.5,
     money: true,
+    group: 'advanced',
   },
-  { key: 'maxLeverage', field: 'max_leverage', kind: 'number', min: 1, max: 125, step: 1 },
+  {
+    key: 'maxLeverage',
+    field: 'max_leverage',
+    kind: 'number',
+    min: 1,
+    max: 125,
+    step: 1,
+    group: 'advanced',
+  },
   // The leverage a signal that names none is opened at, and where it comes
   // from. These were DB columns with no row on this screen: the seed wrote a
   // hidden 3, a signal without a leverage traded at 3x, and the owner -- who
@@ -134,8 +178,17 @@ export const GATES: readonly GateSpec[] = [
     field: 'leverage_mode',
     kind: 'choice',
     table: 'leverage_mode',
+    group: 'advanced',
   },
-  { key: 'leverage', field: 'leverage', kind: 'number', min: 1, max: 125, step: 1 },
+  {
+    key: 'leverage',
+    field: 'leverage',
+    kind: 'number',
+    min: 1,
+    max: 125,
+    step: 1,
+    group: 'advanced',
+  },
   { key: 'maxOpen', field: 'max_open_positions', kind: 'number', min: 1, max: 50, step: 1 },
   // One symbol may hold this many positions at once. Beside `maxOpen` because
   // it caps the same thing one level narrower. It rules while «پذیرش سیگنال
@@ -148,6 +201,7 @@ export const GATES: readonly GateSpec[] = [
     min: 1,
     max: 20,
     step: 1,
+    group: 'advanced',
   },
   {
     key: 'notionalCap',
@@ -158,6 +212,7 @@ export const GATES: readonly GateSpec[] = [
     step: 100,
     money: true,
     nullable: true,
+    group: 'advanced',
   },
   {
     key: 'dailyLoss',
@@ -168,9 +223,24 @@ export const GATES: readonly GateSpec[] = [
     step: 10,
     money: true,
     nullable: true,
+    group: 'advanced',
   },
-  { key: 'dailyStops', field: 'daily_sl_limit', kind: 'number', min: 0, max: 50, step: 1 },
-  { key: 'entryMode', field: 'entry_mode', kind: 'choice', table: 'entry_mode' },
+  {
+    key: 'dailyStops',
+    field: 'daily_sl_limit',
+    kind: 'number',
+    min: 0,
+    max: 50,
+    step: 1,
+    group: 'advanced',
+  },
+  {
+    key: 'entryMode',
+    field: 'entry_mode',
+    kind: 'choice',
+    table: 'entry_mode',
+    group: 'advanced',
+  },
   // Beside the mode it qualifies, because "ladder" without this is a lie: the
   // planner truncates a signal's entries to `max_entries`, so ladder-with-one
   // places exactly the single order `first_only` would have placed. The mode
@@ -180,7 +250,15 @@ export const GATES: readonly GateSpec[] = [
   // `entry_allocation`, whose length the database requires to match -- the
   // server does that, in `domain/profile_edit.py`, because the split has no row
   // on this screen and an owner cannot be asked to keep it consistent.
-  { key: 'maxEntries', field: 'max_entries', kind: 'number', min: 1, max: 10, step: 1 },
+  {
+    key: 'maxEntries',
+    field: 'max_entries',
+    kind: 'number',
+    min: 1,
+    max: 10,
+    step: 1,
+    group: 'advanced',
+  },
   // How long an entry may rest unfilled before it is cancelled. The client
   // asked for it by name (2026-09-16); the profile had it all along.
   {
@@ -188,12 +266,14 @@ export const GATES: readonly GateSpec[] = [
     field: 'signal_expiration_minutes',
     kind: 'duration',
     options: [15, 30, 60, 120, 240, 480, 1440],
+    group: 'advanced',
   },
   {
     key: 'lowMargin',
     field: 'on_insufficient_margin',
     kind: 'choice',
     table: 'on_insufficient_margin',
+    group: 'advanced',
   },
   { key: 'unprotected', field: 'on_unprotected', kind: 'choice', table: 'on_unprotected' },
   { key: 'sideFilter', field: 'side_filter', kind: 'choice', table: 'side_filter' },
@@ -208,6 +288,9 @@ export function valueOf(spec: GateSpec, profile: RiskProfile): GateValue {
   return Number.isFinite(parsed) ? parsed : 0
 }
 
+/** Leverage is an account setting at a broker, not a rule per trade. */
+const MT5_HIDDEN = new Set(['maxLeverage', 'leverageMode', 'leverage'])
+
 /** Every gate, paired with what the profile says it is right now. */
 export function gatesFrom(
   profile: RiskProfile | undefined,
@@ -219,13 +302,18 @@ export function gatesFrom(
   // the row under it immediately, or the owner reads the old unit while
   // typing the new number.
   const mode = String(edited.riskMode ?? profile.risk_mode)
-  return GATES.map((spec) => {
+  const entryMode = String(edited.entryMode ?? profile.entry_mode)
+  return GATES.filter((spec) => {
+    if (venue === 'mt5' && MT5_HIDDEN.has(spec.key)) return false
+    // In percent mode the ceiling follows the risk per trade; the row is a
+    // second name for the same decision. It matters in the modes that size by
+    // notional, so it appears there -- in Advanced, not on the main sheet.
+    if (spec.key === 'maxRisk' && mode === 'percent_balance') return false
+    // "Entries per signal" is only meaningful for a ladder.
+    if (spec.key === 'maxEntries' && entryMode !== 'ladder') return false
+    return true
+  }).map((spec) => {
     let shaped = spec.key === 'riskPerTrade' ? { ...spec, ...riskValueShape(mode, venue) } : spec
-    // A broker terminal routinely offers 1:300; the crypto perp ceiling stays
-    // at 125. The profile column has no CHECK beyond the API bound.
-    if (venue === 'mt5' && (spec.key === 'maxLeverage' || spec.key === 'leverage')) {
-      shaped = { ...shaped, max: 500 }
-    }
     // The broker account is denominated in USD, not USDT: the two are close in
     // value and not the same thing on the screen that decides position size.
     if (venue === 'mt5' && (spec.key === 'dailyLoss' || spec.key === 'notionalCap')) {

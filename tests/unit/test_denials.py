@@ -57,6 +57,22 @@ def test_an_unknown_code_is_shown_as_it_is() -> None:
     assert explain("something_new", None, Language.FA) == "something_new"
 
 
+def test_a_minimum_lot_says_what_the_smallest_order_risks() -> None:
+    """ "Below minimum" without the gap is a dead end on a small account."""
+    text = explain(
+        DenyCode.BELOW_MIN_NOTIONAL,
+        {
+            "qty": "0",
+            "minimum": "0.01",
+            "min_risk_usd": "10.00",
+            "risk_budget_usd": "0.97",
+            "equity": "97.21",
+        },
+        Language.EN,
+    )
+    assert "0.01" in text and "10 USD" in text and "0.97" in text
+
+
 @pytest.mark.parametrize("code", list(DenyCode))
 @pytest.mark.parametrize("language", list(Language))
 def test_every_code_explains_without_raising(code: DenyCode, language: Language) -> None:

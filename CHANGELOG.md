@@ -6,6 +6,32 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The add-channel picker has a search box that filters by channel name or
+  `@username`, so a 200-channel account does not have to scroll.
+- The gates sheet keeps the day-to-day rules on the first screen and puts the
+  rarely changed caps, entry mode, expiry and margin behaviour behind one
+  Advanced disclosure.
+
+### Changed
+
+- The gates follow the account's venue: a broker sizes a fixed quantity in
+  lots from `0.01` with a `0.01` step, and leverage rows are hidden because the
+  broker sets leverage on the account. MT5 sizing uses the account leverage
+  from the heartbeat; crypto keeps its per-symbol leverage.
+- Switching risk mode seeds a venue-sized value instead of carrying `5%` into
+  `5 lots`. The hard risk ceiling is hidden in percent mode, where it follows
+  the risk per trade.
+
+### Fixed
+
+- An entry-only `#Buy 3774` was parsed as a coin called `BUY` (`BUY/USDT:USDT`).
+  Direction words are now rejected as `no_symbol`.
+- A `below_min_notional` refusal now says what the broker's smallest order would
+  risk and what the trade's budget is, instead of leaving the owner with a dead
+  end on a small account.
+
 ## [1.1.1] - 2026-12-08
 
 ### Fixed

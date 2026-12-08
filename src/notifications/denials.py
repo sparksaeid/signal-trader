@@ -185,6 +185,25 @@ def _no_market_price(d: Mapping[str, Any], lang: Language) -> str | None:
     )
 
 
+def _below_min_notional(d: Mapping[str, Any], lang: Language) -> str | None:
+    if not {"min_risk_usd", "risk_budget_usd", "minimum"} <= d.keys():
+        return None
+    if lang is Language.FA:
+        return (
+            f"کوچک‌ترین حجم مجاز بروکر ({_n(d['minimum'])} لات) با این حد ضرر حدود "
+            f"{_n(d['min_risk_usd'], 2)} دلار ریسک دارد، اما بودجه‌ی ریسک این معامله "
+            f"{_n(d['risk_budget_usd'], 2)} دلار است. با این موجودی، این نماد و این "
+            "حد ضرر در هم نمی‌گنجند؛ موجودی را بیشتر کنید یا نمادی با حد ضرر نزدیک‌تر "
+            "انتخاب کنید."
+        )
+    return (
+        f"The broker's smallest order ({_n(d['minimum'])} lots) risks about "
+        f"{_n(d['min_risk_usd'], 2)} USD at this stop, but this trade's risk budget is "
+        f"{_n(d['risk_budget_usd'], 2)} USD. At this balance the symbol and stop do not "
+        "fit; fund the account more, or choose a symbol with a closer stop."
+    )
+
+
 EXPLAIN: dict[DenyCode, Explainer] = {
     DenyCode.RISK_EXCEEDED: _risk_exceeded,
     DenyCode.PRICE_MOVED: _price_moved,
@@ -195,6 +214,7 @@ EXPLAIN: dict[DenyCode, Explainer] = {
     DenyCode.UNKNOWN_SYMBOL: _unknown_symbol,
     DenyCode.NO_ENTRIES: _no_entries,
     DenyCode.NO_MARKET_PRICE: _no_market_price,
+    DenyCode.BELOW_MIN_NOTIONAL: _below_min_notional,
     DenyCode.MAX_OPEN_POSITIONS: _counted(
         "{used} پوزیشن باز است و «سقف پوزیشن باز» {cap} است.",
         "{used} positions are open; the cap is {cap}.",

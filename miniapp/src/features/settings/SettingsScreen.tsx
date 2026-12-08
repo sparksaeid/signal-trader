@@ -57,11 +57,11 @@ import {
   GATES,
   type GateValue,
   type GateVenue,
+  defaultRiskValue,
   editsFromTemplate,
   gatesFrom,
   hasChanges,
   patchFor,
-  riskValueShape,
 } from '@/features/settings/gates'
 import { adaptChecks } from '@/features/settings/readiness'
 import {
@@ -887,22 +887,98 @@ function GatesSheet({
   const set = (key: string, value: GateValue) =>
     setEdited((current) => {
       const next = { ...current, [key]: value }
-      // Changing the risk mode changes what the number under it *is*, and with
-      // it the range that number may take. Half a percent is an ordinary risk
-      // setting; half a USDT is not a budget anybody meant to type -- and the
-      // stepper's own minimum already says so, so leaving it there would show a
-      // value the control calls impossible. Clamped visibly, at the moment the
-      // mode changes, rather than silently at save.
+      // Changing the risk mode changes what the number under it *is*. Keeping
+      // the old number across that change is how "five percent" became "five
+      // lots" on a broker account -- a size nobody meant, and a thousand taps
+      // to leave. Seed the new mode with a sensible size for the venue.
       if (key === 'riskMode' && profile) {
-        const shape = riskValueShape(String(value), venue)
-        const current_ = Number(next.riskPerTrade ?? profile.risk_value)
-        const clamped = Math.min(Math.max(current_, shape.min ?? 0), shape.max ?? current_)
-        if (clamped !== current_) next.riskPerTrade = clamped
+        next.riskPerTrade = defaultRiskValue(String(value), venue)
       }
       return next
     })
 
   const rows = gatesFrom(profile, edited, venue)
+  const essential = rows.filter((row) => row.spec.group !== 'advanced')
+  const advanced = rows.filter((row) => row.spec.group === 'advanced')
+
+  const gateRow = ({ spec, value: stored }: (typeof rows)[number]) => {
+    const value = edited[spec.key] ?? stored
+    const options = catalogue?.enums[spec.table ?? ''] ?? []
+    return (
+      // `data-gate` is for the tests, and it earns its place: a gate row was
+      // previously located by counting steppers, so adding one moved the
+      // target and the assertion silently changed which rule it was about.
+      <div key={spec.key} data-gate={spec.key} className="bg-surface-2 rounded-md px-3 py-2.5">
+        <div className="mb-2 flex items-baseline justify-between gap-3">
+          <span className="min-w-0 text-sm">{c.t(`settings.gates.${spec.key}.label`)}</span>
+          {spec.kind === 'number' && (
+            <span className="text-fg-faint shrink-0 text-[10px]">
+              {c.t('settings.gates.range', {
+                min: c.n(spec.min ?? 0),
+                max: c.n(spec.max ?? 0),
+              })}
+            </span>
+          )}
+        </div>
+
+        {spec.kind === 'duration' ? (
+          <div className="scroll-x -mx-1 px-1">
+            <ChipGroup
+              value={String(value)}
+              onChange={(next) => set(spec.key, Number(next))}
+              options={durationOptions(spec.options ?? [], Number(value)).map((minutes) => ({
+                value: String(minutes),
+                label: duration(c, minutes),
+              }))}
+            />
+          </div>
+        ) : spec.kind === 'number' ? (
+          <Stepper
+            value={Number(value)}
+            onChange={(next) => set(spec.key, next)}
+            min={spec.min ?? 0}
+            max={spec.max ?? 0}
+            step={spec.step ?? 1}
+            format={(raw) =>
+              spec.nullable && raw === 0
+                ? c.t('settings.gates.noLimit')
+                : c.t(spec.valueKey ?? `settings.gates.${spec.key}.value`, {
+                    // Rounded before formatting: tenth-of-a-percent steps
+                    // accumulate binary error, and `0.30000000000000004%` is
+                    // not a risk setting.
+                    n: c.n(Number(raw.toFixed(2))),
+                    count: Math.round(raw),
+                  })
+            }
+            labels={{
+              decrease: c.t('settings.gates.decrease'),
+              increase: c.t('settings.gates.increase'),
+            }}
+          />
+        ) : (
+          <div className="scroll-x -mx-1 px-1">
+            <ChipGroup
+              value={String(value)}
+              onChange={(next) => set(spec.key, next)}
+              // The words are the server's. This client holds no copy of the
+              // risk vocabulary at all.
+              options={options.map((option) => ({
+                value: option.value,
+                label: c.lang === 'en' ? option.en : option.fa,
+              }))}
+            />
+          </div>
+        )}
+
+        {/* Every rule says what it does, unconditionally. A setting whose
+            effect the owner has to guess at is one they will either leave
+            alone or set wrongly, and both are decisions about their money. */}
+        <p className="text-fg-faint mt-2 text-[10px] leading-relaxed">
+          {c.t(`settings.gates.${spec.key}.hint`)}
+        </p>
+      </div>
+    )
+  }
   // The ladder, reported up by `TargetShares`. `null` means nothing sendable --
   // unchanged, or mid-drag and not summing to 100.
   const [ladder, setLadder] = useState<number[] | null>(null)
@@ -1045,97 +1121,25 @@ function GatesSheet({
           // settings nobody set is how the old version misled.
           <p className="text-fg-faint text-2xs">{c.t('settings.gates.loading')}</p>
         ) : (
-          <div className="space-y-1.5">
-            {rows.map(({ spec, value: stored }) => {
-              const value = edited[spec.key] ?? stored
-              const options = catalogue?.enums[spec.table ?? ''] ?? []
-
-              return (
-                // `data-gate` is for the tests, and it earns its place: a
-                // gate row was previously located by counting steppers, so
-                // adding one moved the target and the assertion silently
-                // changed which rule it was about.
-                <div
-                  key={spec.key}
-                  data-gate={spec.key}
-                  className="bg-surface-2 rounded-md px-3 py-2.5"
-                >
-                  <div className="mb-2 flex items-baseline justify-between gap-3">
-                    <span className="min-w-0 text-sm">
-                      {c.t(`settings.gates.${spec.key}.label`)}
-                    </span>
-                    {spec.kind === 'number' && (
-                      <span className="text-fg-faint shrink-0 text-[10px]">
-                        {c.t('settings.gates.range', {
-                          min: c.n(spec.min ?? 0),
-                          max: c.n(spec.max ?? 0),
-                        })}
-                      </span>
-                    )}
-                  </div>
-
-                  {spec.kind === 'duration' ? (
-                    <div className="scroll-x -mx-1 px-1">
-                      <ChipGroup
-                        value={String(value)}
-                        onChange={(next) => set(spec.key, Number(next))}
-                        options={durationOptions(spec.options ?? [], Number(value)).map(
-                          (minutes) => ({
-                            value: String(minutes),
-                            label: duration(c, minutes),
-                          }),
-                        )}
-                      />
-                    </div>
-                  ) : spec.kind === 'number' ? (
-                    <Stepper
-                      value={Number(value)}
-                      onChange={(next) => set(spec.key, next)}
-                      min={spec.min ?? 0}
-                      max={spec.max ?? 0}
-                      step={spec.step ?? 1}
-                      format={(raw) =>
-                        spec.nullable && raw === 0
-                          ? c.t('settings.gates.noLimit')
-                          : c.t(spec.valueKey ?? `settings.gates.${spec.key}.value`, {
-                              // Rounded before formatting: tenth-of-a-percent
-                              // steps accumulate binary error, and
-                              // `0.30000000000000004%` is not a risk setting.
-                              n: c.n(Number(raw.toFixed(2))),
-                              count: Math.round(raw),
-                            })
-                      }
-                      labels={{
-                        decrease: c.t('settings.gates.decrease'),
-                        increase: c.t('settings.gates.increase'),
-                      }}
-                    />
-                  ) : (
-                    <div className="scroll-x -mx-1 px-1">
-                      <ChipGroup
-                        value={String(value)}
-                        onChange={(next) => set(spec.key, next)}
-                        // The words are the server's. This client holds no copy
-                        // of the risk vocabulary at all.
-                        options={options.map((option) => ({
-                          value: option.value,
-                          label: c.lang === 'en' ? option.en : option.fa,
-                        }))}
-                      />
-                    </div>
-                  )}
-
-                  {/* Every rule says what it does, unconditionally. A setting
-                      whose effect the owner has to guess at is one they will
-                      either leave alone or set wrongly, and both of those are
-                      decisions about how their money is traded. */}
-                  <p className="text-fg-faint mt-2 text-[10px] leading-relaxed">
-                    {c.t(`settings.gates.${spec.key}.hint`)}
-                  </p>
-                </div>
-              )
-            })}
-          </div>
+          <>
+            <div className="space-y-1.5">{essential.map(gateRow)}</div>
+            {advanced.length > 0 && (
+              <Disclosure
+                className="mt-4"
+                title={c.t('settings.gates.advanced.title')}
+                summary={
+                  <span className="text-fg-faint text-2xs">
+                    {c.t('settings.gates.advanced.count', { n: c.n(advanced.length) })}
+                  </span>
+                }
+              >
+                <p className="text-fg-faint mb-3 text-[10px] leading-relaxed">
+                  {c.t('settings.gates.advanced.note')}
+                </p>
+                <div className="space-y-1.5">{advanced.map(gateRow)}</div>
+              </Disclosure>
+            )}
+          </>
         )}
 
         {/* Where the trades go, at the end of the rules that decide whether

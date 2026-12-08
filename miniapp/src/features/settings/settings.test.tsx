@@ -22,6 +22,7 @@ import {
   ADMIN_PLANS,
   ADMIN_USERS,
   CHANNELS,
+  DIALOGS,
   NOTIFICATION_PREFS,
   PROFILES,
   READY,
@@ -29,7 +30,7 @@ import {
 } from '@/test/server'
 import * as telegram from '@/shared/telegram'
 import { SettingsScreen } from '@/features/settings/SettingsScreen'
-import { GATES } from '@/features/settings/gates'
+import { gatesFrom } from '@/features/settings/gates'
 import { MAX_TARGETS, MIN_SHARE } from '@/features/settings/shares'
 
 // The sheet renders the whole profile, the ladder and the trailing editor on
@@ -79,7 +80,9 @@ function captureFetch(status = 200) {
         ? ADMIN_USERS
         : href.includes('/admin/plans')
           ? ADMIN_PLANS
-          : PROFILES
+          : href.includes('/dialogs')
+            ? DIALOGS
+            : PROFILES
       return new Response(JSON.stringify(body), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
@@ -139,57 +142,62 @@ describe('the pre-trade gates', () => {
     const sheet = panel()
 
     // Every rule is either a stepper (a pair of nudge buttons) or a choice (a
-    // radio group); none may be text alone.
-    //
-    // Counted against `GATES` rather than against a number written here. This
-    // read `toBe(11)` and a twelfth gate broke it -- which is the wrong signal
-    // entirely: adding a rule is not a regression, and shipping one with no
-    // control is. Derived, the test says the thing it means.
-    //
-    // Scoped to the gate rows, not to the whole sheet. The sheet also carries
-    // the routing control -- mode and account, which live with the rules
-    // because they are part of the same answer -- and that is a radiogroup too.
-    // Counting the sheet made this test fail for a control being *added*, which
-    // is the opposite of what it is for. `data-gate` is on each rule's row
-    // precisely so a test can say "the rules" and mean it.
-    const gates = [...sheet.querySelectorAll<HTMLElement>('[data-gate]')]
-    const withControl = gates.filter(
-      (row) =>
-        within(row).queryAllByRole('button', { name: /زیاد کردن/ }).length > 0 ||
-        within(row).queryAllByRole('radiogroup').length > 0,
-    )
+    // radio group); none may be text alone. The sheet now splits the rules:
+    // the few day-to-day ones are visible, the rest are behind Advanced.
+    const all = gatesFrom(PROFILES[0])
+    const essential = all.filter((row) => row.spec.group !== 'advanced')
+    const controls = (rows: HTMLElement[]) =>
+      rows.filter(
+        (row) =>
+          within(row).queryAllByRole('button', { name: /زیاد کردن/ }).length > 0 ||
+          within(row).queryAllByRole('radiogroup').length > 0,
+      )
 
-    expect(gates.length).toBe(GATES.length)
-    expect(withControl.length).toBe(GATES.length)
+    const shown = [...sheet.querySelectorAll<HTMLElement>('[data-gate]')]
+    expect(shown.length).toBe(essential.length)
+    expect(controls(shown).length).toBe(essential.length)
+
+    fireEvent.click(within(sheet).getByRole('button', { name: /پیشرفته/ }))
+    await waitFor(() => {
+      const expanded = [...sheet.querySelectorAll<HTMLElement>('[data-gate]')]
+      expect(expanded.length).toBe(all.length)
+      expect(controls(expanded).length).toBe(all.length)
+    })
   })
 
   it('changes a number when the stepper is pressed', async () => {
     const user = await open(/دروازه‌ها/)
     const sheet = panel()
-    const leverage = gate(sheet, 'maxLeverage')
+    const row = gate(sheet, 'maxOpen')
 
-    // Max leverage: whole steps, so one press is unambiguous.
-    const before = within(leverage).getByText('۲۰x')
-    expect(before).toBeInTheDocument()
+    // Whole steps, so one press is unambiguous.
+    expect(within(row).getByText('۵')).toBeInTheDocument()
 
-    await user.click(within(leverage).getByRole('button', { name: /زیاد کردن/ }))
+    await user.click(within(row).getByRole('button', { name: /زیاد کردن/ }))
 
-    expect(within(leverage).getByText('۲۱x')).toBeInTheDocument()
+    expect(within(row).getByText('۶')).toBeInTheDocument()
   })
 
-  it('exposes both the per-trade risk ceiling and entry expiry', async () => {
-    await open(/دروازه‌ها/)
+  it('keeps the hard ceiling out of percent mode and expiry in Advanced', async () => {
+    const user = await open(/دروازه‌ها/)
     const sheet = panel()
-    const risk = gate(sheet, 'maxRisk')
-    const expiry = gate(sheet, 'expiry')
 
-    expect(within(risk).getByText(/سقف ریسک هر معامله/)).toBeInTheDocument()
-    expect(within(risk).getByRole('button', { name: /زیاد کردن/ })).toBeEnabled()
+    // In percent mode the ceiling follows the risk per trade; a second row for
+    // the same decision is the confusion this simplification removes.
+    expect(sheet.querySelector('[data-gate="maxRisk"]')).toBeNull()
+
+    fireEvent.click(within(sheet).getByRole('button', { name: /پیشرفته/ }))
+    const expiry = gate(sheet, 'expiry')
     expect(within(expiry).getByText(/مهلت پر شدن سفارش ورود/)).toBeInTheDocument()
     expect(within(expiry).getByRole('radio', { name: /۱ ساعت/ })).toHaveAttribute(
       'aria-checked',
       'true',
     )
+
+    // Switching to a fixed quantity makes the ceiling meaningful again.
+    await user.click(within(gate(sheet, 'riskMode')).getByRole('radio', { name: /حجم ثابت/ }))
+    await waitFor(() => expect(gate(sheet, 'maxRisk')).toBeInTheDocument())
+    expect(within(gate(sheet, 'maxRisk')).getByText(/سقف سخت ریسک/)).toBeInTheDocument()
   })
 
   it('refuses to leave the range the risk engine allows', async () => {
@@ -198,20 +206,11 @@ describe('the pre-trade gates', () => {
     // Max open positions has a floor of one, and pressing past it must stop
     // rather than wrap or go to zero -- a cap of zero would refuse every signal
     // for a reason nobody set.
-    //
-    // The row is found by its own stepper rather than by an index into all of
-    // them, and the value is read inside that row. Both used to be global: the
-    // index moved when a gate was added, and `getByText('۱')` became ambiguous
-    // the moment a second row also showed a one.
-    const index = GATES.filter((gate) => gate.kind === 'number').findIndex(
-      (gate) => gate.key === 'maxOpen',
-    )
-    const decrease = within(sheet).getAllByRole('button', { name: /کم کردن/ })[index]
-    const row = decrease.closest('[data-gate]') as HTMLElement
+    const row = gate(sheet, 'maxOpen')
+    const decrease = within(row).getByRole('button', { name: /کم کردن/ })
 
     for (let i = 0; i < 8; i++) await user.click(decrease)
 
-    expect(row).toHaveAttribute('data-gate', 'maxOpen')
     expect(within(row).getByText('۱')).toBeInTheDocument()
     expect(decrease).toBeDisabled()
   })
@@ -225,9 +224,43 @@ describe('the pre-trade gates', () => {
     const sheet = panel()
 
     expect(within(sheet).getByText(/این حساب بروکر است/)).toBeInTheDocument()
+    expect(within(sheet).getByText(/اهرم را بروکر/)).toBeInTheDocument()
     expect(within(sheet).getByText('فارکس محافظه‌کارانه')).toBeInTheDocument()
     expect(within(sheet).queryByText('تهاجمی')).toBeNull()
     expect(within(sheet).queryByText('سهم هر هدف')).toBeNull()
+    // Leverage is an account setting at a broker, not a per-trade rule.
+    expect(sheet.querySelector('[data-gate="maxLeverage"]')).toBeNull()
+    expect(sheet.querySelector('[data-gate="leverage"]')).toBeNull()
+    expect(sheet.querySelector('[data-gate="leverageMode"]')).toBeNull()
+  })
+})
+
+describe('adding a channel', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('filters the picker by name or username', async () => {
+    captureFetch()
+    const user = userEvent.setup()
+    draw()
+    const section = document.querySelector('#settings-channels') as HTMLElement
+    fireEvent.click(within(section).getByRole('button', { name: /افزودن/ }))
+
+    const sheet = await screen.findByRole('dialog')
+    expect(within(sheet).getByText('Alpha Calls')).toBeInTheDocument()
+    const search = within(sheet).getByLabelText('جستجو')
+
+    await user.type(search, 'gold')
+    expect(within(sheet).getByText('Gold Desk')).toBeInTheDocument()
+    expect(within(sheet).queryByText('Alpha Calls')).toBeNull()
+
+    await user.clear(search)
+    await user.type(search, 'crypto_night')
+    expect(within(sheet).getByText('Crypto Night')).toBeInTheDocument()
+    expect(within(sheet).queryByText('Gold Desk')).toBeNull()
+
+    await user.clear(search)
+    await user.type(search, 'nothing-here')
+    expect(within(sheet).getByText(/هیچ کانالی با/)).toBeInTheDocument()
   })
 })
 
@@ -358,9 +391,9 @@ describe('saving the gates', () => {
     const calls = captureFetch()
     const user = await open(/دروازه‌ها/)
     const sheet = panel()
-    const leverage = gate(sheet, 'maxLeverage')
+    const row = gate(sheet, 'maxOpen')
 
-    await user.click(within(leverage).getByRole('button', { name: /زیاد کردن/ }))
+    await user.click(within(row).getByRole('button', { name: /زیاد کردن/ }))
     await user.click(within(sheet).getByRole('button', { name: /ذخیره/ }))
 
     const patch = await waitFor(() => {
@@ -372,16 +405,16 @@ describe('saving the gates', () => {
     expect(patch.url).toContain('/api/v1/risk-profiles/1')
     // Only the gate that moved. Sending all eleven would revert anything
     // changed elsewhere since the sheet loaded.
-    expect(JSON.parse(String(patch.init.body))).toEqual({ max_leverage: 21 })
+    expect(JSON.parse(String(patch.init.body))).toEqual({ max_open_positions: 6 })
   })
 
   it('does not claim success when the server refuses', async () => {
     captureFetch(422)
     const user = await open(/دروازه‌ها/)
     const sheet = panel()
-    const leverage = gate(sheet, 'maxLeverage')
+    const row = gate(sheet, 'maxOpen')
 
-    await user.click(within(leverage).getByRole('button', { name: /زیاد کردن/ }))
+    await user.click(within(row).getByRole('button', { name: /زیاد کردن/ }))
     await user.click(within(sheet).getByRole('button', { name: /ذخیره/ }))
 
     // The server's own sentence, which names the rule it refused.
@@ -442,6 +475,7 @@ describe('the trailing-stop rules', () => {
       profile_id: 7,
       name: 'channel rules',
       is_default: false,
+      risk_value: '2.5',
       max_risk_pct: '7.5',
       signal_expiration_minutes: 240,
       trailing_enabled: true,
@@ -454,7 +488,8 @@ describe('the trailing-stop rules', () => {
 
     await user.click(within(panel()).getByRole('button', { name: /دروازه‌های این کانال/ }))
     const sheet = await screen.findByRole('dialog', { name: own.title })
-    const risk = gate(sheet, 'maxRisk')
+    fireEvent.click(within(sheet).getByRole('button', { name: /پیشرفته/ }))
+    const risk = gate(sheet, 'riskPerTrade')
     const expiry = gate(sheet, 'expiry')
     const editor = trailing(sheet)
 
@@ -480,7 +515,7 @@ describe('the trailing-stop rules', () => {
       return found!
     })
     const body = JSON.parse(String(patch.init.body))
-    expect(body.max_risk_pct).toBe('8')
+    expect(body.risk_value).toBe('2.6')
     expect(body.signal_expiration_minutes).toBe(480)
     expect(body.trailing_enabled).toBe(true)
     expect(body.trailing_rules).toHaveLength(3)
@@ -628,7 +663,8 @@ describe('the risk templates', () => {
 
     await user.click(within(sheet).getByRole('button', { name: /تهاجمی/ }))
 
-    // Aggressive sets max_leverage 25. The row shows it immediately.
+    // Aggressive sets max_leverage 25. Leverage is an Advanced row now.
+    fireEvent.click(within(sheet).getByRole('button', { name: /پیشرفته/ }))
     expect(within(sheet).getByText('۲۵x')).toBeInTheDocument()
     expect(
       calls.some((call) => call.init.method === 'PATCH'),

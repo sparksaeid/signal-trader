@@ -19,7 +19,7 @@
  * is the route.
  */
 
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import { Badge, ChipGroup } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -294,6 +294,23 @@ export function AddChannelSheet({ open, onClose }: { open: boolean; onClose: () 
   const { data: dialogs, isLoading, error } = useDialogs(open)
   const add = useAddChannel()
   const [pending, setPending] = useState<number | null>(null)
+  const [query, setQuery] = useState('')
+
+  // A long dialog list is normal: one owner had 217 channels. Clear the filter
+  // on close so the next open starts from the whole list.
+  useEffect(() => {
+    if (!open) setQuery('')
+  }, [open])
+
+  const visible = useMemo(() => {
+    const needle = query.trim().normalize('NFKC').toLowerCase()
+    if (!needle) return dialogs ?? []
+    return (dialogs ?? []).filter(
+      (dialog) =>
+        dialog.title.normalize('NFKC').toLowerCase().includes(needle) ||
+        (dialog.username ?? '').normalize('NFKC').toLowerCase().includes(needle),
+    )
+  }, [dialogs, query])
 
   const choose = (tgChatId: number, title: string) => {
     setPending(tgChatId)
@@ -331,40 +348,53 @@ export function AddChannelSheet({ open, onClose }: { open: boolean; onClose: () 
       ) : (
         <div className="space-y-3">
           <p className="text-fg-dim text-xs leading-relaxed">{c.t('settings.addChannel.intro')}</p>
-          <Card>
-            {dialogs.map((dialog) => (
-              <Row
-                key={dialog.tg_chat_id}
-                label={
-                  <span className="flex min-w-0 items-center gap-2">
-                    <span className="truncate">{dialog.title}</span>
-                    {dialog.is_private ? (
-                      <Badge tone="neutral">{c.t('settings.addChannel.private')}</Badge>
-                    ) : null}
-                  </span>
-                }
-                hint={dialog.username ? `@${dialog.username}` : undefined}
-                value={
-                  dialog.already_added ? (
-                    <span className="text-fg-faint text-2xs">
-                      {c.t('settings.addChannel.already')}
+          <Field
+            label={c.t('settings.addChannel.search')}
+            value={query}
+            onChange={setQuery}
+            placeholder={c.t('settings.addChannel.searchPlaceholder')}
+          />
+          {visible.length === 0 ? (
+            <EmptyState
+              title={c.t('settings.addChannel.noResults', { query })}
+              body={c.t('settings.addChannel.noResultsBody')}
+            />
+          ) : (
+            <Card>
+              {visible.map((dialog) => (
+                <Row
+                  key={dialog.tg_chat_id}
+                  label={
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="truncate">{dialog.title}</span>
+                      {dialog.is_private ? (
+                        <Badge tone="neutral">{c.t('settings.addChannel.private')}</Badge>
+                      ) : null}
                     </span>
-                  ) : pending === dialog.tg_chat_id ? (
-                    <span className="text-fg-faint text-2xs">{c.t('common.saving')}</span>
-                  ) : (
-                    '+'
-                  )
-                }
-                // Already-watched rows stay visible and stop being buttons:
-                // the list has to match what the owner sees in Telegram.
-                onClick={
-                  dialog.already_added || pending !== null
-                    ? undefined
-                    : () => choose(dialog.tg_chat_id, dialog.title)
-                }
-              />
-            ))}
-          </Card>
+                  }
+                  hint={dialog.username ? `@${dialog.username}` : undefined}
+                  value={
+                    dialog.already_added ? (
+                      <span className="text-fg-faint text-2xs">
+                        {c.t('settings.addChannel.already')}
+                      </span>
+                    ) : pending === dialog.tg_chat_id ? (
+                      <span className="text-fg-faint text-2xs">{c.t('common.saving')}</span>
+                    ) : (
+                      '+'
+                    )
+                  }
+                  // Already-watched rows stay visible and stop being buttons:
+                  // the list has to match what the owner sees in Telegram.
+                  onClick={
+                    dialog.already_added || pending !== null
+                      ? undefined
+                      : () => choose(dialog.tg_chat_id, dialog.title)
+                  }
+                />
+              ))}
+            </Card>
+          )}
         </div>
       )}
     </Sheet>

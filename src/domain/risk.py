@@ -372,6 +372,13 @@ def size_position(
                 qty=str(qty_total),
                 minimum=str(floor),
                 notional=f"{notional(market, entry, qty_total):.4f}",
+                # The two numbers that turn "below minimum" into a decision:
+                # what the smallest order would risk, and what the owner asked
+                # to risk. On a small account the first can exceed the second
+                # by an order of magnitude, and no setting can close that gap.
+                min_risk_usd=f"{_risk_per_unit(market, distance, buffer) * floor:.2f}",
+                risk_budget_usd=f"{budget:.2f}",
+                equity=f"{equity:.2f}",
             )
         if market.max_qty is not None and qty_total > market.max_qty:
             raise TradeDeniedError(

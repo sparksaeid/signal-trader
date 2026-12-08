@@ -34,6 +34,7 @@ import type {
   Account,
   AdminUser,
   Channel,
+  Dialog,
   Me,
   Page,
   Report,
@@ -734,6 +735,33 @@ export const ACCOUNTS: Account[] = [
   },
 ]
 
+export const DIALOGS: Dialog[] = [
+  {
+    tg_chat_id: -1007001,
+    title: 'Alpha Calls',
+    username: 'alpha_calls',
+    kind: 'channel',
+    is_private: false,
+    already_added: false,
+  },
+  {
+    tg_chat_id: -1007002,
+    title: 'Gold Desk',
+    username: null,
+    kind: 'channel',
+    is_private: true,
+    already_added: true,
+  },
+  {
+    tg_chat_id: -1007003,
+    title: 'Crypto Night',
+    username: 'crypto_night',
+    kind: 'group',
+    is_private: false,
+    already_added: false,
+  },
+]
+
 export const CHANNELS: Channel[] = [
   {
     channel_id: 2,
@@ -826,6 +854,7 @@ export interface Seed {
   signals: Page<SignalSummary>
   accounts: Account[]
   channels: Channel[]
+  dialogs: Dialog[]
   routes: Route[]
   profiles: RiskProfile[]
   ready: ReadyResponse
@@ -919,6 +948,7 @@ export function drawScreen(node: ReactNode, overrides: Partial<Seed> = {}) {
   client.setQueryData(keys.venues, VENUES)
   client.setQueryData(keys.accounts, overrides.accounts ?? ACCOUNTS)
   client.setQueryData(keys.channels, overrides.channels ?? CHANNELS)
+  client.setQueryData(keys.dialogs, overrides.dialogs ?? DIALOGS)
   client.setQueryData(keys.routes, overrides.routes ?? ROUTES)
   client.setQueryData(keys.profiles, overrides.profiles ?? PROFILES)
   client.setQueryData(keys.riskTemplates, RISK_TEMPLATES)
