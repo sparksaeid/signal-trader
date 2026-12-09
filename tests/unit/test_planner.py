@@ -439,7 +439,12 @@ class TestAMarketEntry:
         assert result.denial.code is DenyCode.PRICE_MOVED
         assert result.denial.detail["why"] == "past_stop"
 
-    def test_a_market_already_at_the_first_target_is_refused(self) -> None:
+    def test_a_market_beyond_the_first_target_keeps_the_rest(self) -> None:
+        """TP1 is behind the entry; TP2 is still ahead. Take the trade for TP2.
+
+        Refusing the whole signal because the first rung was reached was the
+        barrier the owner asked to disable on 2026-12-09.
+        """
         result = plan(
             signal(
                 entries=(),
@@ -449,9 +454,37 @@ class TestAMarketEntry:
             )
         )
 
-        assert result.denial is not None
-        assert result.denial.code is DenyCode.PRICE_MOVED
-        assert result.denial.detail["why"] == "past_target"
+        assert result.plan is not None, result.denial
+        assert [leg.price for leg in result.plan.targets] == [Decimal(75_000)]
+        assert any("already reached" in warning for warning in result.plan.warnings)
+
+    def test_a_market_past_every_target_runs_to_the_stop(self) -> None:
+        result = plan(
+            signal(
+                entries=(),
+                take_profits=(Decimal(69_000), Decimal(68_000)),
+                stop_loss=Decimal(65_000),
+                market_entry=True,
+            )
+        )
+
+        assert result.plan is not None, result.denial
+        assert result.plan.targets == ()
+        assert any("every target" in warning for warning in result.plan.warnings)
+
+    def test_a_short_keeps_the_targets_below_a_market_that_passed_one(self) -> None:
+        result = plan(
+            signal(
+                side=Side.SHORT,
+                entries=(),
+                take_profits=(Decimal(72_000), Decimal(65_000)),
+                stop_loss=Decimal(74_000),
+                market_entry=True,
+            )
+        )
+
+        assert result.plan is not None, result.denial
+        assert [leg.price for leg in result.plan.targets] == [Decimal(65_000)]
 
     def test_a_short_runs_the_other_way(self) -> None:
         # Written at 72,000 for a short, market at 70,000: the market ran down.
