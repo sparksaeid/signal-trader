@@ -148,7 +148,14 @@ class TenantRuntime:
             trailing = TrailingEngine(self.uow, pool, brackets)
             updates = OrderUpdates(self.uow, brackets, trailing)
             reconciler = Reconciler(self.uow, pool, updates, brackets)
-            closer = Closer(self.uow, pool, brackets, lifecycle=self.lifecycle, locks=self._locks)
+            closer = Closer(
+                self.uow,
+                pool,
+                brackets,
+                updates=updates,
+                lifecycle=self.lifecycle,
+                locks=self._locks,
+            )
             executor = Executor(
                 self.uow,
                 pool,

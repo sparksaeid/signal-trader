@@ -17,9 +17,12 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
+from sqlalchemy import select
 
 from src.config.timezones import DEFAULT_TIMEZONE, local_date
+from src.db.models.ops import NotificationOutbox
 from src.domain.enums import (
+    AuditActor,
     ExitReason,
     LegKind,
     LegStatus,
@@ -33,6 +36,7 @@ from src.domain.enums import (
 )
 from src.exchanges.errors import ExchangeError
 from src.trading.bracket import BracketManager
+from src.trading.closer import Closer
 from src.trading.executor import Executor
 from src.trading.trailing import TrailingEngine
 from src.trading.updates import OrderUpdates
@@ -204,6 +208,99 @@ class TestArc:
             assert after is not None
             assert after.sl_price == stop_before
             assert len(list(await uow.orders.for_trade(trade_id))) == orders_before
+
+    async def test_a_target_manager_close_announces_its_rung_and_trails(
+        self,
+        world: World,
+        executor: Executor,
+        brackets: BracketManager,
+        updates: OrderUpdates,
+        pool,
+        market,
+        uow_factory,
+    ) -> None:
+        """The one-TP venue closes TP1 with a market order of ours.
+
+        That close used to mark the leg filled and stop there: no "target hit"
+        message, and the TP1 trailing rule never ran. Only the broker's last
+        target announced itself, which is why a ladder could report TP3 alone
+        (trade 57, 2026-12-09).
+        """
+        opened = (await executor.open_trade((await world.signal()).id, world.route))[0]
+        trade_id = opened.trade_id or 0
+        await brackets.sync(trade_id)
+        async with uow_factory.read_only() as uow:
+            trade = await uow.trades.get(trade_id)
+            assert trade is not None
+            entry = trade.avg_entry_price
+            assert entry is not None
+            tp1 = next(
+                leg
+                for leg in await uow.trades.legs(trade_id)
+                if leg.kind is LegKind.TP and leg.leg_index == 1
+            )
+            tp1_id, tp1_qty = int(tp1.id), tp1.planned_qty
+
+        # The rung is crossed; the paper ladder must not fire first, so the
+        # close is the target manager's, not a resting TP order's fill.
+        market.prices[SYMBOL] = Decimal("74000")
+        result = await Closer(uow_factory, pool, brackets, updates=updates).close(
+            trade_id,
+            quantity=tp1_qty,
+            reason=ExitReason.TP,
+            actor=AuditActor.SYSTEM,
+            target_leg_id=tp1_id,
+        )
+        assert result.accepted
+
+        async with uow_factory.read_only() as uow:
+            trade = await uow.trades.get(trade_id)
+            assert trade is not None
+            sl_price = trade.sl_price
+            keys = set(
+                (
+                    await uow.session.execute(
+                        select(NotificationOutbox.dedupe_key).where(
+                            NotificationOutbox.dedupe_key.in_(
+                                [f"tp_hit:{trade_id}:1", f"trail:{trade_id}:1"]
+                            )
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            )
+
+        assert sl_price == entry, "TP1 moves the stop to the price the position filled at"
+        assert keys == {f"tp_hit:{trade_id}:1", f"trail:{trade_id}:1"}
+
+    async def test_the_last_target_on_a_flat_trade_does_not_move_the_stop(
+        self,
+        world: World,
+        executor: Executor,
+        brackets: BracketManager,
+        trailing: TrailingEngine,
+        pool,
+        uow_factory,
+    ) -> None:
+        """Trade 57 moved its stop to TP2 after TP3 closed the whole position.
+
+        The rule was configured, but there is no position left for it to
+        protect; the message was about a trade that had already ended.
+        """
+        world.profile.trailing_rules = [
+            {"on": "tp", "index": 3, "action": "sl_to_tp", "tp_index": 2, "offset_pct": "0"}
+        ]
+        await world.session.flush()
+        opened = (await executor.open_trade((await world.signal()).id, world.route))[0]
+        trade_id = opened.trade_id or 0
+        await brackets.sync(trade_id)
+        result = await Closer(uow_factory, pool, brackets).close(trade_id, percent=Decimal(100))
+        assert result.accepted
+
+        outcome = await trailing.on_target_filled(trade_id, 3)
+        assert not outcome.moved
+        assert any("flat" in note for note in outcome.notes)
 
     async def test_the_position_closes_and_its_protection_comes_off(
         self,

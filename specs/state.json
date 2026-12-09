@@ -2,18 +2,18 @@
   "schema_version": 1,
   "updated_on": "2026-12-08",
   "product": "Signal Trader",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "baseline": "specs/001-platform-v1",
   "current_feature": "specs/001-platform-v1",
   "current_feature_status": "released",
-  "current_action": "v1.2.2 is tagged and published (tag v1.2.2 at commit 26962ba, CI run 48093810515, GitHub release v1.2.2). Broker closes are priced from the MT5 deal history: a stop/target closes as sl/tp with the venue's money instead of reconciled-with-zero, a claimed ticket is never adopted twice, an in-flight intent is no longer cancelled, a cancelled entry that filled is reopened and priced, and a full manual close sends the ordinary close message in the account's currency. The VPS is synced with readiness 200, package 1.2.2 and image sha256:4c8d5cfd741533657971d3550f5efc0bea6bd74fb7dedc1f5be56c9e985045c4.",
+  "current_action": "v1.2.3 is the current patch: every take-profit rung announces itself and runs its trailing rule when the target manager closes it, and a last rung that flattens the position no longer moves the stop to the previous rung. Release qualification and tagging are in progress.",
   "phase": 1,
   "next_feature": null,
   "next_action": "Watch the next fresh channel signal through parsing and execution, then continue broker parity: T919 entry-only channel hints, T914 ping retention, MT5 notifications/reports, and the remaining T901-T916 items.",
   "trading_enabled": false,
   "production_ready": false,
   "release_status": "released",
-  "versioning_policy": "SemVer 2.0.0. 1.0.0 is the baseline product release; 1.0.1 is a compatible patch for the MT5 order path, tenant listener and settings fixes. 1.1.0 is a minor release adding venue-aware gates and completing the MT5 pending/reconciliation path. 1.1.1 is a patch for execution-outage and parser-retry fixes. 1.2.0 is a minor for the simplified gates, venue-sized defaults, channel search and clearer refusals; 1.2.1 restores the full MT5 take-profit ladder and tightens the forex cost buffer; 1.2.2 prices broker closes from the terminal's deals and repairs the cancel/fill race. Runtime acceptance for live money is a separate gate and remains closed.",
+  "versioning_policy": "SemVer 2.0.0. 1.0.0 is the baseline product release; 1.0.1 is a compatible patch for the MT5 order path, tenant listener and settings fixes. 1.1.0 is a minor release adding venue-aware gates and completing the MT5 pending/reconciliation path. 1.1.1 is a patch for execution-outage and parser-retry fixes. 1.2.0 is a minor for the simplified gates, venue-sized defaults, channel search and clearer refusals; 1.2.1 restores the full MT5 take-profit ladder and tightens the forex cost buffer; 1.2.2 prices broker closes from the terminal's deals and repairs the cancel/fill race; 1.2.3 announces every take-profit rung and stops trailing a flat position. Runtime acceptance for live money is a separate gate and remains closed.",
   "codebase_memory": {
     "source_project": "source-bot",
     "source_indexed_at": "2026-12-02T14:36:32Z",
@@ -77,7 +77,8 @@
     "v1.2.1 published: patch release restoring the full MT5 take-profit ladder and tightening the forex cost buffer; tag v1.2.1 at 1e03edd, CI run 48065301749, GitHub release, VPS at package 1.2.1 with readiness 200",
     "Multi-target MT5 acceptance on trade 45: three TP legs (0.02/0.01/0.02), the last attached to the position, TargetManager closed TP1 at market (ticket 47659997), the leg became filled and the trade scaling_out; the remaining 0.03 closed through the API",
     "Broker reconciliation acceptance on Aron demo 300165 (2026-12-08): trade 41's XAUUSD target (+10.17) was repaired from reconciled/0 to tp/10.17 and announced; trade 45 was corrected to -0.46 gross with 0.36 fees; trade 50 hit the broker stop and closed as sl -0.51 with 0.22 fees (sl_hit and closed, USD); trade 51 closed by hand with one ordinary closed message (+0.04, 0.08 fees); trade 53 was cancelled 0.2 s before its fill, reopened from the deals, and closed at tp +0.24 with late_fill and closed messages. No duplicate trade was adopted and no position remained open.",
-    "v1.2.2 published: patch release pricing broker closes from the MT5 deal history and repairing the cancel/fill race; tag v1.2.2 at 26962ba, CI run 48093810515, GitHub release, VPS at package 1.2.2 with readiness 200"
+    "v1.2.2 published: patch release pricing broker closes from the MT5 deal history and repairing the cancel/fill race; tag v1.2.2 at 26962ba, CI run 48093810515, GitHub release, VPS at package 1.2.2 with readiness 200",
+    "Take-profit announcement bug found on trade 57 (2026-12-09): TP1 and TP2 filled at 05:20 and 05:42 but only TP3 was announced, the stop stayed at 3787 until TP3, and the TP3 trailing rule then moved it to TP2 after the position was already flat. The target-manager close now goes through OrderUpdates.react, and the trailing engine refuses a flat trade; integration tests pin both."
   ],
   "in_progress": [
     "Broker/exchange parity audit: entry-only channel hints (T919), ping retention (T914), notifications/reports/streams for MT5, and the remaining T901-T916 items (tasks/09-broker-parity.md)",

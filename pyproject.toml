@@ -1,6 +1,6 @@
 [project]
 name = "signal-trader"
-version = "1.2.2"
+version = "1.2.3"
 description = "Signal Trader - multi-tenant Telegram signal execution for BingX and hosted MetaTrader 5."
 requires-python = ">=3.11,<3.12"
 readme = "README.md"
