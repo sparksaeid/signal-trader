@@ -110,6 +110,8 @@ CONSERVATIVE = RiskTemplate(
         # not hold.
         "on_unprotected": OnUnprotected.CLOSE,
         "side_filter": SideFilter.BOTH,
+        # A signal with nothing left to aim at is not a trade here.
+        "enter_without_target": False,
     },
 )
 
@@ -144,6 +146,7 @@ AGGRESSIVE = RiskTemplate(
         "on_insufficient_margin": OnInsufficientMargin.SHRINK,
         "on_unprotected": OnUnprotected.CLOSE,
         "side_filter": SideFilter.BOTH,
+        "enter_without_target": False,
     },
 )
 
@@ -175,6 +178,7 @@ FOREX_CONSERVATIVE = RiskTemplate(
         "on_insufficient_margin": OnInsufficientMargin.SHRINK,
         "on_unprotected": OnUnprotected.CLOSE,
         "side_filter": SideFilter.BOTH,
+        "enter_without_target": False,
     },
 )
 
@@ -204,6 +208,7 @@ FOREX_ACTIVE = RiskTemplate(
         "on_insufficient_margin": OnInsufficientMargin.SHRINK,
         "on_unprotected": OnUnprotected.CLOSE,
         "side_filter": SideFilter.BOTH,
+        "enter_without_target": False,
     },
 )
 

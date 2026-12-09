@@ -364,12 +364,20 @@ def _build_targets(
         )
     targets = ahead[: risk.tp_count]
     if not targets:
-        if ordered:
-            warnings.append(
-                "every target is already behind the entry; the position runs to its stop"
-            )
-        else:
+        if not ordered:
             warnings.append("the signal carries no take-profit; the position runs to its stop")
+            return ()
+        if not risk.enter_without_target:
+            # The profile says a signal with nothing left to aim at is not a
+            # trade. This is the default: the owner asked for it on 2026-12-09
+            # after a fully passed ladder would have opened stop-only.
+            raise TradeDeniedError(
+                DenyCode.PRICE_MOVED,
+                why="all_targets_passed",
+                market=str(entry),
+                targets=len(ordered),
+            )
+        warnings.append("every target is already behind the entry; the position runs to its stop")
         return ()
 
     validate_targets(targets, signal.side, sizing.weighted_entry, sizing.stop_price)

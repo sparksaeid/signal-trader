@@ -121,6 +121,9 @@ class RiskSettings:
     #: CHECKs that these sum to 100; the ladder renormalises anyway, because the
     #: signal may carry a different number of targets than the profile expects.
     tp_shares: tuple[Decimal, ...] = (Decimal(50), Decimal(30), Decimal(20))
+    #: When the price has already passed every target, refuse the signal rather
+    #: than open it stop-only. Off by default; the profile can opt in.
+    enter_without_target: bool = False
 
     leverage_mode: LeverageMode = LeverageMode.FROM_SIGNAL_CAPPED
     leverage: int = 5

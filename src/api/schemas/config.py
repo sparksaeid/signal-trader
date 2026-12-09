@@ -289,6 +289,9 @@ class RiskProfileUpdate(ApiRequest):
 
     use_signal_sl: bool | None = None
     use_signal_tp: bool | None = None
+    #: Off means a signal whose every target is behind the price is refused;
+    #: on means it opens stop-only. Part of the profile so the owner can choose.
+    enter_without_target: bool | None = None
     entry_mode: EntryMode | None = None
     #: Bounded by the ``max_entries_range`` CHECK, not by a number chosen here.
     #:
@@ -397,6 +400,7 @@ class RiskProfileOut(ApiResponse):
     tp_shares: tuple[Amount, ...] = ()
     use_signal_sl: bool = True
     use_signal_tp: bool = True
+    enter_without_target: bool = False
     default_sl_pct: Amount
     default_tp_pcts: tuple[Amount, ...] = ()
     max_sl_distance_pct: Amount

@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest'
 import {
   GATES,
   defaultRiskValue,
+  editsFromTemplate,
   gatesFrom,
   hasChanges,
   patchFor,
@@ -39,6 +40,7 @@ function profile(overrides: Partial<RiskProfile> = {}): RiskProfile {
     tp_shares: ['40', '35', '25'],
     use_signal_sl: true,
     use_signal_tp: true,
+    enter_without_target: false,
     default_sl_pct: '2',
     default_tp_pcts: ['1', '2', '3'],
     max_sl_distance_pct: '10',
@@ -97,6 +99,20 @@ describe('the gates', () => {
   it('sends money as a string, never as a JSON number', () => {
     const patch = patchFor(profile(), { notionalCap: 2500 })
     expect(patch.max_total_notional_usd).toBe('2500')
+  })
+
+  it('sends the enter-without-target switch as a boolean, not a number', () => {
+    const spec = GATES.find((g) => g.key === 'enterWithoutTarget')!
+    expect(spec.group).toBe('advanced')
+    expect(valueOf(spec, profile({ enter_without_target: true }))).toBe(true)
+    expect(patchFor(profile(), { enterWithoutTarget: true })).toEqual({
+      enter_without_target: true,
+    })
+  })
+
+  it('applies a template switch as a boolean, not as 0/1', () => {
+    const edits = editsFromTemplate({ enter_without_target: true })
+    expect(edits.enterWithoutTarget).toBe(true)
   })
 
   it('turns a cap of zero into no cap at all', () => {

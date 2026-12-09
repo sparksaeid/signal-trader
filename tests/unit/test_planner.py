@@ -458,7 +458,7 @@ class TestAMarketEntry:
         assert [leg.price for leg in result.plan.targets] == [Decimal(75_000)]
         assert any("already reached" in warning for warning in result.plan.warnings)
 
-    def test_a_market_past_every_target_runs_to_the_stop(self) -> None:
+    def test_a_market_past_every_target_is_refused_by_default(self) -> None:
         result = plan(
             signal(
                 entries=(),
@@ -468,9 +468,33 @@ class TestAMarketEntry:
             )
         )
 
+        assert result.denial is not None
+        assert result.denial.code is DenyCode.PRICE_MOVED
+        assert result.denial.detail["why"] == "all_targets_passed"
+
+    def test_a_profile_can_allow_a_stop_only_entry_after_every_target(self) -> None:
+        result = plan(
+            signal(
+                entries=(),
+                take_profits=(Decimal(69_000), Decimal(68_000)),
+                stop_loss=Decimal(65_000),
+                market_entry=True,
+            ),
+            risk=risk(enter_without_target=True),
+        )
+
         assert result.plan is not None, result.denial
         assert result.plan.targets == ()
         assert any("every target" in warning for warning in result.plan.warnings)
+
+    def test_a_signal_with_no_take_profit_is_still_a_stop_only_trade(self) -> None:
+        # The option is about rungs that were passed, not a channel that never
+        # gave a target at all.
+        result = plan(signal(take_profits=(), market_entry=True))
+
+        assert result.plan is not None, result.denial
+        assert result.plan.targets == ()
+        assert any("carries no take-profit" in warning for warning in result.plan.warnings)
 
     def test_a_short_keeps_the_targets_below_a_market_that_passed_one(self) -> None:
         result = plan(
