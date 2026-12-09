@@ -28,6 +28,14 @@ pytestmark = pytest.mark.unit
             "سیگنال حد سود ندارد؛ پوزیشن تا حد ضرر باز می‌ماند",
         ),
         ("2 target(s) merged onto a shared tick", "2 هدف روی یک قیمت یکی شد"),
+        (
+            "2 target(s) already reached at the entry; dropped",
+            "2 هدف قبلاً از ورود گذشته بود؛ حذف شد",
+        ),
+        (
+            "every target is already behind the entry; the position runs to its stop",
+            "همه‌ی هدف‌ها از ورود گذشته‌اند؛ پوزیشن تا حد ضرر باز می‌ماند",
+        ),
     ],
 )
 def test_a_planner_warning_is_persian_in_a_persian_chat(raw: str, persian: str) -> None:

@@ -255,12 +255,15 @@ def _build(
 def _market_entry(signal: SignalIntent, market: Market, reference_price: Decimal) -> Decimal:
     """The price a market entry is sized at: where the market is now.
 
-    Refused when the market has already left the trade behind. Three ways: it
-    ran past the channel's written price by more than
-    :data:`MARKET_DRIFT_LIMIT_PCT` in the adverse direction; it is already
-    through the stop, so the order would open a position beyond its own stop;
-    or it is already at the first target, so the profit the signal was about
-    has been taken without us.
+    Refused when the market has already left the trade behind: it ran past the
+    channel's written price by more than :data:`MARKET_DRIFT_LIMIT_PCT` in the
+    adverse direction, or it is already through the stop, so the order would
+    open a position beyond its own stop.
+
+    **A target the market already passed is not a reason to refuse the whole
+    signal.** ``_build_targets`` drops those rungs and keeps the ones still
+    ahead; refusing everything because TP1 was reached threw away valid TP2/TP3
+    trades and was the barrier the owner asked to disable (2026-12-09).
     """
     if reference_price <= ZERO:
         # The signal may still carry a written entry; this is the venue's
@@ -274,13 +277,6 @@ def _market_entry(signal: SignalIntent, market: Market, reference_price: Decimal
         raise TradeDeniedError(
             DenyCode.PRICE_MOVED, why="past_stop", market=market_price, stop=str(stop)
         )
-
-    if signal.take_profits:
-        first = min(signal.take_profits) if long else max(signal.take_profits)
-        if reference_price >= first if long else reference_price <= first:
-            raise TradeDeniedError(
-                DenyCode.PRICE_MOVED, why="past_target", market=market_price, target=str(first)
-            )
 
     if signal.entries:
         written = signal.entries[0].resolve(signal.side)
@@ -340,23 +336,40 @@ def _build_targets(
     Phase 5 re-derives it on every entry fill against what actually filled --
     which is the same function, called again with a different number.
 
-    **Sorted before it is trimmed.** A signal offering more targets than the
-    owner configured shares for is cut to that many, and "that many" has to mean
-    the ones the price reaches first. This used to slice `take_profits` as the
-    channel typed it, which is only the same list when the channel typed it in
-    order -- and `order_targets` exists precisely because, in its own words,
+    **Sorted, then pruned, then trimmed.** A signal offering more targets than
+    the owner configured shares for is cut to that many, and "that many" has to
+    mean the ones the price reaches first. This used to slice `take_profits` as
+    the channel typed it, which is only the same list when the channel typed it
+    in order -- and `order_targets` exists precisely because, in its own words,
     channels do occasionally list them out of order. On a channel posting
     80k/72k/75k, a two-rung profile kept 80k and 72k and laddered 72k/80k, so
     the owner's second rung sat 8,000 away instead of 3,000 and the position
     held a larger share far longer than their rules said.
+
+    **A target the entry already passed is dropped, not fatal.** The owner
+    asked for the old "market reached the first target, refuse the signal"
+    barrier to be taken off (2026-12-09): it rejected a signal whose TP2/TP3
+    were still ahead because TP1 was behind. The remaining targets are what
+    the position aims at; when none is left, the stop is the only exit and the
+    warning says so.
     """
-    targets = (
-        order_targets(signal.take_profits, signal.side)[: risk.tp_count]
-        if signal.take_profits
-        else ()
+    ordered = order_targets(signal.take_profits, signal.side) if signal.take_profits else ()
+    entry = sizing.weighted_entry
+    ahead = tuple(
+        price for price in ordered if (price > entry if signal.side is Side.LONG else price < entry)
     )
+    if len(ahead) < len(ordered):
+        warnings.append(
+            f"{len(ordered) - len(ahead)} target(s) already reached at the entry; dropped"
+        )
+    targets = ahead[: risk.tp_count]
     if not targets:
-        warnings.append("the signal carries no take-profit; the position runs to its stop")
+        if ordered:
+            warnings.append(
+                "every target is already behind the entry; the position runs to its stop"
+            )
+        else:
+            warnings.append("the signal carries no take-profit; the position runs to its stop")
         return ()
 
     validate_targets(targets, signal.side, sizing.weighted_entry, sizing.stop_price)

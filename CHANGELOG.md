@@ -19,6 +19,12 @@ All notable changes are recorded here. The format follows
   previous rung. Trade 57 moved its stop to TP2 after TP3 had already closed the
   position, and sent a trailing message about a trade that no longer existed.
   The trailing engine now refuses to touch a flat or closed trade.
+- A signal whose first target is already behind the market is no longer
+  refused. The planner drops the rungs the entry has passed and keeps the ones
+  still ahead, so a signal that reached TP1 can still be taken for TP2/TP3. If
+  every target is behind the entry, the position runs to its stop and the
+  registration warning says so. This was the barrier the owner asked to take
+  off on 2026-12-09.
 
 ## [1.2.2] - 2026-12-08
 

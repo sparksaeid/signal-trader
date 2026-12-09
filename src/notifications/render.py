@@ -290,6 +290,14 @@ _WARNINGS_FA: tuple[tuple[re.Pattern[str], str], ...] = (
         "سیگنال حد سود ندارد؛ پوزیشن تا حد ضرر باز می‌ماند",
     ),
     (
+        re.compile(r"^(\d+) target\(s\) already reached at the entry; dropped$"),
+        "{0} هدف قبلاً از ورود گذشته بود؛ حذف شد",
+    ),
+    (
+        re.compile(r"^every target is already behind the entry; the position runs to its stop$"),
+        "همه‌ی هدف‌ها از ورود گذشته‌اند؛ پوزیشن تا حد ضرر باز می‌ماند",
+    ),
+    (
         re.compile(r"^(\d+) target\(s\) merged onto a shared tick$"),
         "{0} هدف روی یک قیمت یکی شد",
     ),
