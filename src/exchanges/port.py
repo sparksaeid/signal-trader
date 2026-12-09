@@ -414,6 +414,23 @@ class ExchangeAdapter(Protocol):
 
     async def amend_stop(self, request: AmendStopRequest) -> OrderAck: ...
 
+    async def amend_protection(
+        self,
+        symbol: str,
+        side: Side,
+        *,
+        stop_loss: Decimal | None,
+        take_profit: Decimal | None,
+    ) -> None:
+        """Move the stop and the one take-profit a position can hold.
+
+        A venue with one attached TP (MT5) stores both as properties of the
+        position, not as separate orders. Moving the stop through
+        ``amend_stop`` alone would clear the TP, so the two travel together.
+        ``None`` clears that side.
+        """
+        ...
+
     async def close_position(
         self,
         symbol: str,

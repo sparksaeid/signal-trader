@@ -14,6 +14,7 @@ snapshots the WebSocket would deliver.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from decimal import Decimal
 
 import pytest
@@ -34,7 +35,9 @@ from src.domain.enums import (
     Side,
     TradeStatus,
 )
+from src.exchanges.capabilities import PAPER
 from src.exchanges.errors import ExchangeError
+from src.exchanges.models import PositionSnapshot
 from src.trading.bracket import BracketManager
 from src.trading.closer import Closer
 from src.trading.executor import Executor
@@ -364,6 +367,77 @@ class TestArc:
             status, reason = trade.status, trade.exit_reason
         assert status is TradeStatus.CLOSED
         assert reason is ExitReason.TRAILING_SL
+
+
+class TestOneTpProtection:
+    """A venue with one attached TP still has a stop that must move.
+
+    The bracket used to return "protected" for such a venue without touching
+    the position; trailing changed only the trade row. Trade 62, 2026-12-09:
+    the row said 1.08661 and the broker still held 1.08770.
+    """
+
+    async def test_a_trailed_stop_is_sent_to_a_one_tp_venue(
+        self,
+        world: World,
+        executor: Executor,
+        brackets: BracketManager,
+        adapter,
+        uow_factory,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        opened = (await executor.open_trade((await world.signal()).id, world.route))[0]
+        trade_id = opened.trade_id or 0
+        await brackets.sync(trade_id)
+        async with uow_factory.read_only() as uow:
+            trade = await uow.trades.get(trade_id)
+            assert trade is not None
+            entry = trade.avg_entry_price
+            assert entry is not None
+            last_tp = max(
+                (leg for leg in await uow.trades.legs(trade_id) if leg.kind is LegKind.TP),
+                key=lambda leg: leg.leg_index,
+            )
+            last_tp_price = last_tp.target_price
+        assert last_tp_price is not None
+
+        # The venue reports the original stop and the attached target.
+        state = {"sl": Decimal("70000"), "tp": last_tp_price}
+        calls: list[tuple[str, Side, Decimal | None, Decimal | None]] = []
+
+        async def positions(symbols=None, fresh=False):
+            return (
+                PositionSnapshot(
+                    symbol=SYMBOL,
+                    side=Side.LONG,
+                    contracts=Decimal("0.0451"),
+                    entry_price=Decimal("72000"),
+                    ticket="P-62",
+                    stop_loss=state["sl"],
+                    take_profit=state["tp"],
+                ),
+            )
+
+        async def amend(symbol, side, *, stop_loss, take_profit):
+            calls.append((symbol, side, stop_loss, take_profit))
+            state["sl"], state["tp"] = stop_loss, take_profit
+
+        monkeypatch.setattr(adapter, "fetch_positions", positions)
+        monkeypatch.setattr(adapter, "amend_protection", amend)
+        monkeypatch.setattr(adapter, "capabilities", replace(PAPER, multi_target_positions=False))
+        async with uow_factory() as uow:
+            trade = await uow.trades.get(trade_id)
+            assert trade is not None
+            trade.exchange_position_id = "P-62"
+            trade.sl_price = entry
+
+        first = await brackets.sync(trade_id)
+        assert calls == [(SYMBOL, Side.LONG, entry, last_tp_price)]
+        assert first.replaced
+
+        second = await brackets.sync(trade_id)
+        assert calls == [(SYMBOL, Side.LONG, entry, last_tp_price)], "idempotent"
+        assert second.already_correct
 
 
 class TestTheMarketDoesNotWait:
