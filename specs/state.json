@@ -6,7 +6,7 @@
   "baseline": "specs/001-platform-v1",
   "current_feature": "specs/001-platform-v1",
   "current_feature_status": "released",
-  "current_action": "v1.3.0 is the current minor: a fully passed target ladder is refused by default, and the gates sheet has an 'enter with no target' switch (Advanced, off by default) for owners who want such signals stop-only. It builds on v1.2.3's rung pruning and target/stop fixes. Release qualification and tagging are in progress.",
+  "current_action": "v1.3.0 is tagged and published (tag v1.3.0 at 0920b33, CI run 48322333550, GitHub release v1.3.0). A fully passed target ladder is refused by default, and the gates sheet has an 'enter with no target' switch (Advanced, off by default) for owners who want such signals stop-only; migration c9e1f2a3b4d5 adds the column. Live: trade 65 was refused all_targets_passed, trade 66 opened stop-only with the switch on and closed manually. The VPS is synced with readiness 200, package 1.3.0 and image sha256:763d0b2940946af5d4611ee2df9cbbde412d58e161a9fda2a9d5e7bd90258ebf.",
   "phase": 1,
   "next_feature": null,
   "next_action": "Watch the next fresh channel signal through parsing and execution, then continue broker parity: T919 entry-only channel hints, T914 ping retention, MT5 notifications/reports, and the remaining T901-T916 items.",
@@ -82,7 +82,8 @@
     "Price-moved barrier disabled at the owner's request (2026-12-09): a market entry no longer refuses the whole signal when the first target was reached. The planner drops the rungs behind the entry and keeps the rest; when none is left the position runs to its stop with a warning. past_stop and adverse drift remain.",
     "One-TP protection repaired (2026-12-09): the bracket returned 'protected' for MT5 without comparing the position, so trade 62's trailing row said 1.08661 while the broker still held 1.08770. The bracket now compares the trade's stop and last target with the venue and amends both in one request; amend_stop preserves the attached target. Integration test covers the one-TP sync and idempotence.",
     "Live 1.2.3 acceptance on Aron demo 300165 (2026-12-09): trade 62 opened after dropping a passed TP1, announced TP1 and moved the stop to entry, announced the last TP and closed with no trailing, +0.77; trade 63's venue stop was amended from 1.08770 to 1.08700 with the TP 1.0861 preserved, then closed by hand +0.85. v1.2.3 tag dbdf302, CI 48265523500, GitHub release, VPS at package 1.2.3 with image sha256:a3457d0233923934e505b1f6bef303050de1419ebd7a2863d8d06d75a1434ae6",
-    "v1.3.0 work: profile field enter_without_target (default false), migration c9e1f2a3b4d5, planner refusal of a fully passed ladder, the Advanced switch in the gates sheet, and the all_targets_passed denial explanation. Tests and release are pending."
+    "v1.3.0 published: profile field enter_without_target (default false), migration c9e1f2a3b4d5, planner refusal of a fully passed ladder, the Advanced switch in the gates sheet and the all_targets_passed denial explanation; tag v1.3.0 at 0920b33, CI 48322333550, GitHub release, VPS at package 1.3.0 with readiness 200",
+    "Live v1.3.0 acceptance on Aron demo 300165 (2026-12-09): trade 65 was denied price_moved/all_targets_passed at market 1.0883 against three passed targets; with enter_without_target on, trade 66 opened 0.05 long at 1.08837 with stop 1.08730, no target legs, targets: 0 and the two warnings, then closed by hand at 0.00 gross with 0.36 fees. The switch was restored to false."
   ],
   "in_progress": [
     "Broker/exchange parity audit: entry-only channel hints (T919), ping retention (T914), notifications/reports/streams for MT5, and the remaining T901-T916 items (tasks/09-broker-parity.md)",

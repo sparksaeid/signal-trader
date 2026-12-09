@@ -33,4 +33,10 @@ Short, feature-scoped tasks for the option the owner asked for on 2026-12-09.
 Migration `c9e1f2a3b4d5` adds the column with `false` as the server default.
 Planner tests cover the default refusal, the opt-in stop-only plan and the
 no-take-profit signal. The Mini App tests cover the switch read/save and the
-Advanced row. Live acceptance follows the release.
+Advanced row.
+
+Live on Aron demo 300165 (2026-12-09): trade 65 was denied
+`price_moved/all_targets_passed` at market 1.0883 against three passed targets.
+With the switch on, trade 66 opened 0.05 long at 1.08837, stop 1.08730, no target
+legs (`targets: 0`) and the two warnings, then closed by hand at 0.00 gross with
+0.36 fees. The switch was restored to false.
