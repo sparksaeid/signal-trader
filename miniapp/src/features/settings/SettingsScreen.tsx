@@ -953,6 +953,15 @@ function GatesSheet({
               increase: c.t('settings.gates.increase'),
             }}
           />
+        ) : spec.kind === 'switch' ? (
+          <ChipGroup
+            value={value === true ? 'on' : 'off'}
+            onChange={(next) => set(spec.key, next === 'on')}
+            options={[
+              { value: 'off', label: c.t('settings.gates.switchOff') },
+              { value: 'on', label: c.t('settings.gates.switchOn') },
+            ]}
+          />
         ) : (
           <div className="scroll-x -mx-1 px-1">
             <ChipGroup

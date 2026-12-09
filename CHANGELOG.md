@@ -6,6 +6,22 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-09
+
+### Added
+
+- The gates sheet has an "enter with no target" switch in Advanced. It is off
+  by default: a signal whose price has already passed every target is refused,
+  with a reason that names the price and says the option exists. Turned on, such
+  a signal opens stop-only with the usual warning. The profile field is
+  `enter_without_target`.
+
+### Changed
+
+- v1.2.3 opened a fully passed ladder stop-only unconditionally. It is now the
+  profile's choice, and the safe default is to refuse. The partial-pass pruning
+  is unchanged: a signal with some targets still ahead is taken for those.
+
 ## [1.2.3] - 2026-12-09
 
 ### Fixed

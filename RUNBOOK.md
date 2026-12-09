@@ -179,7 +179,8 @@ the defaults venue-sized; `v1.2.1` restores the full MT5 take-profit ladder and
 tightens the forex cost buffer; `v1.2.2` prices broker closes from the
 terminal's deal history and repairs the cancel/fill race; `v1.2.3` announces
 every take-profit rung, stops trailing a flat position, and takes a signal after
-its first target was reached by dropping the passed rungs.
+its first target was reached by dropping the passed rungs; `v1.3.0` refuses a
+fully passed ladder by default and offers the "enter with no target" switch.
 `trading_enabled` and `production_ready` stay false until the manual gates have
 evidence, regardless of the code version.
 

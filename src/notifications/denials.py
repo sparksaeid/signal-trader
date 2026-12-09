@@ -74,6 +74,16 @@ def _price_moved(d: Mapping[str, Any], lang: Language) -> str | None:
             else f"The market ({market}) had already reached the first target "
             f"({_n(d.get('target'))})."
         )
+    if why == "all_targets_passed":
+        return (
+            f"قیمت بازار ({market}) از همه‌ی هدف‌های سیگنال گذشته بود؛ هدفی نمانده که "
+            "برایش وارد شویم. اگر می‌خواهی چنین معامله‌ای فقط با حد ضرر باز شود، "
+            "گزینه‌ی «ورود بدون هدف» را روشن کن."
+            if fa
+            else f"The market ({market}) is already past every target this signal offered; "
+            'there is nothing left to aim at. Turn on "enter with no target" to take '
+            "such trades stop-only."
+        )
     if why == "drift":
         return (
             f"کانال ورود «مارکت» را روی {_n(d.get('written'))} داده بود و بازار الان "

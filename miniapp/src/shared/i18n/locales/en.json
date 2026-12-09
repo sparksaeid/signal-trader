@@ -566,6 +566,10 @@
         "value": "{{n}}"
       },
       "decrease": "Decrease",
+      "enterWithoutTarget": {
+        "label": "Enter with no target",
+        "hint": "When on, a signal whose price has passed every target opens with only a stop. Off refuses it."
+      },
       "entryMode": {
         "hint": "What to do when a signal gives several entry prices, or a range.",
         "label": "Entry mode"
@@ -617,6 +621,8 @@
         "usdBroker": "{{n}} USD"
       },
       "saved": "Gates saved",
+      "switchOff": "Off",
+      "switchOn": "On",
       "sideFilter": {
         "hint": "Signals against this direction are refused.",
         "label": "Allowed direction"

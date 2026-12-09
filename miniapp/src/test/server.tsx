@@ -594,6 +594,7 @@ export const PROFILES: RiskProfile[] = [
     tp_shares: ['50', '30', '20'],
     use_signal_sl: true,
     use_signal_tp: true,
+    enter_without_target: false,
     default_sl_pct: '2',
     default_tp_pcts: ['1', '2', '3'],
     max_sl_distance_pct: '10',

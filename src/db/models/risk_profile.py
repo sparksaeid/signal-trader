@@ -177,6 +177,12 @@ class RiskProfile(Base, IdMixin, OwnerScopedMixin, TimestampMixin):
     use_signal_tp: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=true()
     )
+    #: Whether a signal whose every target is already behind the entry may open
+    #: with no take-profit. Off by default: such a signal is refused rather than
+    #: turned into a stop-only trade (owner request, 2026-12-09).
+    enter_without_target: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
     #: Fallback stop distance when the signal carries none.
     default_sl_pct: Mapped[Decimal] = mapped_column(
         Pct, nullable=False, default=Decimal("2"), server_default=text("2")

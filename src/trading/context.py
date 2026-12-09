@@ -91,6 +91,7 @@ def risk_settings_from(profile: RiskProfile, *, size_multiplier: Decimal = ONE) 
         entry_allocation=tuple(profile.entry_allocation),
         tp_count=profile.tp_count,
         tp_shares=tuple(profile.tp_shares),
+        enter_without_target=profile.enter_without_target,
         leverage_mode=profile.leverage_mode,
         leverage=profile.leverage,
         max_leverage=profile.max_leverage,

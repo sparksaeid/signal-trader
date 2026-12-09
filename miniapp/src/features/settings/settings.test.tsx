@@ -408,6 +408,25 @@ describe('saving the gates', () => {
     expect(JSON.parse(String(patch.init.body))).toEqual({ max_open_positions: 6 })
   })
 
+  it('sends the no-target entry switch as a boolean', async () => {
+    const calls = captureFetch()
+    const user = await open(/دروازه‌ها/)
+    const sheet = panel()
+
+    fireEvent.click(within(sheet).getByRole('button', { name: /پیشرفته/ }))
+    const row = gate(sheet, 'enterWithoutTarget')
+    await user.click(within(row).getByRole('radio', { name: /^روشن$/ }))
+    await user.click(within(sheet).getByRole('button', { name: /ذخیره/ }))
+
+    const patch = await waitFor(() => {
+      const found = calls.find((call) => call.init.method === 'PATCH')
+      expect(found, 'Save must reach the server').toBeDefined()
+      return found!
+    })
+
+    expect(JSON.parse(String(patch.init.body))).toEqual({ enter_without_target: true })
+  })
+
   it('does not claim success when the server refuses', async () => {
     captureFetch(422)
     const user = await open(/دروازه‌ها/)

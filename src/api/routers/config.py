@@ -632,6 +632,7 @@ def _profile_out(row: Any) -> RiskProfileOut:
         tp_shares=tuple(row.tp_shares or ()),
         use_signal_sl=bool(row.use_signal_sl),
         use_signal_tp=bool(row.use_signal_tp),
+        enter_without_target=bool(row.enter_without_target),
         default_sl_pct=row.default_sl_pct,
         default_tp_pcts=tuple(row.default_tp_pcts or ()),
         max_sl_distance_pct=row.max_sl_distance_pct,

@@ -416,6 +416,8 @@ export interface RiskProfile {
   tp_shares: string[]
   use_signal_sl: boolean
   use_signal_tp: boolean
+  /** Open a signal stop-only when every target is already behind the price. */
+  enter_without_target: boolean
   default_sl_pct: string
   default_tp_pcts: string[]
   max_sl_distance_pct: string
@@ -468,6 +470,7 @@ export type RiskProfilePatch = Partial<
     | 'on_insufficient_margin'
     | 'on_unprotected'
     | 'side_filter'
+    | 'enter_without_target'
     | 'daily_sl_limit'
     | 'daily_loss_usd_limit'
     | 'max_open_positions'
@@ -505,7 +508,7 @@ export interface RiskTemplate {
   en_note: string
   /** Which account family the numbers are for; the sheet shows one set. */
   venue: 'crypto_perp' | 'mt5'
-  gates: Record<string, string | number>
+  gates: Record<string, string | number | boolean>
 }
 
 /**

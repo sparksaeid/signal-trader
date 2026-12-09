@@ -43,6 +43,16 @@ def test_a_market_that_ran_away_says_by_how_much() -> None:
     assert "68,000" in text and "70,000" in text and "2.94%" in text
 
 
+def test_every_target_passed_names_the_price_and_the_option() -> None:
+    text = explain(
+        DenyCode.PRICE_MOVED,
+        {"why": "all_targets_passed", "market": "3765.5", "targets": 3},
+        Language.FA,
+    )
+    assert "3,765.5" in text
+    assert "ورود بدون هدف" in text
+
+
 def test_a_code_without_numbers_falls_back_to_its_label() -> None:
     assert explain(DenyCode.KILL_SWITCH, {}, Language.FA) == label(DenyCode.KILL_SWITCH)
 

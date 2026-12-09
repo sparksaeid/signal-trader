@@ -22,7 +22,7 @@
 
 import type { RiskProfile, RiskProfilePatch } from '@/shared/api/types'
 
-export type GateValue = number | string
+export type GateValue = number | string | boolean
 export type GateVenue = 'crypto' | 'mt5'
 
 export interface GateSpec {
@@ -30,7 +30,7 @@ export interface GateSpec {
   key: string
   /** The profile field it writes. */
   field: keyof RiskProfilePatch
-  kind: 'number' | 'choice' | 'duration'
+  kind: 'number' | 'choice' | 'duration' | 'switch'
   /** For a choice: the `/meta/enums` table that words its options. */
   table?: string
   /** For a duration: the minutes offered, as chips. */
@@ -275,6 +275,15 @@ export const GATES: readonly GateSpec[] = [
     table: 'on_insufficient_margin',
     group: 'advanced',
   },
+  // A signal whose every target is already behind the price: off refuses it,
+  // on opens stop-only. The profile field is the owner's choice, and the
+  // default is safe.
+  {
+    key: 'enterWithoutTarget',
+    field: 'enter_without_target',
+    kind: 'switch',
+    group: 'advanced',
+  },
   { key: 'unprotected', field: 'on_unprotected', kind: 'choice', table: 'on_unprotected' },
   { key: 'sideFilter', field: 'side_filter', kind: 'choice', table: 'side_filter' },
 ] as const
@@ -282,6 +291,7 @@ export const GATES: readonly GateSpec[] = [
 /** What a gate currently reads on the profile. */
 export function valueOf(spec: GateSpec, profile: RiskProfile): GateValue {
   const raw = profile[spec.field as keyof RiskProfile]
+  if (spec.kind === 'switch') return raw === true
   if (spec.kind === 'choice') return typeof raw === 'string' ? raw : ''
   if (raw === null || raw === undefined) return 0
   const parsed = Number(raw)
@@ -340,6 +350,10 @@ export function patchFor(
     if (next === undefined) continue
     if (next === valueOf(spec, profile)) continue
 
+    if (spec.kind === 'switch') {
+      patch[spec.field] = next === true
+      continue
+    }
     if (spec.kind === 'choice') {
       patch[spec.field] = next
       continue
@@ -371,13 +385,17 @@ export function patchFor(
  * fails if that ever happens, so the dropping is a safety net, not the plan.
  */
 export function editsFromTemplate(
-  gates: Record<string, string | number>,
+  gates: Record<string, string | number | boolean>,
 ): Record<string, GateValue> {
   const edits: Record<string, GateValue> = {}
   for (const spec of GATES) {
     const raw = gates[spec.field as string]
     if (raw === undefined || raw === null) continue
 
+    if (spec.kind === 'switch') {
+      edits[spec.key] = raw === true || raw === 'true' || raw === 1
+      continue
+    }
     if (spec.kind === 'choice') {
       edits[spec.key] = String(raw)
       continue
