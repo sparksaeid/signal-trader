@@ -570,6 +570,26 @@
         "label": "Enter with no target",
         "hint": "When on, a signal whose price has passed every target opens with only a stop. Off refuses it."
       },
+      "defaultSlPct": {
+        "label": "Default stop",
+        "hint": "When the signal carries no stop, this percentage of the entry is used.",
+        "value": "{{n}}%"
+      },
+      "defaultTpPct": {
+        "label": "Default target",
+        "hint": "When the signal carries no target, this percentage of the entry is used.",
+        "value": "{{n}}%"
+      },
+      "defaultSlPips": {
+        "label": "Default stop",
+        "hint": "When the signal carries no stop, this many pips are used. The broker sets the pip size for each symbol.",
+        "value": "{{n}} pips"
+      },
+      "defaultTpPips": {
+        "label": "Default target",
+        "hint": "When the signal carries no target, this many pips are used. The broker sets the pip size for each symbol.",
+        "value": "{{n}} pips"
+      },
       "entryMode": {
         "hint": "What to do when a signal gives several entry prices, or a range.",
         "label": "Entry mode"

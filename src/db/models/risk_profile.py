@@ -28,6 +28,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Integer,
+    Numeric,
     SmallInteger,
     String,
     UniqueConstraint,
@@ -187,12 +188,27 @@ class RiskProfile(Base, IdMixin, OwnerScopedMixin, TimestampMixin):
     default_sl_pct: Mapped[Decimal] = mapped_column(
         Pct, nullable=False, default=Decimal("2"), server_default=text("2")
     )
-    #: Fallback target distances, strictly increasing.
+    #: Fallback target distances, strictly increasing. Kept for the historical
+    #: ladder shape; the single default_tp_pct is what a signal with no target
+    #: uses now.
     default_tp_pcts: Mapped[list[Decimal]] = mapped_column(
         ARRAY(Pct),
         nullable=False,
         default=lambda: [Decimal("1"), Decimal("2"), Decimal("3")],
         server_default=text("ARRAY[1,2,3]::numeric[]"),
+    )
+    #: Fallback target distance on a crypto venue, as a percentage of the entry.
+    default_tp_pct: Mapped[Decimal] = mapped_column(
+        Pct, nullable=False, default=Decimal("3"), server_default=text("3")
+    )
+    #: Fallback stop/target distances on a broker, in the symbol's own pip size
+    #: (``SymbolSpec.pip_size``; 0.0001 on a five-digit EURUSD, 0.01 on gold).
+    #: A signal that carries neither gets this instead of a percentage.
+    default_sl_pips: Mapped[Decimal] = mapped_column(
+        Numeric(10, 6), nullable=False, default=Decimal("20"), server_default=text("20")
+    )
+    default_tp_pips: Mapped[Decimal] = mapped_column(
+        Numeric(10, 6), nullable=False, default=Decimal("40"), server_default=text("40")
     )
     #: A stop further away than this is treated as a parse error, not a wide stop.
     max_sl_distance_pct: Mapped[Decimal] = mapped_column(

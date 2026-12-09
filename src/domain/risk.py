@@ -109,6 +109,8 @@ class RiskSettings:
     max_risk_pct: Decimal = Decimal(3)
     max_sl_distance_pct: Decimal = Decimal(10)
     #: Used when the signal carries no stop and the profile allows a fallback.
+    #: Crypto venues use the percent; a broker uses ``default_sl_pips`` and the
+    #: symbol's own pip size.
     default_sl_pct: Decimal = Decimal(2)
     use_signal_sl: bool = True
 
@@ -121,6 +123,12 @@ class RiskSettings:
     #: CHECKs that these sum to 100; the ladder renormalises anyway, because the
     #: signal may carry a different number of targets than the profile expects.
     tp_shares: tuple[Decimal, ...] = (Decimal(50), Decimal(30), Decimal(20))
+    use_signal_tp: bool = True
+    #: Fallback target distance when the signal carries none. Crypto uses the
+    #: percentage; a broker uses the pip distance and its symbol's pip size.
+    default_tp_pct: Decimal = Decimal(3)
+    default_sl_pips: Decimal = Decimal(20)
+    default_tp_pips: Decimal = Decimal(40)
     #: When the price has already passed every target, refuse the signal rather
     #: than open it stop-only. Off by default; the profile can opt in.
     enter_without_target: bool = False
@@ -224,13 +232,71 @@ def resolve_stop(
     """
     raw = signal.stop_loss if (settings.use_signal_sl and signal.stop_loss) else None
     if raw is None:
-        distance = percent_of(reference_price, settings.default_sl_pct)
+        distance = default_stop_distance(settings, reference_price, market)
         raw = reference_price - distance if signal.side is Side.LONG else reference_price + distance
 
     stop = round_price(market, raw, PriceKind.STOP, signal.side)
     if stop <= ZERO:
         raise TradeDeniedError(DenyCode.INVALID_STOP, stop=str(stop))
     return stop
+
+
+def _broker_pip(market: Market) -> Decimal | None:
+    """The symbol's pip, or None on a crypto venue.
+
+    A crypto venue has no stable pip; a broker does, and ``SymbolSpec.pip_size``
+    is the terminal's own answer -- 0.0001 on a five-digit EURUSD, 0.01 on gold.
+    ``Market`` is a protocol, so the fields are read defensively.
+    """
+    if getattr(market, "instrument_kind", InstrumentKind.CRYPTO_PERP) is InstrumentKind.CRYPTO_PERP:
+        return None
+    return getattr(market, "pip_size", None) or market.tick_size
+
+
+def default_stop_distance(
+    settings: RiskSettings, reference_price: Decimal, market: Market
+) -> Decimal:
+    """The fallback stop, in the unit the venue actually speaks."""
+    pip = _broker_pip(market)
+    if pip is not None and settings.default_sl_pips > ZERO:
+        return settings.default_sl_pips * pip
+    return percent_of(reference_price, settings.default_sl_pct)
+
+
+def default_stop_label(settings: RiskSettings, market: Market) -> str:
+    """How the fallback stop reads in a warning, in the venue's unit."""
+    if _broker_pip(market) is not None and settings.default_sl_pips > ZERO:
+        return f"{settings.default_sl_pips.normalize():f} pips"
+    return f"{settings.default_sl_pct.normalize():f}%"
+
+
+def default_target_price(
+    settings: RiskSettings, side: Side, entry: Decimal, market: Market
+) -> Decimal | None:
+    """The fallback take-profit, or ``None`` when the profile has no default.
+
+    One rung, on the profitable side of the entry, in the same venue-aware unit
+    as the stop. The caller decides whether it is placed and how it is split;
+    this only answers "where".
+    """
+    pip = _broker_pip(market)
+    if pip is not None and settings.default_tp_pips > ZERO:
+        distance = settings.default_tp_pips * pip
+    elif settings.default_tp_pct > ZERO:
+        distance = percent_of(entry, settings.default_tp_pct)
+    else:
+        return None
+    raw = entry + distance if side is Side.LONG else entry - distance
+    target = round_price(market, raw, PriceKind.TAKE_PROFIT, side)
+    if target <= ZERO or target == entry:
+        return None
+    return target
+
+
+def default_target_label(settings: RiskSettings, market: Market) -> str:
+    if _broker_pip(market) is not None and settings.default_tp_pips > ZERO:
+        return f"{settings.default_tp_pips.normalize():f} pips"
+    return f"{settings.default_tp_pct.normalize():f}%"
 
 
 def validate_stop(

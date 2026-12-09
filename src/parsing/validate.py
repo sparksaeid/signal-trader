@@ -6,12 +6,13 @@ about it.
 
 Two checks carry almost all the weight.
 
-**A signal without a stop is not tradable.** Not "tradable with a default stop",
-not "tradable at reduced size" -- not tradable. The client rejected any stop
-that depends on this process staying alive, so a signal with no stop price has
-nothing to place. Twelve messages in the corpus say ``تیپی استاپ مشخصه`` -- the
-stop is drawn on an attached chart -- and a model asked to supply one anyway
-will invent it.
+**A missing stop or target is the profile's default, not an invention.** The
+parser cannot know which profile will route the signal, so it hands a complete
+message on; the planner uses the owner's explicit default -- a percentage on a
+crypto venue, pips on a broker -- and says so in the registration warning. The
+old rule refused the whole message, which meant a channel that draws its stop
+on an attached chart could never trade. The default is the owner's number, not
+a model's guess.
 
 **Geometry failure is fatal, not corrected.** For a long, ``stop < entry <
 targets``; for a short, the reverse. Five messages in the corpus contradict
@@ -248,8 +249,10 @@ def validate(proposed: Extraction) -> Extraction:
     side = proposed.side
     assert side is not None  # narrowed above
 
-    if proposed.stop_loss is None:
-        return proposed.with_rejection(RejectCode.NO_STOP, "no stop price; not tradable")
+    # A missing stop is not a refusal: the profile's default (percent on a
+    # crypto venue, pips on a broker) supplies it at planning time. The parser
+    # cannot know the profile, so it hands the signal on complete and the
+    # planner decides.
 
     if not proposed.entries and proposed.order_type is None and proposed.take_profits:
         proposed = replace_extraction(proposed, order_type=EntryOrderType.MARKET).with_note(
@@ -271,15 +274,17 @@ def validate(proposed: Extraction) -> Extraction:
     proposed = _prune_targets(proposed, reference)
 
     stop = proposed.stop_loss
-    assert stop is not None  # checked above
-    geometry = check_geometry(side, () if market else proposed.entries, proposed.take_profits, stop)
-    if geometry is not None:
-        return proposed.with_rejection(geometry.code, geometry.detail)
+    if stop is not None:
+        geometry = check_geometry(
+            side, () if market else proposed.entries, proposed.take_profits, stop
+        )
+        if geometry is not None:
+            return proposed.with_rejection(geometry.code, geometry.detail)
 
-    if not market:
-        spread = check_entry_spread(side, proposed.entries, stop)
-        if spread is not None:
-            return proposed.with_rejection(spread.code, spread.detail)
+        if not market:
+            spread = check_entry_spread(side, proposed.entries, stop)
+            if spread is not None:
+                return proposed.with_rejection(spread.code, spread.detail)
 
     return proposed
 
