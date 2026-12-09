@@ -72,6 +72,7 @@ from src.exchanges.ccxt_base import swap_specs, to_decimal
 from src.exchanges.errors import (
     InsufficientFundsError,
     InvalidOrderError,
+    NotSupportedError,
     OrderNotFoundError,
     SymbolNotSupportedError,
     TransientExchangeError,
@@ -612,6 +613,20 @@ class PaperExchangeAdapter:
                 exchange_order_id=request.previous_exchange_order_id,
             )
         return ack
+
+    async def amend_protection(
+        self,
+        symbol: str,
+        side: Side,
+        *,
+        stop_loss: Decimal | None,
+        take_profit: Decimal | None,
+    ) -> None:
+        # The paper venue holds protection as orders, like a crypto exchange;
+        # only a venue with one attached TP uses this path.
+        raise NotSupportedError(
+            "the paper venue holds its protection as separate orders", venue=self.code
+        )
 
     async def close_position(
         self,

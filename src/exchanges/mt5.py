@@ -359,22 +359,25 @@ class Mt5Adapter:
         return BracketAck()
 
     async def amend_stop(self, request: AmendStopRequest) -> OrderAck:
-        ticket = request.previous_exchange_order_id or await self._ticket_for(
-            request.replacement.symbol, request.replacement.side
+        # The stop is a property of the position, and ``TRADE_ACTION_SLTP``
+        # takes the stop and the take-profit in one request. Sending an empty
+        # TP here would take the attached target off the position, so the
+        # current target travels with the new stop.
+        positions = await self.fetch_positions([request.replacement.symbol], fresh=True)
+        wanted = Side.LONG if request.replacement.side is OrderSide.BUY else Side.SHORT
+        current = next(
+            (position for position in positions if position.side is wanted),
+            None,
         )
+        ticket = request.previous_exchange_order_id or (current.ticket if current else None)
         if ticket is None:
             raise PositionGoneError("no MT5 position matches this stop")
-        status, result = await self._command(
-            "modify",
-            {
-                "ticket": int(ticket),
-                "sl": str(request.replacement.trigger_price),
-                "tp": None,
-                "client_order_id": request.replacement.client_order_id,
-            },
+        await self.amend_protection(
+            request.replacement.symbol,
+            wanted,
+            stop_loss=request.replacement.trigger_price,
+            take_profit=current.take_profit if current is not None else None,
         )
-        if status != "ok":
-            raise InvalidOrderError(f"MT5 refused the stop change: {result.get('message')}")
         return OrderAck(
             client_order_id=request.replacement.client_order_id,
             exchange_order_id=str(ticket),
@@ -383,8 +386,38 @@ class Mt5Adapter:
             purpose=OrderPurpose.SL,
             stop_attached=True,
             submitted_at=utcnow(),
-            raw=result,
         )
+
+    async def amend_protection(
+        self,
+        symbol: str,
+        side: Side,
+        *,
+        stop_loss: Decimal | None,
+        take_profit: Decimal | None,
+    ) -> None:
+        """Move the position's stop and its one take-profit together.
+
+        ``sl`` and ``tp`` are one ``TRADE_ACTION_SLTP`` request; MT5 treats a
+        zero as "clear". The target manager's trailing used to update only the
+        trade row because the bracket skipped one-TP venues entirely, so the
+        venue stop stayed where the entry put it (trade 62, 2026-12-09).
+        """
+        ticket = await self._ticket_for(symbol, side)
+        if ticket is None:
+            ticket = await self._ticket_for(symbol, side, fresh=True)
+        if ticket is None:
+            raise PositionGoneError(f"no MT5 position in {symbol} to protect")
+        status, result = await self._command(
+            "modify",
+            {
+                "ticket": int(ticket),
+                "sl": str(stop_loss) if stop_loss is not None else "0",
+                "tp": str(take_profit) if take_profit is not None else "0",
+            },
+        )
+        if status != "ok":
+            raise InvalidOrderError(f"MT5 refused the protection change: {result.get('message')}")
 
     async def close_position(
         self,

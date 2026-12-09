@@ -19,6 +19,11 @@ All notable changes are recorded here. The format follows
   previous rung. Trade 57 moved its stop to TP2 after TP3 had already closed the
   position, and sent a trailing message about a trade that no longer existed.
   The trailing engine now refuses to touch a flat or closed trade.
+- A trailing or manual stop move on MT5 now reaches the broker. The bracket
+  skipped one-TP venues entirely, so the trade row moved and the position's
+  stop did not: trade 62's row said `1.08661` while the broker still held
+  `1.08770`. The stop and the attached take-profit are amended in one request,
+  so moving the stop cannot clear the target.
 - A signal whose first target is already behind the market is no longer
   refused. The planner drops the rungs the entry has passed and keeps the ones
   still ahead, so a signal that reached TP1 can still be taken for TP2/TP3. If

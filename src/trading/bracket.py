@@ -81,7 +81,7 @@ from src.domain.enums import (
 )
 from src.domain.money import ZERO
 from src.exchanges.errors import AmbiguousResultError, ExchangeError, PositionGoneError
-from src.exchanges.models import OrderSnapshot, SymbolSpec
+from src.exchanges.models import OrderSnapshot, PositionSnapshot, SymbolSpec
 from src.exchanges.port import (
     BracketRequest,
     ExchangeAdapter,
@@ -236,16 +236,100 @@ class BracketManager:
         if not adapter.capabilities.multi_target_positions:
             # The entry carried the stop and the last take-profit the broker can
             # hold. Earlier rungs are taken at market by TargetManager; there is
-            # no separate ladder to place here.
+            # no separate ladder to place here -- but the stop and the attached
+            # target still move when trailing or the owner says so.
             async with self._locks.hold(trade_key(account_id, symbol)):
-                return SyncReport(
-                    trade_id=trade_id,
-                    protected=True,
-                    notes=["the entry carries the stop and the last take-profit"],
-                )
+                return await self._sync_one_tp(trade_id, adapter)
 
         async with self._locks.hold(trade_key(account_id, symbol)):
             return await self._sync_locked(trade_id, adapter)
+
+    async def _sync_one_tp(self, trade_id: int, adapter: ExchangeAdapter) -> SyncReport:
+        """Keep the stop and the one attached target equal to the trade's rows.
+
+        A venue with one TP per position (MT5) carries its protection as
+        properties of the position, not as orders. The bracket used to return
+        here with "protected" and never touch them, so a trailing rule or the
+        owner's stop move changed the trade row and not the venue (trade 62,
+        2026-12-09: the row said 1.08661, the position still 1.08770).
+        """
+        report = SyncReport(trade_id=trade_id)
+        async with self._uow.read_only() as uow:
+            trade = await uow.trades.get(trade_id)
+            if trade is None:
+                return SyncReport(trade_id=trade_id, notes=["no such trade"])
+            if trade.remaining_qty <= ZERO:
+                report.protected = True
+                report.notes.append("nothing to protect: the position is flat")
+                return report
+            if trade.sl_price is None:
+                report.notes.append("the trade has no stop")
+                return report
+            symbol, side, stop = trade.symbol, trade.side, trade.sl_price
+            ticket = trade.exchange_position_id
+            outstanding = [
+                leg
+                for leg in await uow.trades.legs(trade_id)
+                if leg.kind is LegKind.TP
+                and leg.status not in (LegStatus.FILLED, LegStatus.CANCELLED, LegStatus.SUPERSEDED)
+                and leg.target_price is not None
+            ]
+            last_tp = max(outstanding, key=lambda leg: leg.leg_index, default=None)
+            desired_tp = last_tp.target_price if last_tp is not None else None
+
+        position = await self._one_tp_position(adapter, symbol, side, ticket)
+        if position is None:
+            report.notes.append("the venue holds no such position")
+            return report
+        if position.stop_loss == stop and position.take_profit == desired_tp:
+            report.protected = True
+            report.already_correct.append(f"sl1@{stop.normalize():f}")
+            return report
+
+        try:
+            await adapter.amend_protection(symbol, side, stop_loss=stop, take_profit=desired_tp)
+        except PositionGoneError as exc:
+            report.position_gone.append("sl1")
+            report.notes.append(str(exc))
+            return report
+        except ExchangeError as exc:
+            report.failed.append(f"sl1: {exc}")
+            log.warning("bracket.one_tp_amend_failed", trade_id=trade_id, error=str(exc))
+            return report
+
+        report.protected = True
+        report.replaced.append(f"sl1@{stop.normalize():f}")
+        log.info(
+            "bracket.one_tp_amended",
+            trade_id=trade_id,
+            stop=str(stop),
+            take_profit=str(desired_tp),
+        )
+        return report
+
+    async def _one_tp_position(
+        self,
+        adapter: ExchangeAdapter,
+        symbol: str,
+        side: Side,
+        ticket: str | None,
+    ) -> PositionSnapshot | None:
+        def matching(positions: Sequence[PositionSnapshot]) -> PositionSnapshot | None:
+            for position in positions:
+                if position.side is not side:
+                    continue
+                if ticket is None or position.ticket is None:
+                    return position
+                if str(position.ticket) == str(ticket):
+                    return position
+            return None
+
+        found = matching(await adapter.fetch_positions([symbol]))
+        if found is None:
+            # The cached account snapshot is written by the heartbeat; a
+            # position opened seconds ago may not be in it yet.
+            found = matching(await adapter.fetch_positions([symbol], fresh=True))
+        return found
 
     async def _sync_locked(self, trade_id: int, adapter: ExchangeAdapter) -> SyncReport:
         report = SyncReport(trade_id=trade_id)

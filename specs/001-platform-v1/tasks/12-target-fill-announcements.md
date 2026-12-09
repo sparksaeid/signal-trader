@@ -11,12 +11,18 @@ Short, feature-scoped tasks for the target-manager fixes.
   rung whose fill left `remaining_qty == 0` (or a closed trade), so the last
   target no longer moves the stop to the previous rung and sends a message about
   a position that has already ended.
+- [x] T1203 **The stop reaches a one-TP venue.** The bracket used to return
+  "protected" for MT5 without touching the position. It now compares the trade's
+  stop and its last target with the venue position and amends both in one
+  request; `amend_stop` preserves the attached target instead of clearing it.
 
 ## Acceptance
 
 - A three-rung MT5 ladder sends TP1, TP2 and TP3 in order; TP1 moves the stop to
   the actual entry and TP2 moves it to TP1.
 - The last rung that closes the position sends no trailing message.
+- A trailing or manual stop on a one-TP venue changes the position's stop at the
+  venue, not only the trade row, and leaves the attached target in place.
 - A manual close still sends its ordinary close message and is not changed by
   this reaction.
 - `ruff`, `mypy`, full `pytest`, Mini App typecheck/build and the frontend suite
@@ -30,3 +36,11 @@ Trade 57 on Aron demo `300165`, 2026-12-09: TP1 (0.02) filled at 05:20:46, TP2
 audit log carries `trade.close_requested` for TP1/TP2 but no `trade.stop_trailed`
 until TP3. The integration tests for the target-manager reaction and the flat
 trailing guard pin both fixes.
+
+Trade 62 on the same demo, later that morning: TP1 (0.03) filled and
+`trailing_moved` `tp1:sl_to_entry` moved the trade row to `1.08661`, while
+`positions_get` still showed the broker holding `1.08770`. The bracket returned
+"protected" for a one-TP venue without comparing the position. The new
+one-TP sync amends both the stop and the attached target; an integration test
+uses a fake one-TP position and asserts the amend is sent once, with the last
+target, and is a no-op the second time.

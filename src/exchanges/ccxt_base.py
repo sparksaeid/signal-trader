@@ -1075,6 +1075,20 @@ class CcxtAdapter:
                 )
         return ack
 
+    async def amend_protection(
+        self,
+        symbol: str,
+        side: Side,
+        *,
+        stop_loss: Decimal | None,
+        take_profit: Decimal | None,
+    ) -> None:
+        # A crypto venue holds each stop and target as its own order; the
+        # bracket converges them through place_bracket/amend_stop.
+        raise NotSupportedError(
+            "this venue holds its protection as separate orders", venue=self.code
+        )
+
     async def close_position(
         self,
         symbol: str,
