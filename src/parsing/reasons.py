@@ -53,6 +53,8 @@ class RejectCode(StrEnum):
     NO_STOP = "no_stop"
     NO_ENTRY = "no_entry"
     BAD_LEVERAGE = "bad_leverage"
+    #: The model returned a price as a JSON number instead of a decimal string.
+    BAD_PRICE = "bad_price"
 
     # -- the message's side: read, and self-contradictory ------------------
     STOP_WRONG_SIDE = "stop_wrong_side"
@@ -111,8 +113,8 @@ LABELS: dict[RejectCode, dict[Language, str]] = {
         Language.EN: "The message did not state a direction",
     },
     RejectCode.NO_STOP: {
-        Language.FA: "پیام حد ضرر نداشت و بدون حد ضرر معامله‌ای باز نمی‌شود",
-        Language.EN: "No stop price, and nothing is opened without one",
+        Language.FA: "پیام حد ضرر نداشت",
+        Language.EN: "The message had no stop price",
     },
     RejectCode.NO_ENTRY: {
         Language.FA: "نه قیمت ورود داشت و نه ورود به قیمت بازار بود",
@@ -121,6 +123,10 @@ LABELS: dict[RejectCode, dict[Language, str]] = {
     RejectCode.BAD_LEVERAGE: {
         Language.FA: "اهرم خواسته‌شده خارج از محدوده‌ی معقول است",
         Language.EN: "The requested leverage is out of range",
+    },
+    RejectCode.BAD_PRICE: {
+        Language.FA: "قیمت در پاسخ مدل عدد اعشاری بود، نه رشته‌ی دقیق؛ سیگنال رد شد",
+        Language.EN: "A price came back as a JSON number instead of an exact decimal string",
     },
     RejectCode.STOP_WRONG_SIDE: {
         Language.FA: "حد ضرر در سمت اشتباه ورود است",

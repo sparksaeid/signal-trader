@@ -419,6 +419,9 @@ export interface RiskProfile {
   /** Open a signal stop-only when every target is already behind the price. */
   enter_without_target: boolean
   default_sl_pct: string
+  default_tp_pct: string
+  default_sl_pips: string
+  default_tp_pips: string
   default_tp_pcts: string[]
   max_sl_distance_pct: string
 
@@ -471,6 +474,10 @@ export type RiskProfilePatch = Partial<
     | 'on_unprotected'
     | 'side_filter'
     | 'enter_without_target'
+    | 'default_sl_pct'
+    | 'default_tp_pct'
+    | 'default_sl_pips'
+    | 'default_tp_pips'
     | 'daily_sl_limit'
     | 'daily_loss_usd_limit'
     | 'max_open_positions'

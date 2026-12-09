@@ -19,6 +19,7 @@ import pytest
 from src.domain.deny import DenyCode
 from src.domain.enums import (
     EntryMode,
+    InstrumentKind,
     Language,
     OnInsufficientMargin,
     RiskMode,
@@ -49,6 +50,21 @@ BTC = SymbolSpec(
     min_qty=Decimal("0.0001"),
     min_notional=Decimal("2"),
     max_leverage=125,
+)
+
+EURUSD = SymbolSpec(
+    symbol="EURUSD",
+    exchange_symbol="EURUSD",
+    base="EUR",
+    quote="USD",
+    settle="USD",
+    tick_size=Decimal("0.00001"),
+    step_size=Decimal("0.01"),
+    min_qty=Decimal("0.01"),
+    contract_size=Decimal("100000"),
+    tick_value=Decimal("1"),
+    instrument_kind=InstrumentKind.FOREX,
+    pip_size=Decimal("0.0001"),
 )
 
 
@@ -281,14 +297,49 @@ def test_a_missing_stop_falls_back_and_says_so() -> None:
     assert any("no stop in the signal" in w for w in result.plan.warnings)
 
 
-def test_a_missing_take_profit_is_a_warning_not_a_refusal() -> None:
-    """A runner to the stop is a valid trade; a silent one is not."""
+def test_a_missing_take_profit_uses_the_profile_default() -> None:
     result = plan(signal(take_profits=()))
+
+    assert result.allowed, result.denial
+    assert result.plan is not None
+    assert [leg.price for leg in result.plan.targets] == [Decimal(72_100)]  # 3% above
+    assert any("using the profile's default 3%" in w for w in result.plan.warnings)
+
+
+def test_a_missing_take_profit_with_no_default_runs_to_the_stop() -> None:
+    """A runner to the stop is a valid trade; a silent one is not."""
+    result = plan(
+        signal(take_profits=()),
+        risk=risk(default_tp_pct=ZERO, default_tp_pips=ZERO),
+    )
 
     assert result.allowed
     assert result.plan is not None
     assert result.plan.targets == ()
-    assert any("no take-profit" in w for w in result.plan.warnings)
+    assert any("no default" in w for w in result.plan.warnings)
+
+
+def test_a_broker_default_is_in_pips_not_percent() -> None:
+    sig = signal(
+        symbol="EURUSD",
+        entries=(),
+        stop_loss=None,
+        take_profits=(),
+        market_entry=True,
+    )
+    result = plan(
+        sig,
+        risk=risk(default_sl_pips=Decimal(20), default_tp_pips=Decimal(40)),
+        market=EURUSD,
+        reference_price=Decimal("1.10000"),
+        context=gate_context(sig, market=EURUSD),
+    )
+
+    assert result.plan is not None, result.denial
+    assert result.plan.stop_price == Decimal("1.09800")  # 20 pips below
+    assert [leg.price for leg in result.plan.targets] == [Decimal("1.10400")]  # 40 above
+    assert any("20 pips" in w for w in result.plan.warnings)
+    assert any("40 pips" in w for w in result.plan.warnings)
 
 
 def test_a_position_shrunk_to_fit_the_margin_says_so() -> None:
@@ -489,8 +540,12 @@ class TestAMarketEntry:
 
     def test_a_signal_with_no_take_profit_is_still_a_stop_only_trade(self) -> None:
         # The option is about rungs that were passed, not a channel that never
-        # gave a target at all.
-        result = plan(signal(take_profits=(), market_entry=True))
+        # gave a target at all. With no default target configured either, the
+        # position runs to its stop.
+        result = plan(
+            signal(take_profits=(), market_entry=True),
+            risk=risk(default_tp_pct=ZERO, default_tp_pips=ZERO),
+        )
 
         assert result.plan is not None, result.denial
         assert result.plan.targets == ()

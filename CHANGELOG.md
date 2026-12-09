@@ -6,6 +6,33 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-09
+
+### Added
+
+- A signal that carries no stop or no target gets the profile's default instead
+  of being refused or opened naked. Crypto venues use a percentage
+  (`default_sl_pct`, `default_tp_pct`); a broker uses pips
+  (`default_sl_pips`, `default_tp_pips`) and the symbol's own pip size. Both
+  pairs are in the gates sheet under Advanced, and only the routed venue's pair
+  is shown.
+- The parser no longer refuses a signal with no stop. The planner supplies the
+  owner's default and says which one in the registration warning, so a channel
+  that drew its stop on a chart can finally trade.
+- A malformed model price -- a JSON number instead of a decimal string -- is
+  refused as `bad_price` instead of being silently dropped and then re-read as
+  "no stop".
+
+### Changed
+
+- The fallback stop is measured from the entry the order will actually fill at
+  (the worst rung of a ladder), not from the mark. A long limit below the market
+  with a stop 2% under the mark used to open beyond its own stop.
+- `use_signal_tp` is now honoured: off replaces the channel's targets with the
+  profile's default target.
+- Migration `d1f2a3b4c5e6` adds `default_tp_pct`, `default_sl_pips` and
+  `default_tp_pips`; all four starter templates set them.
+
 ## [1.3.0] - 2026-12-09
 
 ### Added

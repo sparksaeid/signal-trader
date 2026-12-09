@@ -63,13 +63,18 @@ class Extraction:
 
     @property
     def complete(self) -> bool:
-        """Everything execution needs, with nothing left to infer."""
+        """Everything execution needs, with nothing left to infer.
+
+        A missing stop or target is no longer incomplete: the profile's default
+        fills it at planning time (percent on a crypto venue, pips on a broker).
+        The parser cannot know which profile will route the signal, so it leaves
+        that decision to the planner.
+        """
         return (
             self.rejection is None
             and self.signal_type is SignalType.OPEN
             and self.symbol_raw is not None
             and self.side is not None
-            and self.stop_loss is not None
             and bool(self.entries or self.order_type is EntryOrderType.MARKET)
         )
 

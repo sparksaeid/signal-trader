@@ -311,7 +311,7 @@ def _from_payload(payload: dict[str, object], *, raw: str, language: Language) -
     if leverage is not None and leverage != model_leverage:
         note_list.append(f"leverage {leverage}x read from the message label")
 
-    return Extraction(
+    extraction = Extraction(
         signal_type=SignalType.OPEN,
         symbol_raw=symbol,
         notes=tuple(note_list),
@@ -336,6 +336,26 @@ def _from_payload(payload: dict[str, object], *, raw: str, language: Language) -
         language=language,
         parser=ParserKind.LLM,
         parser_version=PROMPT_VERSION,
+    )
+    if _has_json_number_price(payload):
+        # A missing price is the profile's default now, but a price that arrived
+        # as a JSON number is a schema failure, not an absence: ``float(0.1)``
+        # is already the wrong decimal before parsing starts.
+        return extraction.with_rejection(
+            RejectCode.BAD_PRICE,
+            "a price was a JSON number, not a decimal string",
+        )
+    return extraction
+
+
+def _has_json_number_price(payload: dict[str, object]) -> bool:
+    def is_number(value: object) -> bool:
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+    if is_number(payload.get("stop_loss")):
+        return True
+    return any(
+        is_number(value) for key in ("entries", "take_profits") for value in _list(payload.get(key))
     )
 
 

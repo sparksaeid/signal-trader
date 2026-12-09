@@ -284,6 +284,48 @@ export const GATES: readonly GateSpec[] = [
     kind: 'switch',
     group: 'advanced',
   },
+  // Fallbacks for a signal that carries no stop or target. The venue decides
+  // the unit: a crypto venue has no stable pip, a broker does.
+  {
+    key: 'defaultSlPct',
+    field: 'default_sl_pct',
+    kind: 'number',
+    min: 0.1,
+    max: 20,
+    step: 0.1,
+    money: true,
+    group: 'advanced',
+  },
+  {
+    key: 'defaultTpPct',
+    field: 'default_tp_pct',
+    kind: 'number',
+    min: 0.1,
+    max: 50,
+    step: 0.1,
+    money: true,
+    group: 'advanced',
+  },
+  {
+    key: 'defaultSlPips',
+    field: 'default_sl_pips',
+    kind: 'number',
+    min: 1,
+    max: 1000,
+    step: 1,
+    money: true,
+    group: 'advanced',
+  },
+  {
+    key: 'defaultTpPips',
+    field: 'default_tp_pips',
+    kind: 'number',
+    min: 1,
+    max: 2000,
+    step: 1,
+    money: true,
+    group: 'advanced',
+  },
   { key: 'unprotected', field: 'on_unprotected', kind: 'choice', table: 'on_unprotected' },
   { key: 'sideFilter', field: 'side_filter', kind: 'choice', table: 'side_filter' },
 ] as const
@@ -299,7 +341,16 @@ export function valueOf(spec: GateSpec, profile: RiskProfile): GateValue {
 }
 
 /** Leverage is an account setting at a broker, not a rule per trade. */
-const MT5_HIDDEN = new Set(['maxLeverage', 'leverageMode', 'leverage'])
+const MT5_HIDDEN = new Set([
+  'maxLeverage',
+  'leverageMode',
+  'leverage',
+  'defaultSlPct',
+  'defaultTpPct',
+])
+
+/** A broker's fallback distances are pips, not percentages of the price. */
+const CRYPTO_HIDDEN = new Set(['defaultSlPips', 'defaultTpPips'])
 
 /** Every gate, paired with what the profile says it is right now. */
 export function gatesFrom(
@@ -315,6 +366,7 @@ export function gatesFrom(
   const entryMode = String(edited.entryMode ?? profile.entry_mode)
   return GATES.filter((spec) => {
     if (venue === 'mt5' && MT5_HIDDEN.has(spec.key)) return false
+    if (venue !== 'mt5' && CRYPTO_HIDDEN.has(spec.key)) return false
     // In percent mode the ceiling follows the risk per trade; the row is a
     // second name for the same decision. It matters in the modes that size by
     // notional, so it appears there -- in Advanced, not on the main sheet.

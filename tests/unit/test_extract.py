@@ -94,13 +94,17 @@ class TestStageOneGatesStageTwo:
 
 
 class TestModelAnswerIsValidated:
-    async def test_a_signal_with_no_stop_is_refused(self) -> None:
-        """Not "tradable with a default stop". Not tradable."""
+    async def test_a_signal_with_no_stop_is_complete_for_the_profile_default(self) -> None:
+        """The parser cannot know the profile, so the planner supplies the stop.
+
+        The old rule refused the whole signal; the owner asked for a venue-aware
+        default instead (percentage on crypto, pips on a broker).
+        """
         provider = FakeProvider({**GOOD_PAYLOAD, "stop_loss": None})
         found = await read_message(SIGNAL, provider=provider)
-        assert not found.complete
-        assert found.rejection is not None
-        assert found.rejection.code == "no_stop"
+        assert found.complete, found.rejection
+        assert found.rejection is None
+        assert found.stop_loss is None
 
     async def test_geometry_failure_is_refused_not_corrected(self) -> None:
         """A short whose stop sits below its entry cannot be repaired."""
@@ -588,7 +592,7 @@ class TestWhatTheClientsChannelsWrite:
         )
         found = await read_message("UB\n\n🟢long\n\n10X", provider=provider)
         assert not found.complete
-        assert found.rejection is not None and found.rejection.code == "no_stop"
+        assert found.rejection is not None and found.rejection.code == "no_entry"
 
     async def test_one_target_with_a_lost_dot_is_dropped_not_the_signal(self) -> None:
         # "$CLANKER short at 13.25 | Target 2 : 1193" -- 11.93.

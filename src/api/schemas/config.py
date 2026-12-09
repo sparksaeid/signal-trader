@@ -292,6 +292,12 @@ class RiskProfileUpdate(ApiRequest):
     #: Off means a signal whose every target is behind the price is refused;
     #: on means it opens stop-only. Part of the profile so the owner can choose.
     enter_without_target: bool | None = None
+    #: Fallback distances when the signal carries none. Crypto uses the
+    #: percentage; a broker uses pips and the symbol's own pip size.
+    default_sl_pct: Annotated[Amount, Field(gt=0, le=100)] | None = None
+    default_tp_pct: Annotated[Amount, Field(gt=0, le=100)] | None = None
+    default_sl_pips: Annotated[Amount, Field(gt=0, le=10_000)] | None = None
+    default_tp_pips: Annotated[Amount, Field(gt=0, le=100_000)] | None = None
     entry_mode: EntryMode | None = None
     #: Bounded by the ``max_entries_range`` CHECK, not by a number chosen here.
     #:
@@ -402,6 +408,9 @@ class RiskProfileOut(ApiResponse):
     use_signal_tp: bool = True
     enter_without_target: bool = False
     default_sl_pct: Amount
+    default_tp_pct: Amount
+    default_sl_pips: Amount
+    default_tp_pips: Amount
     default_tp_pcts: tuple[Amount, ...] = ()
     max_sl_distance_pct: Amount
 

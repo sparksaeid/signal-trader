@@ -44,6 +44,9 @@ from src.domain.risk import (
     RiskSettings,
     Sizing,
     check_margin,
+    default_stop_label,
+    default_target_label,
+    default_target_price,
     resolve_leverage,
     resolve_stop,
     shrink_to_margin,
@@ -229,9 +232,21 @@ def _build(
     if not entry_prices:
         raise TradeDeniedError(DenyCode.NO_ENTRIES)
 
-    stop = resolve_stop(risk, signal, reference_price, market)
+    # A fallback stop is measured from the entry the order will fill at, not
+    # from the mark: a long limit below the market with a stop 2% under the
+    # mark would open beyond its own stop. The worst entry bounds every rung
+    # of a ladder.
+    stop_reference = min(entry_prices) if signal.side is Side.LONG else max(entry_prices)
+    stop = resolve_stop(risk, signal, stop_reference, market)
     if signal.stop_loss is None:
-        warnings.append(f"no stop in the signal; using the profile's {risk.default_sl_pct}%")
+        warnings.append(
+            f"no stop in the signal; using the profile's {default_stop_label(risk, market)}"
+        )
+    elif not risk.use_signal_sl:
+        warnings.append(
+            "the profile ignores the signal's stop; "
+            f"using the default {default_stop_label(risk, market)}"
+        )
 
     sizing = size_position(
         settings=risk,
@@ -353,8 +368,31 @@ def _build_targets(
     the position aims at; when none is left, the stop is the only exit and the
     warning says so.
     """
-    ordered = order_targets(signal.take_profits, signal.side) if signal.take_profits else ()
     entry = sizing.weighted_entry
+    signal_targets = signal.take_profits if risk.use_signal_tp else ()
+    if signal_targets:
+        ordered = order_targets(signal_targets, signal.side)
+    else:
+        fallback = default_target_price(risk, signal.side, entry, market)
+        if fallback is None:
+            warnings.append(
+                (
+                    "the profile ignores the signal's targets and has no default; "
+                    if signal.take_profits
+                    else "the signal carries no take-profit and the profile has no default; "
+                )
+                + "the position runs to its stop"
+            )
+            return ()
+        ordered = (fallback,)
+        warnings.append(
+            (
+                "the profile ignores the signal's targets; "
+                if signal.take_profits
+                else "no target in the signal; "
+            )
+            + f"using the profile's default {default_target_label(risk, market)}"
+        )
     ahead = tuple(
         price for price in ordered if (price > entry if signal.side is Side.LONG else price < entry)
     )

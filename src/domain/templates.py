@@ -112,6 +112,12 @@ CONSERVATIVE = RiskTemplate(
         "side_filter": SideFilter.BOTH,
         # A signal with nothing left to aim at is not a trade here.
         "enter_without_target": False,
+        # Fallbacks for a signal with no stop/target. The venue decides which
+        # pair is used: percent on a crypto venue, pips on a broker.
+        "default_sl_pct": Decimal("2"),
+        "default_tp_pct": Decimal("3"),
+        "default_sl_pips": Decimal("20"),
+        "default_tp_pips": Decimal("40"),
     },
 )
 
@@ -147,6 +153,12 @@ AGGRESSIVE = RiskTemplate(
         "on_unprotected": OnUnprotected.CLOSE,
         "side_filter": SideFilter.BOTH,
         "enter_without_target": False,
+        # Fallbacks for a signal with no stop/target. The venue decides which
+        # pair is used: percent on a crypto venue, pips on a broker.
+        "default_sl_pct": Decimal("2"),
+        "default_tp_pct": Decimal("3"),
+        "default_sl_pips": Decimal("20"),
+        "default_tp_pips": Decimal("40"),
     },
 )
 
@@ -179,6 +191,12 @@ FOREX_CONSERVATIVE = RiskTemplate(
         "on_unprotected": OnUnprotected.CLOSE,
         "side_filter": SideFilter.BOTH,
         "enter_without_target": False,
+        # Fallbacks for a signal with no stop/target. The venue decides which
+        # pair is used: percent on a crypto venue, pips on a broker.
+        "default_sl_pct": Decimal("2"),
+        "default_tp_pct": Decimal("3"),
+        "default_sl_pips": Decimal("20"),
+        "default_tp_pips": Decimal("40"),
     },
 )
 
@@ -209,6 +227,12 @@ FOREX_ACTIVE = RiskTemplate(
         "on_unprotected": OnUnprotected.CLOSE,
         "side_filter": SideFilter.BOTH,
         "enter_without_target": False,
+        # Fallbacks for a signal with no stop/target. The venue decides which
+        # pair is used: percent on a crypto venue, pips on a broker.
+        "default_sl_pct": Decimal("2"),
+        "default_tp_pct": Decimal("3"),
+        "default_sl_pips": Decimal("20"),
+        "default_tp_pips": Decimal("40"),
     },
 )
 
