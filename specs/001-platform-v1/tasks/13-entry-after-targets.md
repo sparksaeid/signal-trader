@@ -33,3 +33,8 @@ The barrier was observed on the `FOREX PRO SIGNAL` XAUUSD short of 2026-12-09
 TP3 3766, so every target was already behind the entry; the trade was denied
 `price_moved / past_target`. The planner tests now cover a partially passed
 ladder (keeps the rest) and a fully passed one (runs to the stop).
+
+Live: trade 62 on Aron demo 300165 (2026-12-09) was a EURUSD short whose original
+TP1 was above the entry; it opened with the passed rung dropped, `targets: 2`
+and the warning "1 target(s) already reached at the entry; dropped", instead of
+being denied.

@@ -38,9 +38,14 @@ until TP3. The integration tests for the target-manager reaction and the flat
 trailing guard pin both fixes.
 
 Trade 62 on the same demo, later that morning: TP1 (0.03) filled and
-`trailing_moved` `tp1:sl_to_entry` moved the trade row to `1.08661`, while
-`positions_get` still showed the broker holding `1.08770`. The bracket returned
-"protected" for a one-TP venue without comparing the position. The new
-one-TP sync amends both the stop and the attached target; an integration test
-uses a fake one-TP position and asserts the amend is sent once, with the last
-target, and is a no-op the second time.
+`tp_hit:62:1` + `trailing_moved tp1:sl_to_entry` were sent; TP2 (0.02) then hit
+and `tp_hit:62:2` + `closed:62` followed with `tp`, `+0.77`, `0.36` fees and
+no trailing message for the flat trade.
+
+Trade 63: `bracket.one_tp_amended` moved the venue stop from `1.08770` to
+`1.08700` and kept the attached target `1.0861`; `positions_get` confirmed both,
+and the position closed by hand at `+0.85` with `0.36` fees. The earlier trade
+62 stop had moved only the row because the bracket returned "protected" for a
+one-TP venue without comparing the position; the new one-TP sync amends both,
+and an integration test uses a fake one-TP position and asserts the amend is
+sent once and is a no-op the second time.
