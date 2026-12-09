@@ -33,6 +33,13 @@ All notable changes are recorded here. The format follows
 - Migration `d1f2a3b4c5e6` adds `default_tp_pct`, `default_sl_pips` and
   `default_tp_pips`; all four starter templates set them.
 
+### Operations
+
+- Per the owner's explicit instruction on 2026-12-09, `TRADING__LIVE_ENABLED` is
+  on, the tenant is armed, and `trading_enabled` / `production_ready` are true.
+  The connected account is the Aron demo; the restore exercise and a live-money
+  session remain open and are recorded in `verification.md`.
+
 ## [1.3.0] - 2026-12-09
 
 ### Added
