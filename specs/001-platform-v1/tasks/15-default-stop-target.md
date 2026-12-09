@@ -35,5 +35,8 @@ the profile supplies it in the venue's own unit.
 
 ## Evidence
 
-The migration and planner tests cover the percent and pip paths. Live
-acceptance follows the release.
+The migration and planner tests cover the percent and pip paths. Live on Aron
+demo 300165 (2026-12-09): a EURUSD long with no stop and no targets opened 0.05
+at 1.08785 with SL 1.08585 (20 pips), TP 1.09185 (40 pips) and both "using the
+profile's ..." warnings; the venue held the same SL/TP, and the trade closed by
+hand at -0.25 gross with 0.36 fees.

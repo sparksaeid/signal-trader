@@ -45,6 +45,10 @@
 | No-target entry (opt-in) | trade 66 on Aron demo 300165 | pass | with `enter_without_target` on, the same shape opened `0.05` long at `1.08837`, stop `1.08730`, no target legs, `targets: 0`, with "3 target(s) already reached" and "every target is already behind the entry"; closed by hand at `0.00` gross with `0.36` fees |
 | Release v1.3.0 | tag `v1.3.0` at `0920b33`, PR #31 | pass | versions 1.3.0 in `pyproject.toml`, `src/__init__.py`, `uv.lock` and `miniapp/package.json`; CI run `48322333550` backend/miniapp/docker all pass; migration `c9e1f2a3b4d5` |
 | Production deploy v1.3.0 | VPS `/home/signal/app` at `0920b33` | pass | image `sha256:763d0b2940946af5d4611ee2df9cbbde412d58e161a9fda2a9d5e7bd90258ebf`; `/api/v1/health/ready` 200; package 1.3.0; `alembic_version` at `c9e1f2a3b4d5`; profile column default `false` |
+| Default stop/target (live) | trade 67 on Aron demo 300165 | pass | a EURUSD long with no stop and no targets opened `0.05` at `1.08785` with SL `1.08585` (20 pips), TP `1.09185` (40 pips) and both "using the profile's ..." warnings; `positions_get` showed the same SL/TP; closed by hand at `-0.25` gross with `0.36` fees |
+| Release v1.4.0 | code at `fe106ff`, PR #33 | pass | versions 1.4.0; CI run `48344300717` backend/miniapp/docker all pass; migration `d1f2a3b4c5e6` |
+| Production deploy v1.4.0 | VPS `/home/signal/app` at `fe106ff` | pass | image `sha256:17e4a396fea7a90fd50a5f00c7e0d7cc67735cabf6c1eb8463e8dc3d8cecfc4e`; readiness 200; package 1.4.0; `alembic_version` at `d1f2a3b4c5e6` |
+| Live trading enabled | deployment and tenant, 2026-12-09 | owner override | `TRADING__LIVE_ENABLED=true`; `POST /system/live-trading {"armed":true}` returned `live_trading_enabled:true`; `system_state.trading_enabled=true`, `live_trading_armed=true`; readiness `trading.live_enabled=true`; `specs/state.json` flags true. The connected account is the Aron demo; the restore exercise and a live-money session are **not** executed. |
 | Live Mini App pass | SSH tunnel to the VPS, Telegram identity injected | pass | MT5 gates hide the leverage rows, fixed quantity seeds `0.01 lots`, the Advanced section has the seven caps/entry rules, channel search filters to the Forex channels, and the Signals tab names the source channels |
 | Controlled demo execution | channel 1 / account 4 / EURUSD | pass | fresh limit signal sized 0.01 lots at the account's 1:300, cost buffer 4 bps, placed ticket 47646375 with SL 1.08450; `POST /trades/36/cancel` returned 200 and trade 36 / order 19 are both `cancelled` |
 | Signal channel titles | PR #10, `main` at `b1a40a95` | pass | a disabled channel's signals keep their title instead of `?`; integration regression test disables the channel and asserts the card; CI run `47814147368` backend/miniapp/docker all pass; VPS rebuilt and readiness 200 |
@@ -123,6 +127,12 @@ The flags `trading_enabled` and `production_ready` in `specs/state.json` are
 evidence, not switches: flip them only after the item below has a date, an
 actor and an artifact. `TRADING__LIVE_ENABLED` is the runtime switch and is
 read at startup.
+
+**Owner override, 2026-12-09.** The owner explicitly instructed that both flags
+be set true after the demo acceptance. `TRADING__LIVE_ENABLED` was set true, the
+tenant was armed, and the state flags were flipped. The restore exercise and a
+live-money session remain unexecuted; this records the instruction, not evidence
+for those gates.
 
 ### Telegram login (accounts, not money)
 
@@ -204,5 +214,6 @@ read at startup.
   declares nothing to compare against. The project's migration-parity test
   ignores constraint diffs for this reason; making the metadata declare them is
   a v1.1 cleanup and changes no behaviour.
-- `trading_enabled` and `production_ready` remain false until the gates above
-  have evidence.
+- `trading_enabled` and `production_ready` were set true by explicit owner
+  instruction on 2026-12-09; the restore exercise and the first live-account
+  session remain open.
