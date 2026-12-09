@@ -48,7 +48,8 @@ from typing import Any
 from src.config.logging import get_logger
 from src.db.uow import UnitOfWorkFactory
 from src.domain.brackets import StopMove, TrailingContext, evaluate_trailing
-from src.domain.enums import AuditActor, LegKind, NotificationKind
+from src.domain.enums import AuditActor, LegKind, NotificationKind, TradeStatus
+from src.domain.money import ZERO
 from src.exchanges.models import SymbolSpec
 from src.runtime.adapters import AdapterPool
 from src.trading.bracket import BracketManager, SyncReport
@@ -186,6 +187,16 @@ class TrailingEngine:
                     trade_id=trade_id,
                     tp_index=tp_index,
                     notes=("the trade has no fill price or no stop to move",),
+                )
+            if trade.status is TradeStatus.CLOSED or trade.remaining_qty <= ZERO:
+                # The last target can be the whole position. Moving the stop to
+                # the previous rung then is a message about a position that no
+                # longer exists -- and the venue only holds one TP, so the last
+                # rung is exactly the one that arrives with nothing left.
+                return TrailResult(
+                    trade_id=trade_id,
+                    tp_index=tp_index,
+                    notes=("the position is flat; there is no stop to move",),
                 )
 
             profile = (trade.risk_profile_snapshot or {}).get("profile") or {}

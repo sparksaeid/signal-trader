@@ -64,6 +64,7 @@ from src.trading.entries import closing_order_side, opening_order_side
 from src.trading.fills import refresh
 from src.trading.orders import apply_ack, live, mark_status, new_order_row, verify_ack
 from src.trading.trailing import TrailingEngine
+from src.trading.updates import OrderUpdates, UpdateResult
 
 log = get_logger(__name__)
 
@@ -113,6 +114,7 @@ class Closer:
         brackets: BracketManager,
         *,
         trailing: TrailingEngine | None = None,
+        updates: OrderUpdates | None = None,
         lifecycle: Lifecycle | None = None,
         locks: KeyedLocks | None = None,
     ) -> None:
@@ -120,6 +122,7 @@ class Closer:
         self._adapters = adapters
         self._brackets = brackets
         self._trailing = trailing
+        self._updates = updates
         self._lifecycle = lifecycle or Lifecycle()
         # `is not None`, not `or`: KeyedLocks defines __len__, so an empty one is
         # falsy and `locks or KeyedLocks()` silently discarded the shared table
@@ -300,7 +303,7 @@ class Closer:
             trade = await uow.trades.get(trade_id)
             if trade is not None and trade.exit_reason is None and qty >= trade.filled_qty:
                 trade.exit_reason = reason
-            await refresh(uow, trade_id)
+            found = await refresh(uow, trade_id)
 
         # A close whose acknowledgement said nothing leaves the trade at
         # `closing` over a position that is already gone. Same rule, same read.
@@ -313,9 +316,37 @@ class Closer:
             symbol=symbol,
         )
 
+        reacted = False
+        if (
+            target_leg_id is not None
+            and found is not None
+            and found.filled_targets
+            and self._updates is not None
+        ):
+            # A target manager close marks its rung filled and used to stop
+            # there: no "target hit" message, and the trailing rule for that
+            # rung never ran. The venue's own target goes through this same
+            # reaction, which is why only the last rung ever announced itself.
+            await self._updates.react(
+                UpdateResult(
+                    trade_id=trade_id,
+                    # A close that flattened the trade is announced by the
+                    # deal report, with the venue's own P&L; this path only
+                    # announces the rung and lets trailing see it.
+                    status=found.status if found.status is not TradeStatus.CLOSED else None,
+                    purpose=OrderPurpose.TP,
+                    changed=True,
+                    filled_more=True,
+                    filled_targets=found.filled_targets,
+                )
+            )
+            reacted = True
+
         # Whatever is left needs its protection resized; a flat position needs
-        # its protection taken off. Both are the same convergence.
-        await self._brackets.sync(trade_id)
+        # its protection taken off. Both are the same convergence, and `react`
+        # has already run it for a target.
+        if not reacted:
+            await self._brackets.sync(trade_id)
         log.info("closer.closed", trade_id=trade_id, qty=str(qty), reason=reason.value)
         return CloseResult(
             trade_id=trade_id, requested_qty=qty, accepted=True, client_order_id=client_order_id

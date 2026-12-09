@@ -6,6 +6,20 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.2.3] - 2026-12-09
+
+### Fixed
+
+- Every take-profit rung announces itself. Earlier rungs on MT5 are closed by
+  the target manager at market, and that close marked the leg filled but never
+  sent "target hit" or ran the rung's trailing rule. A three-target XAUUSD trade
+  reported only TP3 on 2026-12-09, while TP1 and TP2 had filled 26 and 5 minutes
+  earlier and the stop never moved from its original level.
+- A take-profit that closes the whole position no longer moves the stop to the
+  previous rung. Trade 57 moved its stop to TP2 after TP3 had already closed the
+  position, and sent a trailing message about a trade that no longer existed.
+  The trailing engine now refuses to touch a flat or closed trade.
+
 ## [1.2.2] - 2026-12-08
 
 ### Fixed
