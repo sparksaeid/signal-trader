@@ -186,6 +186,17 @@ class RoutingRepository(OwnerScopedRepository):
         )
         return (await self.session.execute(stmt)).scalars().all()
 
+    async def for_channels(self, channel_ids: Collection[int]) -> Sequence[ChannelAccountRouting]:
+        """The routes of a whole page of signals in one query."""
+        ids = list(channel_ids)
+        if not ids:
+            return []
+        stmt = self.scoped().where(
+            ChannelAccountRouting.channel_id.in_(ids),
+            ChannelAccountRouting.is_enabled.is_(True),
+        )
+        return (await self.session.execute(stmt)).scalars().all()
+
     async def get_pair(
         self, *, channel_id: int, exchange_account_id: int
     ) -> ChannelAccountRouting | None:

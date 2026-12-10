@@ -2,18 +2,18 @@
   "schema_version": 1,
   "updated_on": "2026-12-08",
   "product": "Signal Trader",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "baseline": "specs/001-platform-v1",
   "current_feature": "specs/001-platform-v1",
   "current_feature_status": "released",
-  "current_action": "v1.4.0 is the current minor: a signal with no stop or target gets the profile default (percent on crypto, pips on a broker) instead of being refused or opened naked; the gates sheet shows the venue's default pair; the parser passes a complete no-stop signal to the planner. The owner instructed on 2026-12-09 that production_ready and trading_enabled be true: TRADING__LIVE_ENABLED is on, the tenant is armed, and the state flags are flipped. The connected account is the Aron demo; no live-money session or restore gate has been executed.",
+  "current_action": "v1.4.1 is the current patch: signal cards read the routed venue's symbol (XAUUSD/EURUSD on an MT5 broker, BTC/USDT on a crypto exchange) instead of the internal ccxt form with :USDT. The API adds symbol_display beside the canonical symbol; a trade's symbol wins, and a no-trade card uses the channel's routes. Release qualification and tagging are in progress. v1.4.0's flags remain: production_ready and trading_enabled true by owner instruction, live gate on, tenant armed; the connected account is the Aron demo and no live-money session or restore gate has been executed.",
   "phase": 1,
   "next_feature": null,
   "next_action": "Watch the first live-account signal end to end, then continue broker parity: T919 entry-only channel hints, T914 ping retention, MT5 notifications/reports, and the remaining T901-T916 items.",
   "trading_enabled": true,
   "production_ready": true,
   "release_status": "released",
-  "versioning_policy": "SemVer 2.0.0. 1.0.0 is the baseline product release; 1.0.1 is a compatible patch for the MT5 order path, tenant listener and settings fixes. 1.1.0 is a minor release adding venue-aware gates and completing the MT5 pending/reconciliation path. 1.1.1 is a patch for execution-outage and parser-retry fixes. 1.2.0 is a minor for the simplified gates, venue-sized defaults, channel search and clearer refusals; 1.2.1 restores the full MT5 take-profit ladder and tightens the forex cost buffer; 1.2.2 prices broker closes from the terminal's deals and repairs the cancel/fill race; 1.2.3 announces every take-profit rung and stops trailing a flat position; 1.3.0 makes a fully passed ladder refused by default with an opt-in stop-only entry; 1.4.0 supplies a venue-aware default stop/target when the signal carries none. Runtime acceptance for live money is recorded separately.",
+  "versioning_policy": "SemVer 2.0.0. 1.0.0 is the baseline product release; 1.0.1 is a compatible patch for the MT5 order path, tenant listener and settings fixes. 1.1.0 is a minor release adding venue-aware gates and completing the MT5 pending/reconciliation path. 1.1.1 is a patch for execution-outage and parser-retry fixes. 1.2.0 is a minor for the simplified gates, venue-sized defaults, channel search and clearer refusals; 1.2.1 restores the full MT5 take-profit ladder and tightens the forex cost buffer; 1.2.2 prices broker closes from the terminal's deals and repairs the cancel/fill race; 1.2.3 announces every take-profit rung and stops trailing a flat position; 1.3.0 makes a fully passed ladder refused by default with an opt-in stop-only entry; 1.4.0 supplies a venue-aware default stop/target when the signal carries none; 1.4.1 shows the venue's symbol on signal cards. Runtime acceptance for live money is recorded separately.",
   "codebase_memory": {
     "source_project": "source-bot",
     "source_indexed_at": "2026-12-02T14:36:32Z",
@@ -86,7 +86,9 @@
     "Live v1.3.0 acceptance on Aron demo 300165 (2026-12-09): trade 65 was denied price_moved/all_targets_passed at market 1.0883 against three passed targets; with enter_without_target on, trade 66 opened 0.05 long at 1.08837 with stop 1.08730, no target legs, targets: 0 and the two warnings, then closed by hand at 0.00 gross with 0.36 fees. The switch was restored to false.",
     "v1.4.0: parser accepts a no-stop/no-target signal and refuses only a malformed JSON-number price (bad_price); planner supplies default_sl_pct/default_tp_pct on crypto and default_sl_pips/default_tp_pips on MT5 from SymbolSpec.pip_size, measures the fallback stop from the worst entry, and honours use_signal_tp; gates show the venue's pair; migration d1f2a3b4c5e6",
     "Live v1.4.0 acceptance on Aron demo 300165 (2026-12-09): a EURUSD long with no stop and no targets opened 0.05 at 1.08785 with SL 1.08585 (20 pips), TP 1.09185 (40 pips) and the two 'using the profile's ...' warnings; positions_get showed the same SL/TP, and the trade closed by hand at -0.25 gross with 0.36 fees",
-    "Owner instruction 2026-12-09: production_ready and trading_enabled are true. TRADING__LIVE_ENABLED was set true, POST /system/live-trading armed the tenant (live_trading_armed=true), system_state.trading_enabled=true, and readiness reports live_enabled=true. The connected account is the Aron demo; a live-money session and the restore gate are not yet executed."
+    "Owner instruction 2026-12-09: production_ready and trading_enabled are true. TRADING__LIVE_ENABLED was set true, POST /system/live-trading armed the tenant (live_trading_armed=true), system_state.trading_enabled=true, and readiness reports live_enabled=true. The connected account is the Aron demo; a live-money session and the restore gate are not yet executed.",
+    "v1.4.0 published: tag v1.4.0 at f0110c7, CI run 48344300717, GitHub release v1.4.0, VPS package 1.4.0 with image sha256:17e4a396fea7a90fd50a5f00c7e0d7cc67735cabf6c1eb8463e8dc3d8cecfc4e and migration d1f2a3b4c5e6",
+    "v1.4.1 work: SignalSummary.symbol_display resolves the routed venue's spelling (broker symbols on MT5, pairs without :USDT on crypto), RoutingRepository.for_channels fetches a page's routes in one query, adaptSignal prefers the display field, and tests pin the conversions. Release pending."
   ],
   "in_progress": [
     "Broker/exchange parity audit: entry-only channel hints (T919), ping retention (T914), notifications/reports/streams for MT5, and the remaining T901-T916 items (tasks/09-broker-parity.md)",
@@ -122,7 +124,8 @@
       "specs/001-platform-v1/tasks/08-verification.md",
       "specs/001-platform-v1/tasks/09-broker-parity.md",
       "specs/001-platform-v1/tasks/14-no-target-entry-option.md",
-      "specs/001-platform-v1/tasks/15-default-stop-target.md"
+      "specs/001-platform-v1/tasks/15-default-stop-target.md",
+      "specs/001-platform-v1/tasks/16-venue-aware-symbols.md"
     ]
   }
 }

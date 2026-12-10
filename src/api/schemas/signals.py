@@ -84,7 +84,11 @@ class SignalSummary(ApiResponse):
     channel_title: str
 
     signal_type: SignalType
+    #: The internal canonical symbol, kept for filtering.
     symbol: str | None = None
+    #: The symbol in the routed venue's own spelling: ``XAUUSD`` on MT5,
+    #: ``XAU/USDT`` on a crypto venue. What the card shows.
+    symbol_display: str | None = None
     symbol_raw: str | None = None
     side: Side | None = None
     entry_type: EntryOrderType | None = None

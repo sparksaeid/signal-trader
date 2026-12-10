@@ -528,6 +528,8 @@ class TestTheSignalsFeed:
 
         card = body["items"][0]
         assert card["symbol"] == SYMBOL
+        # The card reads the pair, not the internal ccxt settle suffix.
+        assert card["symbol_display"] == "BTC/USDT"
         assert card["raw_text"].startswith("BTC LONG")
         assert len(card["targets"]) == 1
         assert len(card["outcomes"]) == 1

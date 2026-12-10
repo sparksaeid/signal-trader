@@ -6,6 +6,18 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-10
+
+### Fixed
+
+- Signal cards show the symbol in the **routed venue's** spelling. A broker
+  signal read `XAU/USDT:USDT`; it now reads `XAUUSD`, and `EUR/USDT:USDT` reads
+  `EURUSD`. A crypto card reads `BTC/USDT` without the internal ccxt settle
+  suffix. A card with no trade uses the channel's enabled routes to choose the
+  spelling; a mixed or unknown route falls back to the pair.
+- The signals API carries `symbol_display` beside the canonical `symbol`, so
+  filters keep using the canonical form while the card reads the venue's.
+
 ## [1.4.0] - 2026-12-09
 
 ### Added

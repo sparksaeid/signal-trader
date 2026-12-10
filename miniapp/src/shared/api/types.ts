@@ -210,6 +210,8 @@ export interface SignalSummary {
   channel_title: string
   signal_type: string
   symbol: string | null
+  /** The routed venue's spelling: XAUUSD on MT5, XAU/USDT on crypto. */
+  symbol_display?: string | null
   symbol_raw: string | null
   side: string | null
   entry_type?: string | null

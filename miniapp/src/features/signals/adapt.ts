@@ -140,10 +140,11 @@ export function adaptSignal(signal: SignalSummary): AdaptedSignal {
   return {
     id: signal.signal_id,
     channel: signal.channel_title,
-    // The canonical symbol when the parser resolved one, otherwise whatever the
+    // The venue's spelling when the API resolved one -- XAUUSD on a broker,
+    // XAU/USDT on a crypto venue -- then the canonical symbol, then whatever the
     // message actually said. Showing a blank for a signal that named a coin we
     // could not map is hiding the very thing somebody opened this screen to see.
-    symbol: signal.symbol ?? signal.symbol_raw ?? '—',
+    symbol: signal.symbol_display ?? signal.symbol ?? signal.symbol_raw ?? '—',
     side: signal.side === 'short' ? 'short' : 'long',
     entryType: signal.entry_type === 'market' ? 'market' : 'limit',
     // **Entries and take-profits arrive in one list, told apart by `kind`.**
