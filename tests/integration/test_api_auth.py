@@ -29,7 +29,11 @@ from src.domain.enums import Language
 from src.security.initdata import sign
 from tests.support.billing import seed_subscription
 
-pytestmark = [pytest.mark.integration, pytest.mark.anyio]
+# The fixtures and the database are pytest-asyncio, and the project pins one
+# session event loop (see `asyncio_default_test_loop_scope`). The extra anyio
+# marker gave this file a second loop, and CI intermittently failed with
+# "Future attached to a different loop" before a single test ran.
+pytestmark = [pytest.mark.integration]
 
 BOT_TOKEN = "123456789:AAExampleTokenForTestsOnlyNotReal"
 JWT_SECRET = "a-test-signing-secret-long-enough-to-be-realistic"
