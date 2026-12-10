@@ -28,4 +28,9 @@ read with the internal `:USDT` suffix, as if all accounts were crypto exchanges.
 
 Unit tests pin the two conversions; the API test asserts a crypto card reads
 `BTC/USDT` while `symbol` stays canonical; the frontend test prefers
-`symbol_display`. Live acceptance follows the release.
+`symbol_display`.
+
+Live on the VPS (2026-12-10): `GET /api/v1/signals?limit=8` returned
+`symbol_display` `XAUUSD` or `EURUSD` for every recent broker card while
+`symbol` stayed `XAU/USDT:USDT` / `EUR/USDT:USDT`; signal 1206's detail returned
+`EURUSD`.
