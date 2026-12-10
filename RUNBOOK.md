@@ -181,7 +181,8 @@ terminal's deal history and repairs the cancel/fill race; `v1.2.3` announces
 every take-profit rung, stops trailing a flat position, and takes a signal after
 its first target was reached by dropping the passed rungs; `v1.3.0` refuses a
 fully passed ladder by default and offers the "enter with no target" switch;
-`v1.4.0` supplies a venue-aware default stop/target when the signal has none.
+`v1.4.0` supplies a venue-aware default stop/target when the signal has none;
+`v1.4.1` shows the routed venue's symbol on signal cards.
 `trading_enabled` and `production_ready` stay false until the manual gates have
 evidence, regardless of the code version. On 2026-12-09 the owner explicitly
 overrode this: both are true, the runtime live gate is on and the tenant is

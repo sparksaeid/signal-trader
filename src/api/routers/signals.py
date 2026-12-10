@@ -29,7 +29,7 @@ from src.api.schemas.signals import (
 )
 from src.config.logging import get_logger
 from src.db.uow import UnitOfWork
-from src.domain.enums import Language, TradeStatus
+from src.domain.enums import Language, TradeStatus, VenueKind
 from src.notifications.denials import explain
 
 log = get_logger(__name__)
@@ -57,13 +57,68 @@ def _targets(rows: list[Any]) -> tuple[TargetOut, ...]:
     )
 
 
+def _display_pair(canonical: str | None) -> str | None:
+    """``BTC/USDT:USDT`` as the pair an owner reads: ``BTC/USDT``."""
+    return canonical.split(":", 1)[0] if canonical else None
+
+
+def _display_broker(canonical: str | None) -> str | None:
+    """The broker spelling of a canonical pair: ``XAU/USDT:USDT`` -> ``XAUUSD``.
+
+    The MT5 adapter already resolves this at execution time; this is the same
+    mapping for the card, so a signal routed to a broker does not read like a
+    crypto perpetual. A USDT quote is the parser's spelling of a USD instrument
+    on MT5 -- the terminal lists ``XAUUSD``, not ``XAUUSDT``.
+    """
+    pair = _display_pair(canonical)
+    if not pair:
+        return None
+    base, separator, quote = pair.partition("/")
+    if not separator:
+        return pair
+    return f"{base}{'USD' if quote.upper() == 'USDT' else quote}"
+
+
+def _display_symbol(
+    signal: Any,
+    raw: Any,
+    trades: list[Any],
+    venues: dict[int, VenueKind],
+    routes_by_channel: dict[int, list[Any]],
+) -> str | None:
+    """The symbol as the routed venue spells it.
+
+    A trade is the best answer: its ``symbol`` is what the account actually
+    traded. A card with no trade falls back to the channel's enabled routes; if
+    they are all MT5, the canonical pair is converted to the broker's name.
+    A mixed or crypto route keeps the pair, without the ``:USDT`` settle suffix
+    that is an internal ccxt detail, not a symbol a person reads.
+    """
+    if trades:
+        first = trades[0]
+        if venues.get(int(first.exchange_account_id)) is VenueKind.MT5:
+            return str(first.symbol)
+        return _display_pair(str(first.symbol))
+
+    canonical = signal.symbol_canonical
+    channel_id = int(raw.channel_id) if raw is not None else 0
+    routes = routes_by_channel.get(channel_id, [])
+    if routes and all(
+        venues.get(int(route.exchange_account_id)) is VenueKind.MT5 for route in routes
+    ):
+        return _display_broker(canonical)
+    return _display_pair(canonical) or signal.symbol_raw
+
+
 def _summary(
     signal: Any,
     raw: Any,
     targets: list[Any],
     trades: list[Any],
     accounts: dict[int, str],
+    venues: dict[int, VenueKind],
     channels: dict[int, str],
+    routes_by_channel: dict[int, list[Any]],
     language: Language = Language.FA,
 ) -> SignalSummary:
     return SignalSummary(
@@ -73,6 +128,7 @@ def _summary(
         channel_title=channels.get(int(raw.channel_id), "?") if raw is not None else "?",
         signal_type=signal.signal_type,
         symbol=signal.symbol_canonical,
+        symbol_display=_display_symbol(signal, raw, trades, venues, routes_by_channel),
         symbol_raw=signal.symbol_raw,
         side=signal.side,
         entry_type=signal.entry_type,
@@ -174,8 +230,14 @@ async def list_signals(
             card = owner_of.get(int(trade.parsed_signal_id), int(trade.parsed_signal_id))
             trades[card].append(trade)
 
-    accounts = {int(a.id): a.label for a in await uow.accounts.list_enabled()}
+    account_rows = list(await uow.accounts.list_enabled())
+    accounts = {int(a.id): a.label for a in account_rows}
+    venues = {int(a.id): a.venue_kind for a in account_rows}
     channels = await _context(uow)
+    channel_ids = {int(raw.channel_id) for raw in raws.values() if raw is not None}
+    routes_by_channel: dict[int, list[Any]] = defaultdict(list)
+    for route in await uow.routes.for_channels(channel_ids):
+        routes_by_channel[int(route.channel_id)].append(route)
 
     items = tuple(
         _summary(
@@ -184,7 +246,9 @@ async def list_signals(
             targets[int(signal.id)],
             trades[int(signal.id)],
             accounts,
+            venues,
             channels,
+            routes_by_channel,
             language,
         )
         for signal in rows
@@ -206,10 +270,27 @@ async def read_signal(
     raw = await uow.messages.get(int(signal.raw_message_id))
     targets = list(await uow.signals.targets(signal_id))
     trades = list(await uow.trades.for_signals([signal_id]))
-    accounts = {int(a.id): a.label for a in await uow.accounts.list_enabled()}
+    account_rows = list(await uow.accounts.list_enabled())
+    accounts = {int(a.id): a.label for a in account_rows}
+    venues = {int(a.id): a.venue_kind for a in account_rows}
     channels = await _context(uow)
+    routes_by_channel: dict[int, list[Any]] = defaultdict(list)
+    if raw is not None:
+        routes_by_channel[int(raw.channel_id)] = list(
+            await uow.routes.for_channel(int(raw.channel_id))
+        )
 
-    base = _summary(signal, raw, targets, trades, accounts, channels, language)
+    base = _summary(
+        signal,
+        raw,
+        targets,
+        trades,
+        accounts,
+        venues,
+        channels,
+        routes_by_channel,
+        language,
+    )
     return SignalDetail(
         **base.model_dump(),
         llm_model=signal.llm_model,
