@@ -48,9 +48,9 @@ function summary(overrides: Partial<SignalSummary> = {}): SignalSummary {
 
 describe('the symbol', () => {
   it('prefers the venue display symbol over the canonical one', () => {
-    expect(
-      adaptSignal(summary({ symbol: 'XAU/USDT:USDT', symbol_display: 'XAUUSD' })).symbol,
-    ).toBe('XAUUSD')
+    expect(adaptSignal(summary({ symbol: 'XAU/USDT:USDT', symbol_display: 'XAUUSD' })).symbol).toBe(
+      'XAUUSD',
+    )
   })
 
   it('falls back to the canonical one when no display symbol is sent', () => {
