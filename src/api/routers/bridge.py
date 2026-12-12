@@ -308,32 +308,52 @@ async def heartbeat(
             except (InvalidOperation, TypeError):
                 total = None
             if total is not None and total.is_finite():
-                last = await uow.session.scalar(
-                    select(BalanceSnapshot.taken_at)
+                latest = await uow.session.scalar(
+                    select(BalanceSnapshot)
                     .where(BalanceSnapshot.exchange_account_id == link.exchange_account_id)
                     .order_by(BalanceSnapshot.taken_at.desc())
                     .limit(1)
                 )
-                if last is None or utcnow() - last >= dt.timedelta(minutes=5):
+                now = utcnow()
+                due = latest is None or now - latest.taken_at >= dt.timedelta(minutes=5)
 
-                    def dec(key: str) -> Decimal:
-                        try:
-                            value = Decimal(str(body.account.get(key, "0")))
-                        except (InvalidOperation, TypeError):
-                            return Decimal("0")
-                        return value if value.is_finite() else Decimal("0")
+                def dec(key: str) -> Decimal:
+                    try:
+                        value = Decimal(str(body.account.get(key, "0")))
+                    except (InvalidOperation, TypeError):
+                        return Decimal("0")
+                    return value if value.is_finite() else Decimal("0")
 
-                    equity = body.account.get("equity")
+                equity = body.account.get("equity")
+                free = dec("margin_free")
+                used = dec("margin_used")
+                asset = str(body.account.get("currency") or "USD")
+                # A terminal that has just logged in can report a zeroed
+                # account for a heartbeat or two before the broker's state
+                # arrives. The five-minute throttle then froze that zero on the
+                # account card until the next bucket. Within the current bucket,
+                # "the sample says zero and the venue says funded" is a
+                # correction of that sample, not a new point: overwrite it so
+                # the card is truthful and the chart gains no false zero. An
+                # older zero is kept as history and a new sample is inserted.
+                correcting_zero = latest is not None and not due and latest.total == 0 and total > 0
+                if correcting_zero and latest is not None:
+                    latest.total = total
+                    latest.free = free
+                    latest.used = used
+                    latest.equity_usd = dec("equity") if equity is not None else None
+                    latest.asset = asset
+                elif due:
                     uow.session.add(
                         BalanceSnapshot(
                             owner_id=link.owner_id,
                             exchange_account_id=link.exchange_account_id,
-                            asset=str(body.account.get("currency") or "USD"),
-                            free=dec("margin_free"),
-                            used=dec("margin_used"),
+                            asset=asset,
+                            free=free,
+                            used=used,
                             total=total,
                             equity_usd=dec("equity") if equity is not None else None,
-                            taken_at=utcnow(),
+                            taken_at=now,
                         )
                     )
         account = await uow.session.get(ExchangeAccount, link.exchange_account_id)

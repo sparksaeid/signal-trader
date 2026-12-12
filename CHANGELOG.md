@@ -6,6 +6,16 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.4.3] - 2026-12-12
+
+### Fixed
+
+- A newly connected hosted MT5 account no longer shows **$0** while the venue
+  holds a balance. The first heartbeat can report a zeroed account before the
+  broker's state arrives; the sampler now corrects that zero inside the same
+  five-minute bucket, so the card shows the funded balance on the next heartbeat
+  and the curve gains no false zero.
+
 ## [1.4.2] - 2026-12-12
 
 ### Fixed
