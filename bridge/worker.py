@@ -91,6 +91,12 @@ class Client:
     def heartbeat(self, payload: dict) -> None:
         self._request("POST", "/bridge/v1/heartbeat", payload)
 
+    def status(self, value: str, error: str | None = None) -> None:
+        body: dict[str, Any] = {"status": value}
+        if error:
+            body["error"] = error[:2000]
+        self._request("POST", f"/bridge/v1/accounts/{self.link_id}/status", body)
+
 
 class Journal:
     def __init__(self, path: str) -> None:
@@ -563,12 +569,28 @@ def _heartbeat(client: Client, link_id: int) -> None:
 
 def main() -> int:
     config = _config()
-    _initialize(config)
     base = os.environ.get("ST_CORE_URL") or config["core_url"]
     token = os.environ.get("ST_BRIDGE_TOKEN") or config["bridge_token"]
     link_id = int(config["link_id"])
-    journal = Journal(os.path.join(os.path.dirname(os.environ["ST_CONFIG"]), "executed.json"))
     client = Client(base, token, link_id)
+    try:
+        _initialize(config)
+    except (SystemExit, Exception) as exc:
+        # The agent only sees the exit code, and the owner's add-account
+        # request only sees "did not log in" -- the broker's reason (wrong
+        # password, unknown server, IPC timeout) lived in this log alone.
+        # Report it while the config (and the core credentials) still exist.
+        reason = str(exc) or type(exc).__name__
+        password = str(config.get("password") or "")
+        if password:
+            reason = reason.replace(password, "***")
+        print(f"mt5 login failed: {reason}", file=sys.stderr)
+        try:
+            client.status("DEGRADED", reason)
+        except Exception as report_exc:
+            print(f"core unreachable while reporting login failure: {report_exc}", file=sys.stderr)
+        raise
+    journal = Journal(os.path.join(os.path.dirname(os.environ["ST_CONFIG"]), "executed.json"))
 
     last_heartbeat = 0.0
     while True:

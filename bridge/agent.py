@@ -100,13 +100,18 @@ class Agent:
         self.wine = os.environ.get("WINE_BINARY", "wine")
         self.max_accounts = int(os.environ.get("MT5_MAX_HOSTED_ACCOUNTS", "20"))
         self.accounts: dict[int, Account] = {}
+        #: Links the host had no room for. Reported once each, because the
+        #: owner's add-account request is waiting on that answer; without it the
+        #: row sits ``pending`` until the request times out and the only thing
+        #: the owner is told is that the terminal did not log in.
+        self.refused: set[int] = set()
         self.stopping = False
 
     def run(self) -> None:
         signal.signal(signal.SIGINT, self._stop)
         signal.signal(signal.SIGTERM, self._stop)
         self.root.mkdir(parents=True, exist_ok=True)
-        print(f"agent started: core={self.core} root={self.root}")
+        print(f"agent started: core={self.core} root={self.root} capacity={self.max_accounts}")
         # A systemd restart leaves the previous Wine processes orphaned;
         # two workers on one link fight over the same IPC and the link
         # flaps between connected and degraded. Clear each prefix first.
@@ -138,7 +143,9 @@ class Agent:
             account = self.accounts.get(link_id)
             if account is None:
                 if len(self.accounts) >= self.max_accounts:
+                    self.refuse_capacity(link_id)
                     continue
+                self.refused.discard(link_id)
                 account = Account(
                     link_id=link_id,
                     label=str(row.get("label") or link_id),
@@ -159,6 +166,30 @@ class Agent:
         for link_id in list(self.accounts):
             if link_id not in seen:
                 self.stop_account(self.accounts.pop(link_id), status=None)
+        self.refused &= seen
+
+    def refuse_capacity(self, link_id: int) -> None:
+        """Tell the core this host is full instead of leaving the link pending.
+
+        The agent deliberately starts nothing here: a third Wine terminal on a
+        host sized for two is how the existing accounts start missing
+        heartbeats. Saying so is what turns an opaque 150-second timeout into
+        "the host is at capacity".
+        """
+        if link_id in self.refused:
+            return
+        print(f"link {link_id}: refused, host at capacity {len(self.accounts)}/{self.max_accounts}")
+        try:
+            _post(
+                self.core,
+                self.token,
+                f"/bridge/v1/accounts/{link_id}/status",
+                {"status": "DEGRADED", "error": "host_capacity_reached"},
+            )
+        except Exception as exc:
+            print(f"link {link_id}: capacity status update failed: {exc}", file=sys.stderr)
+            return
+        self.refused.add(link_id)
 
     def prefix(self, account: Account) -> Path:
         return self.root / f"link-{account.link_id}"
