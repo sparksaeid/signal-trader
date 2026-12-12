@@ -28,7 +28,7 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import time
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from typing import Any
 
 from fastapi import APIRouter, Request, Response, status
@@ -55,6 +55,7 @@ from src.domain.enums import (
     AuditActor,
     ExchangeCode,
     HealthStatus,
+    Language,
     Mt5ConnectorMode,
     Mt5LinkStatus,
 )
@@ -76,6 +77,64 @@ def _box(settings: Settings) -> SecretBox:
             reason="SST_MASTER_KEY is not set, so credentials cannot be encrypted",
         )
     return SecretBox.from_settings_value(settings.sst_master_key.get_secret_value())
+
+
+async def _wait_for_link(
+    probe: Callable[[], Awaitable[Mt5Link | None]],
+    *,
+    deadline: float,
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+) -> tuple[Mt5LinkStatus, str | None]:
+    """Wait for the bridge to attach, and stop when it has said why it cannot.
+
+    A ``DEGRADED`` link carrying an error is final for a *new* account: the
+    worker has already refused the login, or the host has reported it is full.
+    Waiting out the rest of the window only delays the same answer, and the
+    current timeout path loses the reason (the owner sees "did not log in").
+    """
+    status_now = Mt5LinkStatus.PENDING
+    last_error: str | None = None
+    while time.monotonic() < deadline:
+        row = await probe()
+        status_now = row.status if row is not None else Mt5LinkStatus.PENDING
+        last_error = row.last_error if row is not None else None
+        if status_now is Mt5LinkStatus.CONNECTED:
+            break
+        if status_now is Mt5LinkStatus.DEGRADED and last_error:
+            break
+        await sleep(3.0)
+    return status_now, last_error
+
+
+def _mt5_failure_messages(last_error: str | None) -> dict[Language, str]:
+    """The sentence the Mini App shows when the bridge could not attach.
+
+    ``CONFLICT``'s own message is "this conflicts with the current state",
+    which is true of every refusal and sends the owner nowhere. The bridge's
+    reason is the actionable part, so it travels in the localized message.
+    """
+    if last_error == "host_capacity_reached":
+        return {
+            Language.FA: (
+                "ظرفیت ترمینال‌های MT5 روی این سرور پر شده است؛ برای افزودن حساب "
+                "جدید باید یکی از حساب‌های میزبان حذف شود یا سرور دیگری اضافه شود."
+            ),
+            Language.EN: (
+                "The MT5 host is at capacity; remove a hosted account or add "
+                "another bridge host before adding this one."
+            ),
+        }
+    if last_error:
+        return {
+            Language.FA: f"ورود به حساب MT5 انجام نشد: {last_error}",
+            Language.EN: f"The MT5 account did not log in: {last_error}",
+        }
+    return {
+        Language.FA: "ترمینال MT5 وارد حساب نشد؛ نام سرور و رمز معاملاتی را بررسی کنید.",
+        Language.EN: (
+            "The MT5 terminal did not log in; check the server name and trading password."
+        ),
+    }
 
 
 def _out(account: ExchangeAccount, balance: Any = None, trend: Sequence[Any] = ()) -> AccountOut:
@@ -265,15 +324,12 @@ async def add_account(
         await uow.commit()
         factory = request.app.state.uow
         deadline = time.monotonic() + 150.0
-        status_now = Mt5LinkStatus.PENDING
-        while time.monotonic() < deadline:
-            async with factory.unscoped() as probe:
-                row = await probe.mt5_lookup.by_id(link.id)
-                status_now = row.status if row is not None else Mt5LinkStatus.PENDING
-                last_error = row.last_error if row is not None else None
-            if status_now is Mt5LinkStatus.CONNECTED:
-                break
-            await asyncio.sleep(3.0)
+
+        async def probe() -> Mt5Link | None:
+            async with factory.unscoped() as view:
+                return await view.mt5_lookup.by_id(link.id)
+
+        status_now, last_error = await _wait_for_link(probe, deadline=deadline)
         if status_now is not Mt5LinkStatus.CONNECTED:
             async with factory.for_owner(uow.owner_id)() as cleanup:
                 stale = await cleanup.accounts.get(int(account.id))
@@ -283,6 +339,7 @@ async def add_account(
                 ErrorCode.CONFLICT,
                 reason="mt5_not_connected",
                 detail=last_error or "the terminal did not log in",
+                messages=_mt5_failure_messages(last_error),
             )
         async with factory.for_owner(uow.owner_id).read_only() as fresh:
             saved = await fresh.accounts.get(int(account.id))

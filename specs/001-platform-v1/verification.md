@@ -1,7 +1,7 @@
 # Verification - Platform v1
 
 **Feature**: `001-platform-v1`
-**Updated**: 2026-12-05
+**Updated**: 2026-12-12
 
 ## Automated evidence
 
@@ -92,6 +92,26 @@
   own next request; a plan code cannot be created twice.
 - A Telegram login belongs to the user who started it, expires, runs out of
   attempts, and asks for the 2FA password exactly once.
+
+## v1.4.2 - hosted MT5 capacity and a refused login's reason
+
+Diagnosed 2026-12-12 from the deployment, not guessed: the agent runs
+`MT5_MAX_HOSTED_ACCOUNTS=2`, and both slots were held by connected demo links
+(`link-4`, `link-6`). The new real link (`link-8`, login `111344`, server
+`AronMarkets-MT5`) stayed `pending` because the capacity branch `continue`d
+without starting anything or reporting anything. The add-account request waited
+150 s, then deleted the account and returned the generic `CONFLICT` sentence.
+The encrypted password was deleted with the row, so the owner must re-enter it.
+
+Code evidence: the agent reports `DEGRADED` / `host_capacity_reached` once per
+refused link and admits it when a slot frees; the worker posts a refused login's
+reason with the password redacted; the add wait stops on a degraded link with an
+error and the Mini App shows the localized sentence. Unit tests pin the agent and
+wait behaviour; the worker path is exercised live. `ruff`, `mypy src` and
+`pytest tests/unit` pass.
+
+Live evidence after deployment: capacity raised to 3, both demo links connected,
+and the real account re-added; recorded below once executed.
 
 ## Manual acceptance gates
 

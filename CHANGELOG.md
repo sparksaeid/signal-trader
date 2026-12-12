@@ -6,6 +6,20 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-12
+
+### Fixed
+
+- Adding a hosted MT5 account no longer waits 150 seconds and then answers with
+  a generic conflict when the bridge host is full. The agent reports
+  `host_capacity_reached` for a link it cannot admit, the add-account wait stops
+  as soon as the bridge has given a final answer, and the Mini App shows a
+  Persian sentence naming the host limit.
+- A refused MT5 login now carries the broker's reason from the worker into the
+  account failure instead of leaving it in `worker.log`. The reason is redacted
+  against the trading password before it is sent and is never returned with
+  credentials.
+
 ## [1.4.1] - 2026-12-10
 
 ### Fixed
