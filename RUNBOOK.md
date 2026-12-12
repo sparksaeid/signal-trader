@@ -183,7 +183,8 @@ its first target was reached by dropping the passed rungs; `v1.3.0` refuses a
 fully passed ladder by default and offers the "enter with no target" switch;
 `v1.4.0` supplies a venue-aware default stop/target when the signal has none;
 `v1.4.1` shows the routed venue's symbol on signal cards; `v1.4.2` reports why
-a hosted MT5 account cannot start instead of timing out with a generic conflict.
+a hosted MT5 account cannot start instead of timing out with a generic conflict;
+`v1.4.3` corrects the startup zero on the MT5 balance card.
 `trading_enabled` and `production_ready` stay false until the manual gates have
 evidence, regardless of the code version. On 2026-12-09 the owner explicitly
 overrode this: both are true, the runtime live gate is on and the tenant is

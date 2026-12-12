@@ -296,3 +296,52 @@ async def test_heartbeat_samples_balance_at_most_once_per_window(
     assert rows[0].free == Decimal("9000")
     assert rows[0].used == Decimal("1000")
     assert rows[0].asset == "USD"
+
+
+async def test_a_zeroed_first_heartbeat_is_corrected_within_the_window(
+    app, root_factory: UnitOfWorkFactory, session: AsyncSession
+) -> None:
+    """A terminal reports zeros for a beat before the broker's state arrives.
+
+    The five-minute sample window then froze that zero on the account card (the
+    real Aron account showed 0 while the venue held 10.66). The first funded
+    heartbeat must overwrite the same bucket, not wait for the next one.
+    """
+    link = await _link(session)
+    headers = {"Authorization": "Bearer bridge-test-secret"}
+    async with client(app, root_factory) as http:
+        for balance in ("0", "10.66"):
+            beat = await http.post(
+                "/api/v1/bridge/v1/heartbeat",
+                headers=headers,
+                json={
+                    "link_id": link.id,
+                    "terminal_connected": True,
+                    "account": {
+                        "balance": balance,
+                        "equity": balance,
+                        "currency": "USD",
+                        "margin_free": balance,
+                        "margin_used": "0",
+                    },
+                    "positions": [],
+                },
+            )
+            assert beat.status_code == 200, beat.text
+
+    rows = (
+        (
+            await session.execute(
+                select(BalanceSnapshot)
+                .where(BalanceSnapshot.exchange_account_id == link.exchange_account_id)
+                .order_by(BalanceSnapshot.taken_at)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    assert len(rows) == 1
+    assert rows[0].total == Decimal("10.66")
+    assert rows[0].equity_usd == Decimal("10.66")
+    assert rows[0].free == Decimal("10.66")
+    assert rows[0].used == Decimal("0")
