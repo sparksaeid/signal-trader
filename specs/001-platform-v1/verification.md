@@ -97,7 +97,10 @@
 | Production deploy v1.4.2 | VPS `/home/signal/app` at `edaa780` | pass | image `sha256:2ad4872d93bfb939c4ffbe54dbf232366b071b4df2811cadad73ddcafddbe845`; readiness 200; package 1.4.2; live gate still on |
 | Hosted MT5 capacity | VPS agent, 2026-12-12 | pass | `MT5_MAX_HOSTED_ACCOUNTS=3`; agent restarted 07:25 UTC and logged `capacity=3`; `link-4` and `link-6` connected at 07:26; 2.3 GB used / 1.6 GB available, 0.7 GB swap |
 | Real Aron live account | Mini App add-account, 2026-12-12 | pass | account 9 (login `111344`, server `AronMarkets-MT5`, live) connected at 08:22 UTC; balance/equity `10.66 USD`, leverage `100`, zero positions, health `healthy`; no live trade placed. The card briefly read `0` from an initialization sample; task 18 fixes that. |
-| MT5 startup zero | account 9 on the VPS, 2026-12-12 | pass (code) | the first sample at 08:23:18 held `0`; the 08:28:23 sample held `10.66`. v1.4.3 overwrites a zero inside its bucket; the integration test pins the sequence. |
+| MT5 startup zero | account 9 on the VPS, 2026-12-12 | pass | the first sample at 08:23:18 held `0`; the 08:28:23 sample held `10.66`. v1.4.3 overwrites a zero inside its bucket; the integration test pins the sequence. |
+| Release v1.4.3 | tag `v1.4.3` at `d036723`, PR #40 | pass | versions 1.4.3; CI run `48952969368` backend/miniapp/docker all pass |
+| Production deploy v1.4.3 | VPS `/home/signal/app` at `d036723` | pass | image `sha256:d5c6844e15fd21aa1e7b9aa1285df08d90662d4f6f4a650319145656f2d4ab16`; readiness 200; package 1.4.3; accounts 3, unhealthy 0 |
+| MT5 funded balance (live) | account 9, VPS, 2026-12-12 | pass | latest sample `2496` is `10.66 USD`, free `10.66`, equity `10.66`; the false zero sample `2484` was deleted; `mt5_link.account_snapshot` holds balance/equity `10.66` and leverage `100` |
 
 ## v1.4.2 - hosted MT5 capacity and a refused login's reason
 
@@ -137,7 +140,11 @@ older zero is kept as history and a new sample is inserted.
 Code evidence: integration test
 `test_a_zeroed_first_heartbeat_is_corrected_within_the_window` sends `0` then
 `10.66` and asserts one corrected row; `ruff`, `mypy` and the unit suite pass.
-Live evidence after the v1.4.3 deploy: the account card shows `10.66 USD`.
+Live evidence: v1.4.3 is deployed at `d036723` (image
+`sha256:d5c6844e15fd21aa1e7b9aa1285df08d90662d4f6f4a650319145656f2d4ab16`,
+readiness 200, package 1.4.3). Account 9's latest sample `2496` is `10.66 USD`
+with free/equity `10.66`; the false zero sample `2484` was removed. The card
+source therefore reads `10.66` after a reload.
 
 ## Manual acceptance gates
 
