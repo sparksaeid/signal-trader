@@ -29,7 +29,7 @@ core only knew "the terminal did not log in".
   carrying an error ends the wait immediately; the localized Mini App message
   names the capacity limit or the broker's reason instead of the generic
   `CONFLICT` sentence.
-- [ ] T1704 **Raise the VPS host to three slots** after a clean restart and
+- [x] T1704 **Raise the VPS host to three slots** after a clean restart and
   verify the demo links and the new live account can coexist within the host's
   memory. This is deployment configuration, not a code default.
 - [ ] T1705 **Add the real Aron account and prove it.** `pending` ->
@@ -50,3 +50,12 @@ core only knew "the terminal did not log in".
 Unit tests pin the agent's one-time capacity report and the early stop on a
 degraded link with a reason. Live evidence is recorded in
 `specs/001-platform-v1/verification.md` after deployment.
+
+Deployed 2026-12-12: VPS at `edaa780` / package 1.4.2, image
+`sha256:2ad4872d93bfb939c4ffbe54dbf232366b071b4df2811cadad73ddcafddbe845`,
+readiness 200. The agent was restarted with `MT5_MAX_HOSTED_ACCOUNTS=3` and
+logged `capacity=3`; `link-4` and `link-6` reconnected. Memory after the restart
+was 2.3 GB used / 1.6 GB available with 0.7 GB swap. `link-9` and `link-10` are
+pre-cloned from the template (the copy takes ~6 s) so the retry does not pay it.
+T1705 remains open: the failed add deleted the encrypted password, so the owner
+re-enters login `111344` / server `AronMarkets-MT5`; no live trade is placed.

@@ -93,6 +93,11 @@
 - A Telegram login belongs to the user who started it, expires, runs out of
   attempts, and asks for the 2FA password exactly once.
 
+| Release v1.4.2 | tag `v1.4.2` at `edaa780`, PR #38 | pass | versions 1.4.2; CI run `48945833397` backend/miniapp/docker all pass |
+| Production deploy v1.4.2 | VPS `/home/signal/app` at `edaa780` | pass | image `sha256:2ad4872d93bfb939c4ffbe54dbf232366b071b4df2811cadad73ddcafddbe845`; readiness 200; package 1.4.2; live gate still on |
+| Hosted MT5 capacity | VPS agent, 2026-12-12 | pass | `MT5_MAX_HOSTED_ACCOUNTS=3`; agent restarted 07:25 UTC and logged `capacity=3`; `link-4` and `link-6` connected at 07:26; 2.3 GB used / 1.6 GB available, 0.7 GB swap |
+| Real Aron live account | Mini App add-account, 2026-12-12 | pending | the failed v1.4.1 attempt (`link-8`, login `111344`, server `AronMarkets-MT5`) was deleted with its encrypted password when the add timed out. The owner must re-enter the credentials; `link-9`/`link-10` are pre-cloned so the retry skips the 2 GB template copy. No live trade placed. |
+
 ## v1.4.2 - hosted MT5 capacity and a refused login's reason
 
 Diagnosed 2026-12-12 from the deployment, not guessed: the agent runs
@@ -110,8 +115,13 @@ error and the Mini App shows the localized sentence. Unit tests pin the agent an
 wait behaviour; the worker path is exercised live. `ruff`, `mypy src` and
 `pytest tests/unit` pass.
 
-Live evidence after deployment: capacity raised to 3, both demo links connected,
-and the real account re-added; recorded below once executed.
+Live evidence: the VPS runs package 1.4.2 at `edaa780` (image
+`sha256:2ad4872d93bfb939c4ffbe54dbf232366b071b4df2811cadad73ddcafddbe845`,
+readiness 200). The agent restarted with `capacity=3` and both demo links
+reconnected. The real account is pending the owner re-entering its credentials,
+because the failed add deleted the encrypted row; `link-9` and `link-10` are
+pre-cloned from the template so the retry does not pay the 2 GB copy. No live
+trade has been placed.
 
 ## Manual acceptance gates
 
