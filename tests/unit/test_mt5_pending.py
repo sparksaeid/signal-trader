@@ -15,7 +15,7 @@ from types import SimpleNamespace
 import pytest
 
 from src.domain.enums import InstrumentKind, OrderSide, OrderStatus, OrderType
-from src.exchanges.errors import ExchangeUnavailableError
+from src.exchanges.errors import ExchangeUnavailableError, NoMarketPriceError
 from src.exchanges.models import SymbolSpec
 from src.exchanges.mt5 import (
     Mt5Adapter,
@@ -181,5 +181,5 @@ async def test_a_zero_price_is_not_a_market_price() -> None:
 
     adapter._command = fake_command  # type: ignore[method-assign]
 
-    with pytest.raises(ExchangeUnavailableError, match="no positive price"):
+    with pytest.raises(NoMarketPriceError, match="no positive price"):
         await adapter.mark_price("EUR/USD:USDT")
