@@ -152,7 +152,7 @@ class StreamSupervisor:
         #: with no API attached, and a stream that required one would be a
         #: stream that could not be tested without one.
         self._hub = hub
-        self._last_price: dict[str, float] = {}
+        self._last_price: dict[str | int, float] = {}
         self.stats: dict[int, StreamStats] = {}
 
     # ------------------------------------------------------------------ api
@@ -237,7 +237,7 @@ class StreamSupervisor:
                 contracts=str(snapshot.contracts),
             )
 
-    def _publish_price(self, snapshot: PositionSnapshot) -> None:
+    def _publish_price(self, snapshot: PositionSnapshot, *, trade_id: int | None = None) -> None:
         """Record the mark, and forward it at most four times a second.
 
         The cache is written on *every* frame and the socket is written on some
@@ -245,6 +245,10 @@ class StreamSupervisor:
         when it opens, so it should hold the newest value the venue sent, while
         the socket is a stream a person is watching and does not benefit from
         more than a few frames a second.
+
+        ``trade_id`` keys the cache and the frame. Two positions in one symbol
+        on one account are two different open results; keying them by symbol
+        made both cards show whichever one the venue reported last.
 
         Synchronous, and never awaits. This runs inside the read loop of a
         venue socket; making it async would put a fan-out between two frames
@@ -254,25 +258,28 @@ class StreamSupervisor:
         if price is None:
             return
         source = "last" if snapshot.last_price is not None else "mark"
+        key: str | int = trade_id if trade_id is not None else snapshot.symbol
         if self._marks is not None:
             self._marks.record(
                 snapshot.symbol,
                 price,
                 snapshot.unrealized_pnl,
                 source=source,
+                key=key,
             )
         if self._hub is None:
             return
 
         now = asyncio.get_running_loop().time()
-        if now - self._last_price.get(snapshot.symbol, 0.0) < PRICE_INTERVAL_SECONDS:
+        if now - self._last_price.get(key, 0.0) < PRICE_INTERVAL_SECONDS:
             return
-        self._last_price[snapshot.symbol] = now
+        self._last_price[key] = now
 
         self._hub.publish(
             "price.update",
             {
                 "symbol": snapshot.symbol,
+                "trade_id": trade_id,
                 # ``mark`` stays as the display-price compatibility field for
                 # an older Mini App.  New clients read the source and the two
                 # explicit values, so a fallback can never masquerade as last.
@@ -319,8 +326,17 @@ class StreamSupervisor:
         async with self._uow.read_only() as uow:
             rows = await uow.trades.page(statuses=ACTIVE_TRADE_STATUSES, limit=200)
             wanted: dict[int, set[str]] = {}
+            # The venue's ticket is the only thing that tells two positions in
+            # one symbol apart. `trade_id` keys the mark and the frame; a row
+            # without a ticket (a resting entry) falls back to the symbol.
+            tickets: dict[tuple[int, str], int] = {}
             for trade in rows:
-                wanted.setdefault(int(trade.exchange_account_id), set()).add(trade.symbol)
+                account = int(trade.exchange_account_id)
+                wanted.setdefault(account, set()).add(trade.symbol)
+                ticket = getattr(trade, "exchange_position_id", None)
+                trade_id = getattr(trade, "id", None)
+                if ticket and trade_id is not None:
+                    tickets[(account, str(ticket))] = int(trade_id)
         for account_id, symbols in wanted.items():
             adapter = self._adapters.find(account_id)
             if adapter is None:
@@ -329,12 +345,16 @@ class StreamSupervisor:
             try:
                 for position in await adapter.fetch_positions(sorted(symbols)):
                     last = await self._last(adapter, position.symbol)
+                    trade_id = (
+                        tickets.get((account_id, str(position.ticket))) if position.ticket else None
+                    )
                     self._publish_price(
                         at_price(
                             position,
                             last,
                             derive=adapter.code != ExchangeCode.MT5.value,
-                        )
+                        ),
+                        trade_id=trade_id,
                     )
                     priced.add(position.symbol)
             except ExchangeError as exc:
@@ -371,6 +391,7 @@ class StreamSupervisor:
             "price.update",
             {
                 "symbol": symbol,
+                "trade_id": None,
                 "mark": str(mark),
                 "last": str(mark) if source == "last" else None,
                 "venue_mark": str(mark) if source == "mark" else None,

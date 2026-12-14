@@ -213,6 +213,7 @@ export class LiveSocket {
       if (typeof data.symbol === 'string' && typeof data.mark === 'string') {
         usePrices.getState().record({
           symbol: data.symbol,
+          tradeId: typeof data.trade_id === 'number' ? data.trade_id : null,
           mark: data.mark,
           source: data.price_source === 'last' ? 'last' : 'mark',
           last: typeof data.last === 'string' ? data.last : null,

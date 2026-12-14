@@ -105,6 +105,9 @@
 | MT5 WTI alias | unit | pass | `USOIL/USDT:USDT` resolves to the broker's `WTIUSD` |
 | Broker card spelling | unit | pass | a denied MT5 card reads `XAUUSD` / `WTIUSD` / `US30`, never `XAU/USDT` |
 | MT5 venue P&L | unit | pass | `at_price(..., derive=False)` keeps the venue's `+3.15` instead of the lot-derived `0.0000315` |
+| Per-position P&L | unit | pass | the mark/frame/store key is the trade id; two EURAUD positions keep `7.39` and `-5.41` |
+| One take-profit target | unit | pass | `MIN_TARGETS=1`; a single rung is 100% and the server derives `tp_count=1` |
+| Daily loss cap (broker) | UI test | pass | Advanced on an MT5 account contains both `dailyLoss` and `notionalCap` rows |
 | Release v1.4.5 | tag `v1.4.5` at `d1c3abb`, PR #44 | pass | versions 1.4.5; CI run `49218928896` backend/miniapp/docker all pass |
 | Production deploy v1.4.5 | VPS `/home/signal/app` at `d1c3abb` | pass | image `sha256:79dcb9e34bce47bc87ae9062f0a74cf2dcf3b945c8e5a0ddf52b8708f43a65f1`; readiness 200; package 1.4.5 |
 | Broker card live | `/api/v1/signals` on the VPS, 2026-12-14 | pass | `XAU/USDT:USDT` -> `XAUUSD`, `USOIL/USDT:USDT` -> `WTIUSD`, `EUR/USDT:USDT` -> `EURUSD` |
@@ -206,6 +209,29 @@ returns EURUSD `+3.5`, AUDJPY `+2.35`, EURJPY `-1.05`, GBPJPY `-0.66` and EURAUD
 Known limit: the mark cache and the client price store are keyed by symbol, so
 two open positions in the same symbol on one account share the last position's
 P&L.
+
+## v1.4.6 - one P&L per position, one target allowed
+
+The Aron Demo has two EURAUD and two GBPJPY positions. The mark cache, the
+`price.update` frame and the Mini App price store were keyed by symbol, so both
+cards in a pair showed whichever position the poll processed last. The venue
+ticket is the only identifier that tells them apart; the poll maps it to
+`trade.id`, records the mark under that key and includes `trade_id` in the
+frame. `/system/state` reads the trade key first and falls back to the symbol
+for a cold start. The positions screen and dashboard look up by trade id, then
+symbol.
+
+The take-profit editor's `MIN_TARGETS` was 2, although the server schema and the
+database (`tp_count BETWEEN 1 AND 5`) already allowed one. It is now 1; a single
+rung stays at 100%.
+
+The daily loss cap is a `group: 'advanced'` row and is not in the broker's
+hidden set; the Advanced disclosure is collapsed by default, which is why it was
+easy to miss. A settings test expands Advanced on an MT5 account and asserts
+both `dailyLoss` and `notionalCap` are present.
+
+Live evidence after the deploy: `/system/state` for Aron Demo returns different
+P&L for trades 103 and 115 (EURAUD) and 114 and 134 (GBPJPY).
 
 ## Manual acceptance gates
 

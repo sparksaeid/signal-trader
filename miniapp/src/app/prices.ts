@@ -27,6 +27,8 @@ export const FRESH_MS = 20_000
 
 export interface Price {
   symbol: string
+  /** The position this frame belongs to, when it is a position frame. */
+  tradeId?: number | null
   /** Compatibility name: this is the price the card should draw. */
   mark: string
   /** The server says whether the displayed value is a last trade or mark fallback. */
@@ -46,9 +48,13 @@ interface PriceState {
 export const usePrices = create<PriceState>((set) => ({
   prices: {},
   record: (price) =>
-    set((state) => ({
-      prices: { ...state.prices, [price.symbol]: { ...price, at: Date.now() } },
-    })),
+    set((state) => {
+      // A position frame is keyed by its trade id: two positions in one symbol
+      // are two different open results, and the last one must not overwrite
+      // the other card. A pending entry has no trade id and stays by symbol.
+      const key = price.tradeId != null ? String(price.tradeId) : price.symbol
+      return { prices: { ...state.prices, [key]: { ...price, at: Date.now() } } }
+    }),
 }))
 
 /**

@@ -79,7 +79,7 @@ class Marks:
         """
         self._cutoff = cutoff
         self._clock = clock
-        self._marks: dict[str, Mark] = {}
+        self._marks: dict[str | int, Mark] = {}
 
     def record(
         self,
@@ -88,7 +88,15 @@ class Marks:
         unrealized_pnl: Decimal | None = None,
         *,
         source: str = "mark",
+        key: str | int | None = None,
     ) -> Mark:
+        """Store a mark under ``key``, or the symbol when no key is given.
+
+        A position's open P&L belongs to that position, not to every position in
+        the same symbol. The mark poll passes the trade id as the key so two
+        EURAUD positions on one account keep their own figures; a pending entry
+        has no trade id and stays keyed by symbol.
+        """
         mark = Mark(
             symbol=symbol,
             price=price,
@@ -96,21 +104,21 @@ class Marks:
             at=self._clock(),
             source=source,
         )
-        self._marks[symbol] = mark
+        self._marks[key if key is not None else symbol] = mark
         return mark
 
-    def get(self, symbol: str) -> Mark | None:
+    def get(self, key: str | int) -> Mark | None:
         """Whatever is held, fresh or not. For diagnostics."""
-        return self._marks.get(symbol)
+        return self._marks.get(key)
 
-    def fresh(self, symbol: str) -> Mark | None:
+    def fresh(self, key: str | int) -> Mark | None:
         """The mark, only if it is recent enough to show as a price.
 
         ``None`` for a stale one rather than the stale value with a flag: a flag
         is something a caller can fail to read, and the failure mode is a price
         from four minutes ago rendered as if it were live.
         """
-        mark = self._marks.get(symbol)
+        mark = self._marks.get(key)
         if mark is None or not mark.is_fresh(now=self._clock(), cutoff=self._cutoff):
             return None
         return mark
@@ -119,7 +127,7 @@ class Marks:
         return len(self._marks)
 
     def symbols(self) -> list[str]:
-        return sorted(self._marks)
+        return sorted({mark.symbol for mark in self._marks.values()})
 
 
 __all__ = ["FRESH_SECONDS", "Mark", "Marks"]

@@ -116,6 +116,21 @@ describe('profit', () => {
     expect(trade.pnl).toBe(212.4)
     expect(trade.exit).toBe('tp')
   })
+
+  it('gives two positions in one symbol their own live figure', () => {
+    // Aron Demo held two EURAUD positions; keyed by symbol, both cards showed
+    // whichever one the poll processed last.
+    const first = summary({ trade_id: 103, symbol: 'EURAUD', side: 'short' })
+    const second = summary({ trade_id: 115, symbol: 'EURAUD', side: 'short' })
+    const prices = {
+      '103': price({ symbol: 'EURAUD', mark: '1.65552', unrealizedPnl: '7.39' }),
+      '115': price({ symbol: 'EURAUD', mark: '1.65552', unrealizedPnl: '-5.41' }),
+    }
+
+    const adapted = adaptTrades([first, second], prices)
+    expect(adapted[0].pnl).toBe(7.39)
+    expect(adapted[1].pnl).toBe(-5.41)
+  })
 })
 
 describe('why it ended', () => {

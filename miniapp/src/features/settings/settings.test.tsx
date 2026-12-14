@@ -233,6 +233,21 @@ describe('the pre-trade gates', () => {
     expect(sheet.querySelector('[data-gate="leverage"]')).toBeNull()
     expect(sheet.querySelector('[data-gate="leverageMode"]')).toBeNull()
   })
+
+  it('keeps the daily loss and notional caps in Advanced for a broker', async () => {
+    // The owner asked for the daily loss cap by name. It is a USD cap on an
+    // MT5 account too, so it belongs in Advanced beside the stop-out count --
+    // not hidden with the per-trade leverage rows a broker owns.
+    const broker = [{ ...ACCOUNTS[0], exchange: 'mt5', label: 'mt5-demo' }]
+    await open(/دروازه‌ها/, { accounts: broker })
+    const sheet = panel()
+
+    fireEvent.click(within(sheet).getByRole('button', { name: /پیشرفته/ }))
+    await waitFor(() => {
+      expect(sheet.querySelector('[data-gate="dailyLoss"]')).not.toBeNull()
+      expect(sheet.querySelector('[data-gate="notionalCap"]')).not.toBeNull()
+    })
+  })
 })
 
 describe('adding a channel', () => {
