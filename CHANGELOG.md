@@ -6,6 +6,20 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.4.9] - 2026-12-14
+
+### Fixed
+
+- `US30` no longer silently maps to `US30YTBond.` (the 30-year Treasury bond) on
+  a live broker that does not list the index. Bare bases are exact-only in the
+  symbol resolver; `US30` is refused as `unknown_symbol` instead of sending a
+  price request to the bond and reporting "the bridge did not return a price".
+- The MT5 worker selects a symbol unconditionally and waits 15 seconds (was 5)
+  for its first quote. `USDCAD.` and `GBPNZD.` on the live account were not in
+  Market Watch and had no tick within the old window; the sync now selects every
+  symbol and refreshes its tick value, so those signals read a price and are
+  sized or refused for the real size/margin reason.
+
 ## [1.4.8] - 2026-12-14
 
 ### Fixed

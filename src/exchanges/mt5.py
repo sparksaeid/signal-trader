@@ -841,7 +841,11 @@ def _resolve_symbol(specs: Mapping[str, SymbolSpec], symbol: str) -> str:
         if key in specs:
             return key
     for key in candidates:
-        if len(key) < 4:
+        # Prefix matching is for a broker suffix on a quote-paired symbol
+        # (EURUSD -> EURUSDm / EURUSD.a). A bare base like US30 is exact-only:
+        # prefixing it matched US30YTBond. (the 30-year bond) for the US30 index
+        # on the live Aron account and the price request then failed.
+        if len(key) < 6:
             continue
         prefixed = [name for name in specs if name.startswith(key)]
         if prefixed:
