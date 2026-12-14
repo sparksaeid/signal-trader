@@ -6,6 +6,17 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.4.11] - 2026-12-14
+
+### Fixed
+
+- A symbol the live account has no quote for is now denied **`no_market_price`**
+  once, with the "broker returned no live price for this symbol" sentence. The
+  USD 10.66 account 111344 streams `XAUUSD` but returns nothing for `USDCAD.` and
+  `GBPNZD.`; those signals were retried every few seconds as "the exchange did
+  not respond / the bridge did not return a price". A bridge outage remains an
+  unavailable error; a no-quote answer is a denial.
+
 ## [1.4.10] - 2026-12-14
 
 ### Fixed

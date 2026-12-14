@@ -122,6 +122,8 @@
 | Live no-price signals | signals 2621/2622/2623, 2026-12-14 | cause fixed, live pending | US30 mapped to the bond; USDCAD/GBPNZD were unselected and the 5s tick wait expired. v1.4.9 selects unconditionally, waits 15s, and refreshes all tick values at sync. |
 | Account-disabled symbols | unit | pass | `trade_mode` 0/3 marks the spec inactive; the resolver skips it; USDCAD ping after v1.4.9 returned XAUUSD `3729.9`, USDCAD `null` |
 | Tick value from ping | code | pass | worker `ping` returns `trade_tick_value`; adapter applies it; executor re-reads the spec after `mark_price` |
+| No quote is a denial | code | pass | `NoMarketPriceError` when the bridge replies null/zero; the executor writes one `no_market_price` denial |
+| Live link-9 quotes | direct ping, 2026-12-14 | pass | `XAUUSD.` `3729.9`; `USDCAD.` `null`; snapshot `trade_mode=4` for USDCAD/GBPNZD/XAUUSD; US30 absent |
 | Release v1.4.7 | tag `v1.4.7` at `7d74a56`, PR #48 | pass | versions 1.4.7; CI run `49269157338` backend/miniapp/docker all pass |
 | Production deploy v1.4.7 | VPS `/home/signal/app` at `7d74a56` | pass | image `sha256:9839707d2453b0e4895dd1377c8f6e81340efd4ba7a521a1d8fb3ab3b822bbaa`; readiness 200; package 1.4.7 |
 | Release v1.4.5 | tag `v1.4.5` at `d1c3abb`, PR #44 | pass | versions 1.4.5; CI run `49218928896` backend/miniapp/docker all pass |
@@ -330,6 +332,24 @@ selected on demand and waited up to 15 seconds.
 
 Live evidence after deploy: the snapshot trade modes for USDCAD/GBPNZD and the
 new test signals' outcomes.
+
+## v1.4.11 - no quote is a denial, not an exchange outage
+
+The live account 111344 returned `XAUUSD` 3729.9 to a direct ping but `null` for
+`USDCAD.` (selected, 15s wait); `USDCAD.`, `GBPNZD.` and `XAUUSD.` all have
+`trade_mode=4`, and US30 is not listed (only the disabled `US30YTBond.`). The
+account streams gold while the test channel's USDCAD/GBPNZD symbols have no live
+quote.
+
+`Mt5Adapter._price` now raises `NoMarketPriceError` for a null/zero price; a
+command failure remains `ExchangeUnavailableError`. The executor catches it and
+records one denied trade with `no_market_price` (the broker-no-live-price
+sentence) instead of retrying "could not read the venue" every few seconds.
+US30 now denies `unknown_symbol`.
+
+Live evidence after deploy: a new USDCAD/GBPNZD signal is one denied row with
+`no_market_price`; the test channel should route those symbols to the demo
+account or use gold on 111344.
 
 ## Manual acceptance gates
 

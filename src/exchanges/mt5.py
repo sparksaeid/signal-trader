@@ -47,6 +47,7 @@ from src.exchanges.errors import (
     AmbiguousResultError,
     ExchangeUnavailableError,
     InvalidOrderError,
+    NoMarketPriceError,
     NotSupportedError,
     OrderNotFoundError,
     PositionGoneError,
@@ -231,14 +232,14 @@ class Mt5Adapter:
             raise ExchangeUnavailableError(f"MT5 price request failed: {result.get('message')}")
         value = result.get("price") or result.get("ask") or result.get("bid")
         if value is None:
-            raise ExchangeUnavailableError("the bridge did not return a price")
+            raise NoMarketPriceError(f"the broker returned no live price for {symbol}")
         price = Decimal(str(value))
         if price <= 0:
             # A just-selected symbol answers (0, 0, 0) before its feed starts.
             # Treating that as a price denied a gold signal as "no entry price"
             # on 2026-12-07. Zero is not a quote.
-            raise ExchangeUnavailableError(
-                f"MT5 returned no positive price for {symbol} (got {value})"
+            raise NoMarketPriceError(
+                f"the broker returned no positive price for {symbol} (got {value})"
             )
         raw_tick_value = result.get("tick_value")
         if raw_tick_value not in (None, ""):

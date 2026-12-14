@@ -94,7 +94,12 @@ from src.domain.enums import (
 from src.domain.money import ONE
 from src.domain.risk import RiskSettings, with_venue_costs
 from src.domain.signal import SignalIntent, split_by_entry
-from src.exchanges.errors import AmbiguousResultError, ExchangeError, SymbolNotSupportedError
+from src.exchanges.errors import (
+    AmbiguousResultError,
+    ExchangeError,
+    NoMarketPriceError,
+    SymbolNotSupportedError,
+)
 from src.exchanges.models import Balance, SymbolSpec
 from src.exchanges.port import (
     EntryRequest,
@@ -573,6 +578,19 @@ class Executor:
             # spec so sizing uses the real value.
             spec = adapter.spec(intent.symbol)
             balance = await adapter.fetch_balance()
+        except NoMarketPriceError:
+            # The bridge and terminal answered, but this account has no live
+            # quote for the symbol (the live Aron account streams XAUUSD while
+            # USDCAD/GBPNZD stay silent). That is one clear denial, not
+            # "the exchange did not respond" retried every few seconds.
+            return await self._deny_early(
+                parsed_signal_id,
+                route,
+                account,
+                profile,
+                intent,
+                Denial(DenyCode.NO_MARKET_PRICE, {"symbol": intent.symbol}),
+            )
         except ExchangeError as exc:
             return self._skipped(route, f"could not read the venue: {exc}")
 
