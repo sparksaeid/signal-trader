@@ -49,3 +49,10 @@ zero.
 Unit tests pin the USD tick-value fallback and the `tick_value_missing` refusal.
 Trade 153 is the live evidence of the old mislabel. A new test signal with the
 same shape is executed after the v1.4.8 deploy to record the corrected refusal.
+
+Deployed 2026-12-14: v1.4.8 at `745478b` (image
+`sha256:7796471c801e3464c6578f2fd40cb4cdb7bad7e92a00cdf5553b2dc1f703c5db`,
+readiness 200, package 1.4.8). Test signal 2505 (same XAUUSD BUY NOW, stop 3684)
+produced trade 154: `denied` / `risk_exceeded`, loss `46.31` USD, risk
+`434.43%` of the 10.66 account against the 100% cap. The stop was accepted; the
+refusal is the real size/risk problem, not a wrong-side stop.
