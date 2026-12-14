@@ -6,6 +6,21 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.4.10] - 2026-12-14
+
+### Fixed
+
+- A broker symbol this account cannot trade (MT5 `trade_mode` disabled or
+  close-only) is excluded from resolution and refused `unknown_symbol` rather
+  than sent to a price request that returns "the bridge did not return a price".
+- The bridge `ping` returns the terminal's `trade_tick_value` once the symbol has
+  a quote; the adapter applies it to the symbol spec and the executor re-reads
+  the spec after fetching the price. A non-USD active symbol (GBPNZD) no longer
+  sizes on a stale zero tick value.
+- Removed the select-all-symbols pass at sync, which could overload the live
+  terminal's Market Watch. The worker selects a symbol on demand and waits 15
+  seconds for its first quote.
+
 ## [1.4.9] - 2026-12-14
 
 ### Fixed

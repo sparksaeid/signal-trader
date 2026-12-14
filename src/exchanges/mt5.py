@@ -19,6 +19,7 @@ import re
 import time
 import uuid
 from collections.abc import AsyncIterator, Mapping, Sequence
+from dataclasses import replace
 from decimal import Decimal
 from typing import Any
 
@@ -239,7 +240,32 @@ class Mt5Adapter:
             raise ExchangeUnavailableError(
                 f"MT5 returned no positive price for {symbol} (got {value})"
             )
+        raw_tick_value = result.get("tick_value")
+        if raw_tick_value not in (None, ""):
+            try:
+                tick_value = Decimal(str(raw_tick_value))
+            except Exception:
+                tick_value = ZERO
+            if tick_value > ZERO:
+                # The terminal computes trade_tick_value after the symbol gets
+                # its first quote. The snapshot was synced before that, so an
+                # active non-USD quote (GBPNZD) still had 0 there; the ping
+                # brings the real value and the next spec() call uses it.
+                self._apply_tick_value(symbol, tick_value)
         return price
+
+    def _apply_tick_value(self, symbol: str, tick_value: Decimal) -> None:
+        try:
+            key = _resolve_symbol(self._specs, symbol)
+        except SymbolNotSupportedError:
+            return
+        spec = self._specs[key]
+        if spec.tick_value is not None and spec.tick_value > ZERO:
+            return
+        updated = replace(spec, tick_value=tick_value)
+        self._specs[key] = updated
+        self._specs[spec.symbol] = updated
+        self._specs[spec.symbol.upper()] = updated
 
     # ------------------------------------------------------------------ account
 
@@ -838,7 +864,7 @@ def _resolve_symbol(specs: Mapping[str, SymbolSpec], symbol: str) -> str:
     """
     candidates = _symbol_candidates(symbol)
     for key in candidates:
-        if key in specs:
+        if key in specs and specs[key].is_active:
             return key
     for key in candidates:
         # Prefix matching is for a broker suffix on a quote-paired symbol
@@ -847,7 +873,7 @@ def _resolve_symbol(specs: Mapping[str, SymbolSpec], symbol: str) -> str:
         # on the live Aron account and the price request then failed.
         if len(key) < 6:
             continue
-        prefixed = [name for name in specs if name.startswith(key)]
+        prefixed = [name for name in specs if name.startswith(key) and specs[name].is_active]
         if prefixed:
             return min(prefixed, key=len)
     raise SymbolNotSupportedError(
@@ -927,6 +953,13 @@ def _spec_from_ea(raw: dict[str, Any], name: str, settle: str) -> SymbolSpec:
         # USD-quoted instrument the per-tick value is contract_size * tick.
         tick_value = contract * tick
     instrument = InstrumentKind.METAL if base in ("XAU", "XAG") else InstrumentKind.FOREX
+    raw_mode = raw.get("trade_mode")
+    try:
+        trade_mode = int(raw_mode) if raw_mode is not None else 4
+    except (TypeError, ValueError):
+        trade_mode = 4
+    # 0 disabled, 3 close-only: this account cannot open a new position.
+    is_active = trade_mode not in (0, 3)
     return SymbolSpec(
         symbol=name,
         exchange_symbol=str(raw.get("symbol") or name),
@@ -942,7 +975,7 @@ def _spec_from_ea(raw: dict[str, Any], name: str, settle: str) -> SymbolSpec:
         min_qty=_dec_or_none(raw.get("volume_min")) or Decimal("0.01"),
         max_qty=_dec_or_none(raw.get("volume_max")),
         max_leverage=None,
-        is_active=True,
+        is_active=is_active,
         fetched_at=utcnow(),
     )
 

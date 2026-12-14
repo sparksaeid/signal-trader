@@ -120,6 +120,8 @@
 | Corrected XAUUSD refusal | test signal 2505 / trade 154, 2026-12-14 | pass | stop 3684 accepted (no wrong-side); refusal is `risk_exceeded`, loss `46.31` USD = `434.43%` of the 10.66 account against the 100% cap |
 | US30 vs US30YTBond | unit | pass | bare `US30` is exact-only; it no longer resolves to the 30-year bond |
 | Live no-price signals | signals 2621/2622/2623, 2026-12-14 | cause fixed, live pending | US30 mapped to the bond; USDCAD/GBPNZD were unselected and the 5s tick wait expired. v1.4.9 selects unconditionally, waits 15s, and refreshes all tick values at sync. |
+| Account-disabled symbols | unit | pass | `trade_mode` 0/3 marks the spec inactive; the resolver skips it; USDCAD ping after v1.4.9 returned XAUUSD `3729.9`, USDCAD `null` |
+| Tick value from ping | code | pass | worker `ping` returns `trade_tick_value`; adapter applies it; executor re-reads the spec after `mark_price` |
 | Release v1.4.7 | tag `v1.4.7` at `7d74a56`, PR #48 | pass | versions 1.4.7; CI run `49269157338` backend/miniapp/docker all pass |
 | Production deploy v1.4.7 | VPS `/home/signal/app` at `7d74a56` | pass | image `sha256:9839707d2453b0e4895dd1377c8f6e81340efd4ba7a521a1d8fb3ab3b822bbaa`; readiness 200; package 1.4.7 |
 | Release v1.4.5 | tag `v1.4.5` at `d1c3abb`, PR #44 | pass | versions 1.4.5; CI run `49218928896` backend/miniapp/docker all pass |
@@ -312,6 +314,22 @@ refreshes its tick value. Existing links need an agent restart and a fresh sync.
 Live evidence after deploy: the fresh snapshot has non-zero USDCAD/GBPNZD tick
 values and no US30; a test signal reads a price and reaches sizing; US30 is
 `unknown_symbol`.
+
+## v1.4.10 - only a tradable symbol is priced
+
+After v1.4.9 a direct ping on link 9 returned XAUUSD `3729.9` but USDCAD `null`,
+and the fresh snapshot had `tick_value=0` for USDCAD/GBPNZD/XAUUSD. The v1.4.9
+select-all pass also put every symbol in Market Watch.
+
+v1.4.10 carries `trade_mode` in the snapshot; disabled/close-only symbols are
+inactive and the resolver skips them, so the account gets `unknown_symbol` rather
+than a price request. The worker `ping` returns `trade_tick_value` once a quote
+exists; the adapter applies it to the spec and the executor re-reads the spec
+after fetching the price. The select-all-at-sync pass is removed; a symbol is
+selected on demand and waited up to 15 seconds.
+
+Live evidence after deploy: the snapshot trade modes for USDCAD/GBPNZD and the
+new test signals' outcomes.
 
 ## Manual acceptance gates
 
