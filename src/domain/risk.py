@@ -562,8 +562,15 @@ def _budget_and_quantity(
     defect this project exists not to repeat.
     """
     per_unit = _risk_per_unit(market, distance, buffer)
-    if per_unit <= ZERO:  # pragma: no cover - validate_stop already rejects this
-        raise TradeDeniedError(DenyCode.INVALID_STOP, distance=str(distance))
+    if per_unit <= ZERO:
+        # A zero tick value is a symbol-spec problem, not a wrong-side stop.
+        # The live MT5 XAUUSD reported 0 and every sizing attempt was labelled
+        # invalid_stop; the owner was told the stop was on the wrong side.
+        raise TradeDeniedError(
+            DenyCode.TICK_VALUE_MISSING,
+            symbol=getattr(market, "symbol", ""),
+            distance=str(distance),
+        )
 
     if settings.risk_mode is RiskMode.FIXED_USD:
         budget = settings.risk_value

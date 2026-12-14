@@ -21,7 +21,7 @@ from hypothesis import settings as hyp_settings
 from hypothesis import strategies as st
 
 from src.domain.deny import DenyCode, TradeDeniedError
-from src.domain.enums import LeverageMode, RiskMode, Side
+from src.domain.enums import InstrumentKind, LeverageMode, RiskMode, Side
 from src.domain.money import ZERO
 from src.domain.risk import (
     RiskSettings,
@@ -221,6 +221,37 @@ def test_a_stop_on_the_wrong_side_of_the_entry_is_refused() -> None:
                 leverage=5,
             )
         assert exc.value.denial.code is DenyCode.INVALID_STOP
+
+
+def test_a_symbol_with_no_tick_value_is_not_a_wrong_side_stop() -> None:
+    """The live MT5 XAUUSD reported tick_value 0 and sizing called it
+    invalid_stop although the stop was on the right side. It is a spec problem.
+    """
+    metal = SymbolSpec(
+        symbol="XAUUSD",
+        exchange_symbol="XAUUSD.",
+        base="XAU",
+        quote="USD",
+        settle="USD",
+        tick_size=Decimal("0.01"),
+        step_size=Decimal("0.01"),
+        contract_size=Decimal("100"),
+        tick_value=ZERO,
+        instrument_kind=InstrumentKind.METAL,
+        min_qty=Decimal("0.01"),
+        max_qty=Decimal("100"),
+    )
+    with pytest.raises(TradeDeniedError) as exc:
+        size_position(
+            settings=frictionless(risk_mode=RiskMode.FIXED_USD, risk_value=Decimal(5)),
+            side=Side.LONG,
+            entry_prices=(Decimal(3600),),
+            stop=Decimal(3595),
+            market=metal,
+            equity=Decimal("10.66"),
+            leverage=100,
+        )
+    assert exc.value.denial.code is DenyCode.TICK_VALUE_MISSING
 
 
 def test_a_stop_further_than_the_profile_allows_is_refused() -> None:

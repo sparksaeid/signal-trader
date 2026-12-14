@@ -85,6 +85,9 @@ class DenyCode(StrEnum):
     #: cannot be sized against a zero quote.
     NO_MARKET_PRICE = "no_market_price"
     INVALID_STOP = "invalid_stop"
+    #: The venue's symbol spec has no usable tick value, so a lot's risk cannot
+    #: be measured. A setup problem, not a wrong-side stop.
+    TICK_VALUE_MISSING = "tick_value_missing"
     STOP_TOO_WIDE = "stop_too_wide"
     STOP_TOO_TIGHT = "stop_too_tight"
     TARGETS_INCONSISTENT = "targets_inconsistent"
@@ -242,6 +245,16 @@ LABELS: dict[DenyCode, dict[Language, str]] = {
     DenyCode.INVALID_STOP: {
         Language.FA: "حد ضرر نامعتبر است (در سمت اشتباه یا برابر ورود)",
         Language.EN: "The stop-loss is invalid: wrong side of the entry, or equal to it",
+    },
+    DenyCode.TICK_VALUE_MISSING: {
+        Language.FA: (
+            "بروکر برای این نماد ارزش هر تیک را برنگردانده، پس ریسک لات قابل محاسبه نیست. "
+            "نماد را در ترمینال به Market Watch اضافه کنید و دوباره همگام‌سازی کنید."
+        ),
+        Language.EN: (
+            "The venue reported no tick value for this symbol, so a lot's risk cannot be "
+            "measured. Add the symbol to the terminal's Market Watch and re-sync."
+        ),
     },
     DenyCode.STOP_TOO_WIDE: {
         Language.FA: "فاصله‌ی حد ضرر از حد مجاز بیشتر است",

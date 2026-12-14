@@ -113,6 +113,8 @@
 | Per-position P&L (live) | `/system/state` account 4, 2026-12-14 | pass | EURAUD trade 103 `+8.52` vs trade 115 `-3.52`; GBPJPY trade 114 `-0.58` vs trade 134 `-1.39` |
 | Funded MT5 zero equity | unit | pass | balance `10.66`, equity/free `0`, no positions -> equity/free `10.66` |
 | Real gold pending order | account 9, 2026-12-14 | blocked | test signal 2485 / trade 152 reached the planner and was denied `invalid_stop` (distance 5, inside the 20 bps cost buffer). It passed the balance gate. 0.01 XAUUSD at 100 oz / 1:100 needs ~37 USD margin against 10.66 USD; no order placed. |
+| Valid stop / zero tick | unit | pass | XAUUSD `tick_value=0` falls back to `100 × 0.01 = 1.0`; a zero per-unit raises `tick_value_missing`, not `invalid_stop` |
+| Owner XAUUSD signal | trade 153, 2026-12-14 | mislabelled, fixed | stop 3684 is below the 3694 entry; the refusal was a zero per-unit value. v1.4.8 names the real reason. |
 | Release v1.4.7 | tag `v1.4.7` at `7d74a56`, PR #48 | pass | versions 1.4.7; CI run `49269157338` backend/miniapp/docker all pass |
 | Production deploy v1.4.7 | VPS `/home/signal/app` at `7d74a56` | pass | image `sha256:9839707d2453b0e4895dd1377c8f6e81340efd4ba7a521a1d8fb3ab3b822bbaa`; readiness 200; package 1.4.7 |
 | Release v1.4.5 | tag `v1.4.5` at `d1c3abb`, PR #44 | pass | versions 1.4.5; CI run `49218928896` backend/miniapp/docker all pass |
@@ -266,6 +268,20 @@ TP 3615) produced trade 152: `denied` / `invalid_stop` / distance `5`, which
 means it passed the balance gate. The gold order was not placed: the 5 USD stop
 is inside the 20 bps cost buffer, and 0.01 XAUUSD at 100 oz / 1:100 needs about
 37 USD margin against 10.66 USD.
+
+## v1.4.8 - a valid stop is not "on the wrong side"
+
+The owner's XAUUSD BUY NOW (entry 3694, limit 3689, stop 3684) was refused as a
+wrong-side stop. The stop is below the entry. The live `XAUUSD.` spec carried
+`tick_value=0`; `_risk_per_unit` returned zero and `_budget_and_quantity`
+raised `invalid_stop` with only a distance. For a USD-quoted symbol the tick
+value now falls back to `contract_size × tick_size` (100 × 0.01 = 1.0); a truly
+zero per-unit value raises `tick_value_missing`, with a Market Watch sentence.
+
+Live: trade 153 is the old mislabel (distance 45.9). After v1.4.8 the same
+signal is refused for its size, not its stop: the market stop distance is 45.9
+USD, 0.01 lot risks 45.9 USD against profile 6's 5 USD budget, and 0.01 XAUUSD
+needs about 37 USD margin at 1:100 against 10.66 USD. No gold order is placed.
 
 ## Manual acceptance gates
 

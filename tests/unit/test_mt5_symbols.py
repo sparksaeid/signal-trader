@@ -99,3 +99,26 @@ def test_oil_signals_find_the_brokers_wti_name() -> None:
     specs = {"WTIUSD": _spec("WTIUSD")}
     assert _resolve_symbol(specs, "USOIL/USDT:USDT") == "WTIUSD"
     assert "WTIUSD" in _symbol_candidates("USOIL/USDT:USDT")
+
+
+def test_a_zero_tick_value_falls_back_for_a_usd_quote() -> None:
+    """The live terminal reported XAUUSD tick_value 0; sizing then died as
+    invalid_stop although the stop was on the right side. For a USD quote the
+    value is contract_size * tick.
+    """
+    from src.exchanges.mt5 import _spec_from_ea
+
+    spec = _spec_from_ea(
+        {
+            "symbol": "XAUUSD.",
+            "tick_size": "0.01",
+            "digits": 2,
+            "contract_size": "100",
+            "tick_value": "0",
+            "volume_step": "0.01",
+            "volume_min": "0.01",
+        },
+        "XAUUSD.",
+        "USD",
+    )
+    assert spec.tick_value == Decimal("1.0")
