@@ -39,7 +39,7 @@ from src.api.hub import Hub
 from src.config.logging import get_logger
 from src.db.models.account import BalanceSnapshot
 from src.db.uow import UnitOfWorkFactory
-from src.domain.enums import ACTIVE_TRADE_STATUSES, Side
+from src.domain.enums import ACTIVE_TRADE_STATUSES, ExchangeCode, Side
 from src.exchanges.errors import ExchangeError, NotSupportedError
 from src.exchanges.models import Balance, OrderSnapshot, PositionSnapshot
 from src.exchanges.port import ExchangeAdapter
@@ -80,15 +80,26 @@ PRICE_INTERVAL_SECONDS = 0.25
 MARK_POLL_SECONDS = 3.0
 
 
-def at_price(position: PositionSnapshot, price: Decimal | None) -> PositionSnapshot:
+def at_price(
+    position: PositionSnapshot, price: Decimal | None, *, derive: bool = True
+) -> PositionSnapshot:
     """The position as it stands at the last traded price.
 
     What the owner compares against is a chart, and a chart draws trades, not
-    the mark. The open result is re-derived at the same price so the two
-    numbers on a card agree; the venue's own figure is mark-based and is kept
-    when there is no last price or no entry to measure from.
+    the mark. On a venue whose ``contracts`` are base units (BingX), the open
+    result is re-derived at the same price so the two numbers on a card agree.
+
+    **MT5 reports lots, not units.** Re-deriving there multiplies a 0.05-lot
+    EURUSD move by 0.05 instead of 100,000 and produced ``0.0000315`` for a
+    +3.15 position -- a card that read 0.00. ``derive=False`` keeps the venue's
+    own ``profit``, which is the figure that settles, and only updates the
+    last-traded price used for the chart.
     """
-    if price is None or position.entry_price is None:
+    if price is None:
+        return position
+    if not derive:
+        return replace(position, last_price=price)
+    if position.entry_price is None:
         return position
     direction = Decimal(1) if position.side is Side.LONG else Decimal(-1)
     return replace(
@@ -318,7 +329,13 @@ class StreamSupervisor:
             try:
                 for position in await adapter.fetch_positions(sorted(symbols)):
                     last = await self._last(adapter, position.symbol)
-                    self._publish_price(at_price(position, last))
+                    self._publish_price(
+                        at_price(
+                            position,
+                            last,
+                            derive=adapter.code != ExchangeCode.MT5.value,
+                        )
+                    )
                     priced.add(position.symbol)
             except ExchangeError as exc:
                 log.debug("streams.mark_poll_positions", account_id=account_id, error=str(exc))
