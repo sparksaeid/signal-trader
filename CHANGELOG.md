@@ -6,6 +6,18 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.4.5] - 2026-12-14
+
+### Fixed
+
+- A denied MT5 trade's card reads the broker's instrument (`XAUUSD`,
+  `WTIUSD`, `US30`) instead of the exchange pair (`XAU/USDT`), and the denial
+  sentence is venue-neutral and uses the same spelling.
+- MT5 open P&L now uses the venue's own `profit`. The mark poll re-derived it
+  from price × contracts, but MT5 reports lots, so a `+3.15` EURUSD position
+  rendered as `0.0000315` and the card read `0.00`. BingX keeps the
+  last-price derivation.
+
 ## [1.4.4] - 2026-12-14
 
 ### Fixed

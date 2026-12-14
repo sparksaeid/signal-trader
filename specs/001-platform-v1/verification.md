@@ -103,6 +103,8 @@
 | MT5 funded balance (live) | account 9, VPS, 2026-12-12 | pass | latest sample `2496` is `10.66 USD`, free `10.66`, equity `10.66`; the false zero sample `2484` was deleted; `mt5_link.account_snapshot` holds balance/equity `10.66` and leverage `100` |
 | MT5 symbol sync | links 6 and 9, VPS, 2026-12-14 | pass | `sync_symbols` returned `[]` at 08:44 on 12-12 because the worker filtered Aron's `EURUSD.`/`WTIUSD.` names against the canonical list. v1.4.4 returns the broker's full list; the 04:53 re-sync returned **575** for links 6 and 9, and links 4/6/9 all hold 575. |
 | MT5 WTI alias | unit | pass | `USOIL/USDT:USDT` resolves to the broker's `WTIUSD` |
+| Broker card spelling | unit | pass | a denied MT5 card reads `XAUUSD` / `WTIUSD` / `US30`, never `XAU/USDT` |
+| MT5 venue P&L | unit | pass | `at_price(..., derive=False)` keeps the venue's `+3.15` instead of the lot-derived `0.0000315` |
 | Broker card suffix | unit | pass | a denied MT5 trade with no `exchange_symbol` reads `XAU/USDT`, not `XAU/USDT:USDT` |
 | Release v1.4.4 | tag `v1.4.4` at `e534f5e`, PR #42 | pass | versions 1.4.4; CI run `49214274984` backend/miniapp/docker all pass |
 | Production deploy v1.4.4 | VPS `/home/signal/app` at `e534f5e` | pass | image `sha256:924410ade075fe03f091ac4fd2355128c462518342a0dce586316662fd8eef06`; readiness 200; package 1.4.4; accounts 3, unhealthy 0; adapters for 4/6/9 started and healthy |
@@ -174,6 +176,25 @@ and no positions; `channel_account_routing` is empty, so the next routed signal
 is the live resolution test. With specs loaded, the mark poll can now publish
 the venue's unrealized P&L for an open MT5 position; the dashboard's headline
 P&L remains realized-only.
+
+## v1.4.5 - the broker card and the venue's P&L
+
+The owner's denied MT5 cards read `XAU/USDT`, and the Aron Demo positions read
+`0.00`. A denied trade never reaches the venue, so it has no `exchange_symbol`;
+the card fell back to the exchange pair. And `at_price` re-derived the open
+result as `(last - entry) * contracts`; MT5 reports **lots**, so a `+3.15`
+EURUSD position became `0.0000315`, which formats as `0.00`.
+
+v1.4.5 resolves the card through `broker_display` (`XAUUSD`, `WTIUSD`, `US30`)
+and makes the denial sentence venue-neutral. On MT5 the mark poll now keeps the
+venue's own `unrealized_pnl` (`derive=False`) and only updates the last-traded
+price; BingX keeps the last-price derivation its cards were designed around.
+Unit tests pin both. Live evidence after the deploy: `/system/state` for account
+4 returns the venue's profit values, not the lot-derived fractions.
+
+Known limit: the mark cache and the client price store are keyed by symbol, so
+two open positions in the same symbol on one account share the last position's
+P&L.
 
 ## Manual acceptance gates
 

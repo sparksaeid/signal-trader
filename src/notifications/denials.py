@@ -24,6 +24,7 @@ from typing import Any
 
 from src.domain.deny import DenyCode, label
 from src.domain.enums import Language
+from src.domain.symbols import broker_display
 from src.notifications import format as fmt
 
 Explainer = Callable[[Mapping[str, Any], Language], str | None]
@@ -172,13 +173,14 @@ def _unknown_symbol(d: Mapping[str, Any], lang: Language) -> str | None:
     symbol = d.get("symbol")
     if not symbol:
         return None
-    # A canonical ccxt pair carries the internal settle suffix (`:USDT`); the
-    # owner should read the pair, not the parser's storage detail.
-    display = str(symbol).split(":", 1)[0]
+    # A canonical ccxt pair carries the internal settle suffix (`:USDT`) and
+    # the exchange's slash. A broker reads the instrument as `XAUUSD` /
+    # `WTIUSD`; the neutral sentence is true for both a broker and an exchange.
+    display = broker_display(str(symbol))
     return (
-        f"مقصد معامله، قرارداد آتی {display} را ندارد."
+        f"مقصد معامله، نماد {display} را ندارد."
         if lang is Language.FA
-        else f"The venue lists no perpetual for {display}."
+        else f"The venue does not list {display}."
     )
 
 

@@ -30,6 +30,7 @@ from src.api.schemas.signals import (
 from src.config.logging import get_logger
 from src.db.uow import UnitOfWork
 from src.domain.enums import Language, TradeStatus, VenueKind
+from src.domain.symbols import broker_display
 from src.notifications.denials import explain
 
 log = get_logger(__name__)
@@ -70,13 +71,7 @@ def _display_broker(canonical: str | None) -> str | None:
     crypto perpetual. A USDT quote is the parser's spelling of a USD instrument
     on MT5 -- the terminal lists ``XAUUSD``, not ``XAUUSDT``.
     """
-    pair = _display_pair(canonical)
-    if not pair:
-        return None
-    base, separator, quote = pair.partition("/")
-    if not separator:
-        return pair
-    return f"{base}{'USD' if quote.upper() == 'USDT' else quote}"
+    return broker_display(canonical) if canonical else None
 
 
 def _display_symbol(
@@ -98,11 +93,12 @@ def _display_symbol(
         first = trades[0]
         if venues.get(int(first.exchange_account_id)) is VenueKind.MT5:
             symbol = str(first.symbol)
-            if ":" in symbol:
-                # A denied trade never reached the venue, so it has no broker
-                # spelling. Do not show the internal ccxt settle suffix on a
-                # broker card; the pair is the honest fallback.
-                return _display_pair(symbol) or symbol
+            if ":" in symbol or "/" in symbol:
+                # A denied trade never reached the venue, so it has no
+                # exchange_symbol. The route is still MT5, so read the
+                # instrument the way that broker spells it, not as the
+                # exchange pair the parser stored.
+                return _display_broker(symbol) or _display_pair(symbol) or symbol
             return symbol
         return _display_pair(str(first.symbol))
 

@@ -61,6 +61,8 @@ class _Factory:
 
 
 class _Adapter:
+    code = "bingx"
+
     def __init__(self, positions: Sequence[PositionSnapshot], marks: dict[str, Decimal]) -> None:
         self._positions = positions
         self._marks = marks
@@ -212,3 +214,19 @@ def test_a_short_gains_when_the_price_falls() -> None:
     assert at_price(short, Decimal(2490)).last_price == Decimal(2490)
     assert at_price(short, Decimal(2490)).mark_price is None
     assert at_price(short, None) is short
+
+
+def test_mt5_lots_keep_the_venues_profit() -> None:
+    """MT5 reports lots, so re-deriving from a price and 0.05 lots is wrong."""
+    from src.trading.streams import at_price
+
+    position = PositionSnapshot(
+        symbol="EURUSD",
+        side=Side.LONG,
+        contracts=Decimal("0.05"),
+        entry_price=Decimal("1.07798"),
+        unrealized_pnl=Decimal("3.15"),
+    )
+    priced = at_price(position, Decimal("1.07861"), derive=False)
+    assert priced.unrealized_pnl == Decimal("3.15")
+    assert priced.last_price == Decimal("1.07861")
