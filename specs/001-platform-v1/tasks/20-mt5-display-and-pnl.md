@@ -44,6 +44,13 @@ Unit tests pin the broker display (`XAUUSD`, `WTIUSD`, `US30`) and the MT5
 deployment: `/system/state` for Aron Demo returns the venue's `profit` values,
 not the lot-derived fractions. Recorded in `verification.md`.
 
+Deployed 2026-12-14: v1.4.5 at `d1c3abb` (image
+`sha256:79dcb9e34bce47bc87ae9062f0a74cf2dcf3b945c8e5a0ddf52b8708f43a65f1`,
+readiness 200, package 1.4.5). `/api/v1/signals` returns `XAUUSD` for
+`XAU/USDT:USDT` and `WTIUSD` for `USOIL/USDT:USDT`. `/system/state` for account 4
+returns EURUSD `+3.5`, AUDJPY `+2.35`, EURJPY `-1.05`, GBPJPY `-0.66` and EURAUD
+`-6.32`.
+
 Known limit: the mark cache and the client price store are keyed by symbol, so
 two open positions in the **same symbol on one account** share the last
 position's P&L. The profile can allow up to five per symbol; fixing that needs a
