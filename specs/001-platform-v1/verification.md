@@ -108,6 +108,9 @@
 | Per-position P&L | unit | pass | the mark/frame/store key is the trade id; two EURAUD positions keep `7.39` and `-5.41` |
 | One take-profit target | unit | pass | `MIN_TARGETS=1`; a single rung is 100% and the server derives `tp_count=1` |
 | Daily loss cap (broker) | UI test | pass | Advanced on an MT5 account contains both `dailyLoss` and `notionalCap` rows |
+| Release v1.4.6 | tag `v1.4.6` at `c6c5595`, PR #46 | pass | versions 1.4.6; CI run `49226588226` backend/miniapp/docker all pass |
+| Production deploy v1.4.6 | VPS `/home/signal/app` at `c6c5595` | pass | image `sha256:94fcfeea90c637e3a2a74dab4b1762a8930654c1e3e434adf9739cf3f50be630`; readiness 200; package 1.4.6 |
+| Per-position P&L (live) | `/system/state` account 4, 2026-12-14 | pass | EURAUD trade 103 `+8.52` vs trade 115 `-3.52`; GBPJPY trade 114 `-0.58` vs trade 134 `-1.39` |
 | Release v1.4.5 | tag `v1.4.5` at `d1c3abb`, PR #44 | pass | versions 1.4.5; CI run `49218928896` backend/miniapp/docker all pass |
 | Production deploy v1.4.5 | VPS `/home/signal/app` at `d1c3abb` | pass | image `sha256:79dcb9e34bce47bc87ae9062f0a74cf2dcf3b945c8e5a0ddf52b8708f43a65f1`; readiness 200; package 1.4.5 |
 | Broker card live | `/api/v1/signals` on the VPS, 2026-12-14 | pass | `XAU/USDT:USDT` -> `XAUUSD`, `USOIL/USDT:USDT` -> `WTIUSD`, `EUR/USDT:USDT` -> `EURUSD` |
@@ -232,6 +235,11 @@ both `dailyLoss` and `notionalCap` are present.
 
 Live evidence after the deploy: `/system/state` for Aron Demo returns different
 P&L for trades 103 and 115 (EURAUD) and 114 and 134 (GBPJPY).
+
+Live evidence: v1.4.6 is deployed at `c6c5595` (image
+`sha256:94fcfeea90c637e3a2a74dab4b1762a8930654c1e3e434adf9739cf3f50be630`,
+readiness 200, package 1.4.6). `/system/state` returns EURAUD trade 103 `+8.52`
+and trade 115 `-3.52`; GBPJPY trade 114 `-0.58` and trade 134 `-1.39`.
 
 ## Manual acceptance gates
 

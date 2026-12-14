@@ -50,3 +50,9 @@ Unit tests pin the per-trade mark and frame, the client store key, the two
 same-symbol cards and the broker Advanced rows. Live evidence after the v1.4.6
 deployment: `/system/state` for Aron Demo returns different P&L for trade 103
 and trade 115 (EURAUD) and for 114 and 134 (GBPJPY).
+
+Deployed 2026-12-14: v1.4.6 at `c6c5595` (image
+`sha256:94fcfeea90c637e3a2a74dab4b1762a8930654c1e3e434adf9739cf3f50be630`,
+readiness 200, package 1.4.6). Live: EURAUD 103 `+8.52`, 115 `-3.52`; GBPJPY 114
+`-0.58`, 134 `-1.39`. The Mini App bundle contains the trade-keyed price store
+and the single-target editor.
