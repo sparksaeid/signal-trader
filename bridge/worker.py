@@ -252,12 +252,16 @@ def execute(command: dict) -> dict:
     payload = command.get("payload") or {}
     if kind == "ping":
         price = None
+        tick_value = None
         for symbol in payload.get("symbols") or []:
             tick = _tick(str(symbol))
             if tick is not None:
                 price = str(tick.ask or tick.bid or tick.last)
+                info = mt5.symbol_info(str(symbol))
+                if info is not None and info.trade_tick_value:
+                    tick_value = str(info.trade_tick_value)
                 break
-        return {"status": "OK", "price": price, "retcode": None}
+        return {"status": "OK", "price": price, "tick_value": tick_value, "retcode": None}
 
     if kind == "sync_account":
         account = mt5.account_info()
@@ -444,29 +448,24 @@ def _symbols() -> list[dict]:
     account unable to resolve any signal. The adapter resolves canonical names
     against the broker's list; the list itself must be the broker's, unfiltered.
     """
-    rows = list(mt5.symbols_get() or ())
-    # Select every symbol, not just the configured list: a symbol absent from
-    # Market Watch reports trade_tick_value 0, and a non-USD quote then has no
-    # USD fallback (GBPNZD's tick value was 0 while it was unselected). One
-    # selection pass at sync time gives every spec a real tick value.
-    for info in rows:
-        mt5.symbol_select(info.name, True)
-    time.sleep(1)
     out: list[dict] = []
-    for info in rows:
-        fresh = mt5.symbol_info(info.name) or info
+    for info in mt5.symbols_get() or ():
         out.append(
             {
-                "symbol": fresh.name,
-                "digits": int(fresh.digits),
-                "point": str(fresh.point),
-                "tick_size": str(fresh.trade_tick_size or fresh.point),
-                "tick_value": str(fresh.trade_tick_value),
-                "contract_size": str(fresh.trade_contract_size),
-                "volume_min": str(fresh.volume_min),
-                "volume_step": str(fresh.volume_step),
-                "volume_max": str(fresh.volume_max),
-                "stops_level": int(fresh.trade_stops_level),
+                "symbol": info.name,
+                "digits": int(info.digits),
+                "point": str(info.point),
+                "tick_size": str(info.trade_tick_size or info.point),
+                "tick_value": str(info.trade_tick_value),
+                "contract_size": str(info.trade_contract_size),
+                "volume_min": str(info.volume_min),
+                "volume_step": str(info.volume_step),
+                "volume_max": str(info.volume_max),
+                "stops_level": int(info.trade_stops_level),
+                # 0 disabled, 1 long-only, 2 short-only, 3 close-only, 4 full.
+                # The live account can list a symbol that it does not let this
+                # account trade; that must not reach a price request.
+                "trade_mode": int(info.trade_mode),
             }
         )
     return out

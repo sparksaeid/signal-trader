@@ -129,3 +129,31 @@ def test_a_zero_tick_value_falls_back_for_a_usd_quote() -> None:
         "USD",
     )
     assert spec.tick_value == Decimal("1.0")
+
+
+def test_a_disabled_symbol_is_not_resolved() -> None:
+    from dataclasses import replace
+
+    disabled = replace(_spec("USDCAD"), is_active=False)
+    with pytest.raises(SymbolNotSupportedError):
+        _resolve_symbol({"USDCAD": disabled}, "USDCAD/USDT:USDT")
+
+
+def test_a_disabled_trade_mode_is_inactive() -> None:
+    from src.exchanges.mt5 import _spec_from_ea
+
+    spec = _spec_from_ea(
+        {
+            "symbol": "USDCAD.",
+            "tick_size": "0.00001",
+            "digits": 5,
+            "contract_size": "100000",
+            "tick_value": "1",
+            "volume_step": "0.01",
+            "volume_min": "0.01",
+            "trade_mode": 0,
+        },
+        "USDCAD.",
+        "USD",
+    )
+    assert spec.is_active is False

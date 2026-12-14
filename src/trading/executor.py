@@ -568,6 +568,10 @@ class Executor:
 
         try:
             mark_price = await adapter.mark_price(intent.symbol)
+            # The ping that fetched the price can also have populated a zero
+            # tick_value on the live symbol spec (GBPNZD/NZD quote). Re-read the
+            # spec so sizing uses the real value.
+            spec = adapter.spec(intent.symbol)
             balance = await adapter.fetch_balance()
         except ExchangeError as exc:
             return self._skipped(route, f"could not read the venue: {exc}")

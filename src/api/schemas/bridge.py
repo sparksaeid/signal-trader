@@ -60,6 +60,7 @@ class BridgeResultIn(ApiRequest):
     order: int | None = None
     filled_volume: str | None = None
     price: str | None = None
+    tick_value: str | None = None
     sl: str | None = None
     tp: str | None = None
     message: str | None = None
