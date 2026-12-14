@@ -190,7 +190,9 @@ the signals it receives; `v1.4.5` reads a broker card as `XAUUSD`/`WTIUSD` and
 keeps MT5's own unrealized profit instead of re-deriving it from lots; `v1.4.6`
 keys each position's live P&L by trade id and allows a single take-profit target;
 `v1.4.7` treats a funded MT5 balance as usable when the terminal reports zero
-equity, and opens a channel's Advanced gates so the daily loss cap is visible.
+equity, and opens a channel's Advanced gates so the daily loss cap is visible;
+`v1.4.8` stops a zero live tick value from mislabelling a valid stop as
+wrong-side and names the real sizing/spec refusal.
 `trading_enabled` and `production_ready` stay false until the manual gates have
 evidence, regardless of the code version. On 2026-12-09 the owner explicitly
 overrode this: both are true, the runtime live gate is on and the tenant is

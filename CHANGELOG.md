@@ -6,6 +6,18 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.4.8] - 2026-12-14
+
+### Fixed
+
+- A valid stop is no longer reported as **on the wrong side** when the live
+  MT5 symbol reports `tick_value = 0`. Aron's live `XAUUSD.` did; sizing divided
+  by a zero per-tick value and raised `invalid_stop`, while the signal's stop
+  was 3684 against a 3694 entry. For a USD-quoted symbol the tick value now
+  falls back to `contract_size * tick_size` (100 × 0.01 = 1.0). If the venue
+  truly reports no usable tick value, the denial is `tick_value_missing` with
+  its own sentence, not a wrong-side stop.
+
 ## [1.4.7] - 2026-12-14
 
 ### Fixed

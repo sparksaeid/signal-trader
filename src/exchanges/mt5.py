@@ -916,6 +916,12 @@ def _spec_from_ea(raw: dict[str, Any], name: str, settle: str) -> SymbolSpec:
     tick_value = _dec_or_none(raw.get("tick_value"))
     pip = _dec_or_none(raw.get("pip_size")) or (tick * 10 if digits > 2 else tick)
     base, quote = _split_symbol(name)
+    if (tick_value is None or tick_value <= ZERO) and quote.upper() == "USD":
+        # The live terminal can report trade_tick_value 0 for a symbol that is
+        # not in Market Watch. Aron's live XAUUSD did, and every sizing attempt
+        # died as invalid_stop although the stop was on the right side. For a
+        # USD-quoted instrument the per-tick value is contract_size * tick.
+        tick_value = contract * tick
     instrument = InstrumentKind.METAL if base in ("XAU", "XAG") else InstrumentKind.FOREX
     return SymbolSpec(
         symbol=name,
