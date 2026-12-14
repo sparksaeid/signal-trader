@@ -51,6 +51,17 @@ class ExchangeUnavailableError(TransientExchangeError):
     """Maintenance or an outage."""
 
 
+class NoMarketPriceError(ExchangeError):
+    """The venue answered, but has no live quote for this symbol.
+
+    Distinct from :class:`ExchangeUnavailableError`: the bridge is up and the
+    terminal replied; the account simply has no tick for this instrument (a
+    live account can stream gold while USDCAD/GBPNZD stay silent). The trade is
+    denied ``no_market_price`` -- one row, not a retry loop that blames the
+    exchange for being down.
+    """
+
+
 # --------------------------------------------------------------------------
 # Ambiguous: the request may or may not have taken effect
 # --------------------------------------------------------------------------
