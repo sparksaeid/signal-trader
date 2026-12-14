@@ -27,7 +27,7 @@ worker retried the signal every few seconds with "the exchange did not respond".
   `NoMarketPriceError` and creates a denied trade with `no_market_price`,
   reusing the broker-no-live-price explainer. The retry loop stops because the
   signal now has a trade row.
-- [ ] T2603 **Live verification.** Deploy v1.4.11 and run a new USDCAD/GBPNZD
+- [x] T2603 **Live verification.** Deploy v1.4.11 and run a new USDCAD/GBPNZD
   test signal: it must be one denied row with `no_market_price`, not repeated
   "could not read the venue". US30 remains `unknown_symbol`.
 
@@ -43,3 +43,8 @@ worker retried the signal every few seconds with "the exchange did not respond".
 Live after v1.4.10: XAUUSD ping 3729.9, USDCAD ping null, trade_mode 4 for
 USDCAD/GBPNZD/XAUUSD. A new test signal after v1.4.11 records the corrected
 denial.
+
+Deployed 2026-12-14: v1.4.11 at `0485d94` (image
+`sha256:c7b7fa01286f89af0fefe94f65739ec5c5a63e039f47e67f38584ba06c25df2d`,
+readiness 200, package 1.4.11). Test signal 2628 (USDCAD short) produced trade
+165: denied `no_market_price` with `{"symbol": "USDCAD"}` -- one row, no retry.
