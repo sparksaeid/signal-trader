@@ -115,6 +115,9 @@
 | Real gold pending order | account 9, 2026-12-14 | blocked | test signal 2485 / trade 152 reached the planner and was denied `invalid_stop` (distance 5, inside the 20 bps cost buffer). It passed the balance gate. 0.01 XAUUSD at 100 oz / 1:100 needs ~37 USD margin against 10.66 USD; no order placed. |
 | Valid stop / zero tick | unit | pass | XAUUSD `tick_value=0` falls back to `100 × 0.01 = 1.0`; a zero per-unit raises `tick_value_missing`, not `invalid_stop` |
 | Owner XAUUSD signal | trade 153, 2026-12-14 | mislabelled, fixed | stop 3684 is below the 3694 entry; the refusal was a zero per-unit value. v1.4.8 names the real reason. |
+| Release v1.4.8 | tag `v1.4.8` at `745478b`, PR #50 | pass | versions 1.4.8; CI run `49276194127` backend/miniapp/docker all pass |
+| Production deploy v1.4.8 | VPS `/home/signal/app` at `745478b` | pass | image `sha256:7796471c801e3464c6578f2fd40cb4cdb7bad7e92a00cdf5553b2dc1f703c5db`; readiness 200; package 1.4.8 |
+| Corrected XAUUSD refusal | test signal 2505 / trade 154, 2026-12-14 | pass | stop 3684 accepted (no wrong-side); refusal is `risk_exceeded`, loss `46.31` USD = `434.43%` of the 10.66 account against the 100% cap |
 | Release v1.4.7 | tag `v1.4.7` at `7d74a56`, PR #48 | pass | versions 1.4.7; CI run `49269157338` backend/miniapp/docker all pass |
 | Production deploy v1.4.7 | VPS `/home/signal/app` at `7d74a56` | pass | image `sha256:9839707d2453b0e4895dd1377c8f6e81340efd4ba7a521a1d8fb3ab3b822bbaa`; readiness 200; package 1.4.7 |
 | Release v1.4.5 | tag `v1.4.5` at `d1c3abb`, PR #44 | pass | versions 1.4.5; CI run `49218928896` backend/miniapp/docker all pass |
@@ -282,6 +285,13 @@ Live: trade 153 is the old mislabel (distance 45.9). After v1.4.8 the same
 signal is refused for its size, not its stop: the market stop distance is 45.9
 USD, 0.01 lot risks 45.9 USD against profile 6's 5 USD budget, and 0.01 XAUUSD
 needs about 37 USD margin at 1:100 against 10.66 USD. No gold order is placed.
+
+Live evidence: v1.4.8 is deployed at `745478b` (image
+`sha256:7796471c801e3464c6578f2fd40cb4cdb7bad7e92a00cdf5553b2dc1f703c5db`,
+readiness 200, package 1.4.8). Test signal 2505 (same XAUUSD BUY NOW, stop 3684)
+produced trade 154: `denied` / `risk_exceeded`, loss `46.31` USD, risk
+`434.43%` of the 10.66 account against the 100% cap. The stop was accepted; the
+refusal is now the real size/risk problem.
 
 ## Manual acceptance gates
 
