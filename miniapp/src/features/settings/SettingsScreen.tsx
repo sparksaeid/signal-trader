@@ -1134,6 +1134,7 @@ function GatesSheet({
               <Disclosure
                 className="mt-4"
                 title={c.t('settings.gates.advanced.title')}
+                defaultOpen={Boolean(channelId)}
                 summary={
                   <span className="text-fg-faint text-2xs">
                     {c.t('settings.gates.advanced.count', { n: c.n(advanced.length) })}

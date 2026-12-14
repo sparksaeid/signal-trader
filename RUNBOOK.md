@@ -188,7 +188,9 @@ a hosted MT5 account cannot start instead of timing out with a generic conflict;
 broker's full symbol list and maps WTI crude, so a new MT5 account can resolve
 the signals it receives; `v1.4.5` reads a broker card as `XAUUSD`/`WTIUSD` and
 keeps MT5's own unrealized profit instead of re-deriving it from lots; `v1.4.6`
-keys each position's live P&L by trade id and allows a single take-profit target.
+keys each position's live P&L by trade id and allows a single take-profit target;
+`v1.4.7` treats a funded MT5 balance as usable when the terminal reports zero
+equity, and opens a channel's Advanced gates so the daily loss cap is visible.
 `trading_enabled` and `production_ready` stay false until the manual gates have
 evidence, regardless of the code version. On 2026-12-09 the owner explicitly
 overrode this: both are true, the runtime live gate is on and the tenant is

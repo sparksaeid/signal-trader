@@ -73,6 +73,42 @@ log = get_logger(__name__)
 _SYMBOL_CLEAN = re.compile(r"[^A-Z0-9]")
 
 
+def _balance_from_snapshot(snap: Mapping[str, Any], currency: str) -> Balance:
+    """The account's balance, with the terminal's zero-equity glitch handled.
+
+    MT5 can report ``balance=10.66`` with ``equity=0`` and ``margin_free=0`` for
+    a funded account with no positions -- seen on the real Aron account on
+    2026-12-14, where trades 146 and 147 were denied ``no_balance``. The balance
+    is the settled cash, so when there are no positions and equity/free are
+    zero, use it. Refusing a funded account because the terminal has not
+    populated equity is how a live account appears to have no money.
+    """
+
+    def dec(key: str) -> Decimal:
+        try:
+            value = Decimal(str(snap.get(key, "0")))
+        except Exception:
+            return ZERO
+        return value if value.is_finite() else ZERO
+
+    total = dec("balance")
+    equity = dec("equity")
+    free = dec("margin_free")
+    used = dec("margin_used")
+    positions = snap.get("positions") or ()
+    if total > ZERO and equity <= ZERO and not positions:
+        equity = total
+    if total > ZERO and free <= ZERO and used <= ZERO:
+        free = total
+    return Balance(
+        settle_asset=str(snap.get("currency") or currency),
+        free=free,
+        used=used,
+        total=total,
+        equity=equity,
+    )
+
+
 class Mt5Adapter:
     """One bridge link, presented as an exchange adapter."""
 
@@ -216,17 +252,7 @@ class Mt5Adapter:
             raise ExchangeUnavailableError("the bridge has not reported an account snapshot")
         snap = snapshot
         currency = str(snap.get("currency") or currency)
-
-        def dec(key: str) -> Decimal:
-            return Decimal(str(snap.get(key, "0")))
-
-        return Balance(
-            settle_asset=currency,
-            free=dec("margin_free"),
-            used=dec("margin_used"),
-            total=dec("balance"),
-            equity=dec("equity"),
-        )
+        return _balance_from_snapshot(snap, currency)
 
     async def fetch_positions(
         self, symbols: Sequence[str] | None = None, *, fresh: bool = False

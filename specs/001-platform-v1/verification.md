@@ -111,6 +111,8 @@
 | Release v1.4.6 | tag `v1.4.6` at `c6c5595`, PR #46 | pass | versions 1.4.6; CI run `49226588226` backend/miniapp/docker all pass |
 | Production deploy v1.4.6 | VPS `/home/signal/app` at `c6c5595` | pass | image `sha256:94fcfeea90c637e3a2a74dab4b1762a8930654c1e3e434adf9739cf3f50be630`; readiness 200; package 1.4.6 |
 | Per-position P&L (live) | `/system/state` account 4, 2026-12-14 | pass | EURAUD trade 103 `+8.52` vs trade 115 `-3.52`; GBPJPY trade 114 `-0.58` vs trade 134 `-1.39` |
+| Funded MT5 zero equity | unit | pass | balance `10.66`, equity/free `0`, no positions -> equity/free `10.66` |
+| Real gold pending order | account 9, 2026-12-14 | pending | 0.01 XAUUSD at 1:100 may need ~37 USD margin against 10.66 USD; exact refusal or resting ticket to be recorded after v1.4.7 |
 | Release v1.4.5 | tag `v1.4.5` at `d1c3abb`, PR #44 | pass | versions 1.4.5; CI run `49218928896` backend/miniapp/docker all pass |
 | Production deploy v1.4.5 | VPS `/home/signal/app` at `d1c3abb` | pass | image `sha256:79dcb9e34bce47bc87ae9062f0a74cf2dcf3b945c8e5a0ddf52b8708f43a65f1`; readiness 200; package 1.4.5 |
 | Broker card live | `/api/v1/signals` on the VPS, 2026-12-14 | pass | `XAU/USDT:USDT` -> `XAUUSD`, `USOIL/USDT:USDT` -> `WTIUSD`, `EUR/USDT:USDT` -> `EURUSD` |
@@ -240,6 +242,20 @@ Live evidence: v1.4.6 is deployed at `c6c5595` (image
 `sha256:94fcfeea90c637e3a2a74dab4b1762a8930654c1e3e434adf9739cf3f50be630`,
 readiness 200, package 1.4.6). `/system/state` returns EURAUD trade 103 `+8.52`
 and trade 115 `-3.52`; GBPJPY trade 114 `-0.58` and trade 134 `-1.39`.
+
+## v1.4.7 - a funded MT5 balance and visible caps
+
+Trades 146 and 147 on `111344` were denied `no_balance` with
+`{"equity": "0.0"}`, while `mt5_link.account_snapshot` held balance `10.66`,
+equity/free `0` and no positions. MT5 can report zero equity for a funded
+account before its state is populated. `_balance_from_snapshot` now uses the
+balance for equity and free margin when there are no positions; with positions
+open, the venue's zero is kept. The channel gates sheet opens the Advanced
+section by default so the daily loss cap and notional cap are visible when
+editing a channel's rules.
+
+Live evidence after the deploy: a funded account no longer denies `no_balance`;
+the real gold pending-order attempt and its exact result are recorded next.
 
 ## Manual acceptance gates
 
