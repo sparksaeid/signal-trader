@@ -105,6 +105,10 @@
 | MT5 WTI alias | unit | pass | `USOIL/USDT:USDT` resolves to the broker's `WTIUSD` |
 | Broker card spelling | unit | pass | a denied MT5 card reads `XAUUSD` / `WTIUSD` / `US30`, never `XAU/USDT` |
 | MT5 venue P&L | unit | pass | `at_price(..., derive=False)` keeps the venue's `+3.15` instead of the lot-derived `0.0000315` |
+| Release v1.4.5 | tag `v1.4.5` at `d1c3abb`, PR #44 | pass | versions 1.4.5; CI run `49218928896` backend/miniapp/docker all pass |
+| Production deploy v1.4.5 | VPS `/home/signal/app` at `d1c3abb` | pass | image `sha256:79dcb9e34bce47bc87ae9062f0a74cf2dcf3b945c8e5a0ddf52b8708f43a65f1`; readiness 200; package 1.4.5 |
+| Broker card live | `/api/v1/signals` on the VPS, 2026-12-14 | pass | `XAU/USDT:USDT` -> `XAUUSD`, `USOIL/USDT:USDT` -> `WTIUSD`, `EUR/USDT:USDT` -> `EURUSD` |
+| MT5 P&L live | `/system/state` account 4, 2026-12-14 | pass | EURUSD `+3.5`, AUDJPY `+2.35`, EURJPY `-1.05`, GBPJPY `-0.66`, EURAUD `-6.32`; the lot-derived fractions are gone |
 | Broker card suffix | unit | pass | a denied MT5 trade with no `exchange_symbol` reads `XAU/USDT`, not `XAU/USDT:USDT` |
 | Release v1.4.4 | tag `v1.4.4` at `e534f5e`, PR #42 | pass | versions 1.4.4; CI run `49214274984` backend/miniapp/docker all pass |
 | Production deploy v1.4.4 | VPS `/home/signal/app` at `e534f5e` | pass | image `sha256:924410ade075fe03f091ac4fd2355128c462518342a0dce586316662fd8eef06`; readiness 200; package 1.4.4; accounts 3, unhealthy 0; adapters for 4/6/9 started and healthy |
@@ -191,6 +195,13 @@ venue's own `unrealized_pnl` (`derive=False`) and only updates the last-traded
 price; BingX keeps the last-price derivation its cards were designed around.
 Unit tests pin both. Live evidence after the deploy: `/system/state` for account
 4 returns the venue's profit values, not the lot-derived fractions.
+
+Live evidence: v1.4.5 is deployed at `d1c3abb` (image
+`sha256:79dcb9e34bce47bc87ae9062f0a74cf2dcf3b945c8e5a0ddf52b8708f43a65f1`,
+readiness 200, package 1.4.5). `/api/v1/signals` returns `XAUUSD` for
+`XAU/USDT:USDT` and `WTIUSD` for `USOIL/USDT:USDT`; `/system/state` for account 4
+returns EURUSD `+3.5`, AUDJPY `+2.35`, EURJPY `-1.05`, GBPJPY `-0.66` and EURAUD
+`-6.32` instead of the `0.0000…` lot-derived values.
 
 Known limit: the mark cache and the client price store are keyed by symbol, so
 two open positions in the same symbol on one account share the last position's
