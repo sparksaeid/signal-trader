@@ -28,9 +28,18 @@ ETH = "ETH/USDT:USDT"
 
 
 class _Trade:
-    def __init__(self, account_id: int, symbol: str) -> None:
+    def __init__(
+        self,
+        account_id: int,
+        symbol: str,
+        *,
+        trade_id: int | None = None,
+        ticket: str | None = None,
+    ) -> None:
         self.exchange_account_id = account_id
         self.symbol = symbol
+        self.id = trade_id
+        self.exchange_position_id = ticket
 
 
 class _Trades:
@@ -171,6 +180,10 @@ class _ChartAdapter(_Adapter):
         return self._last[symbol]
 
 
+class _Mt5Adapter(_Adapter):
+    code = "mt5"
+
+
 @pytest.mark.asyncio
 async def test_the_price_shown_is_the_last_trade_and_the_pnl_follows_it() -> None:
     """The client compared the card with TradingView, which draws trades.
@@ -230,3 +243,46 @@ def test_mt5_lots_keep_the_venues_profit() -> None:
     priced = at_price(position, Decimal("1.07861"), derive=False)
     assert priced.unrealized_pnl == Decimal("3.15")
     assert priced.last_price == Decimal("1.07861")
+
+
+@pytest.mark.asyncio
+async def test_two_positions_in_one_symbol_keep_their_own_pnl() -> None:
+    """The mark is keyed by the trade, not the symbol.
+
+    Aron Demo held two EURAUD positions (+7.39 and -5.41). Keyed by symbol,
+    both cards showed whichever one the poll processed last.
+    """
+    hub, marks = Hub(), Marks()
+    positions = [
+        PositionSnapshot(
+            symbol="EURAUD",
+            side=Side.SHORT,
+            contracts=Decimal("0.03"),
+            entry_price=Decimal("1.6593"),
+            ticket="47868460",
+            mark_price=Decimal("1.65552"),
+            unrealized_pnl=Decimal("7.39"),
+        ),
+        PositionSnapshot(
+            symbol="EURAUD",
+            side=Side.SHORT,
+            contracts=Decimal("0.05"),
+            entry_price=Decimal("1.65386"),
+            ticket="47893442",
+            mark_price=Decimal("1.65552"),
+            unrealized_pnl=Decimal("-5.41"),
+        ),
+    ]
+    adapter = _Mt5Adapter(positions, {})
+    rows = [
+        _Trade(1, "EURAUD", trade_id=103, ticket="47868460"),
+        _Trade(1, "EURAUD", trade_id=115, ticket="47893442"),
+    ]
+    await _supervisor(rows, {1: adapter}, hub, marks)._poll_once()
+
+    first = marks.fresh(103)
+    second = marks.fresh(115)
+    assert first is not None and first.unrealized_pnl == Decimal("7.39")
+    assert second is not None and second.unrealized_pnl == Decimal("-5.41")
+    frames = [event for event in hub.replay(0)[0] if event.type == "price.update"]
+    assert {frame.data["trade_id"] for frame in frames} == {103, 115}

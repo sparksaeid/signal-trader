@@ -28,8 +28,8 @@
 /** No leg may be smaller than this, so none is refused for size. */
 export const MIN_SHARE = 5
 
-/** Two is the fewest that is still a ladder. */
-export const MIN_TARGETS = 2
+/** One is a single target; two is a ladder. */
+export const MIN_TARGETS = 1
 
 /**
  * Five, because that is what the database allows.

@@ -2,18 +2,18 @@
   "schema_version": 1,
   "updated_on": "2026-12-12",
   "product": "Signal Trader",
-  "version": "1.4.5",
+  "version": "1.4.6",
   "baseline": "specs/001-platform-v1",
   "current_feature": "specs/001-platform-v1",
   "current_feature_status": "released",
-  "current_action": "v1.4.5 is deployed on the VPS at d1c3abb (package 1.4.5, image sha256:79dcb9e34bce47bc87ae9062f0a74cf2dcf3b945c8e5a0ddf52b8708f43a65f1, readiness 200, accounts 3, unhealthy 0). A denied MT5 card now reads the broker's instrument (XAUUSD, WTIUSD, US30) instead of the exchange pair, and the denial sentence is venue-neutral. The mark poll now keeps MT5's own unrealized profit instead of re-deriving it from price x contracts; MT5 reports lots, so a +3.15 EURUSD position had rendered as 0.0000315 and the card read 0.00. Live: /api/v1/signals returns XAUUSD/WTIUSD; /system/state for account 4 returns EURUSD +3.5, AUDJPY +2.35, EURJPY -1.05, GBPJPY -0.66, EURAUD -6.32. Channel 6 (FX PREMIERE SIGNALS) is routed to account 9 in trading mode with risk profile 6; the next signal is the live resolution test. Known limit: two positions in the same symbol share the last P&L because the mark/price key is the symbol. production_ready and trading_enabled remain true by the 2026-12-09 owner instruction.",
+  "current_action": "v1.4.6 keys each open position's live P&L by trade id instead of symbol, so the two EURAUD and two GBPJPY positions on Aron Demo keep their own figures; the mark cache, price.update frames, /system/state and the Mini App price store all use the trade key, with a symbol fallback for a cold start. The take-profit ladder can now be reduced to a single target (the server and database already allowed it). The daily loss cap is in the Advanced gates for a broker account; a regression test pins both dailyLoss and notionalCap there. The real account 9 is connected with 10.66 USD and no positions; channel 6 (FX PREMIERE SIGNALS) is routed to it in trading mode with risk profile 6, and the next signal is the live resolution test. production_ready and trading_enabled remain true by the 2026-12-09 owner instruction.",
   "phase": 1,
   "next_feature": null,
   "next_action": "Watch the first live-account signal end to end, then continue broker parity: T919 entry-only channel hints, T914 ping retention, MT5 notifications/reports, and the remaining T901-T916 items.",
   "trading_enabled": true,
   "production_ready": true,
   "release_status": "released",
-  "versioning_policy": "SemVer 2.0.0. 1.0.0 is the baseline product release; 1.0.1 is a compatible patch for the MT5 order path, tenant listener and settings fixes. 1.1.0 is a minor release adding venue-aware gates and completing the MT5 pending/reconciliation path. 1.1.1 is a patch for execution-outage and parser-retry fixes. 1.2.0 is a minor for the simplified gates, venue-sized defaults, channel search and clearer refusals; 1.2.1 restores the full MT5 take-profit ladder and tightens the forex cost buffer; 1.2.2 prices broker closes from the terminal's deals and repairs the cancel/fill race; 1.2.3 announces every take-profit rung and stops trailing a flat position; 1.3.0 makes a fully passed ladder refused by default with an opt-in stop-only entry; 1.4.0 supplies a venue-aware default stop/target when the signal carries none; 1.4.1 shows the venue's symbol on signal cards; 1.4.2 reports why a hosted MT5 account cannot start instead of timing out with a generic conflict; 1.4.3 corrects a startup zero on the MT5 balance card; 1.4.4 syncs the broker's full symbol list, maps WTI crude, and removes the internal :USDT from a denied broker card; 1.4.5 reads the broker's instrument name (XAUUSD/WTIUSD) and keeps MT5's own unrealized profit instead of re-deriving it from lots. Runtime acceptance for live money is recorded separately.",
+  "versioning_policy": "SemVer 2.0.0. 1.0.0 is the baseline product release; 1.0.1 is a compatible patch for the MT5 order path, tenant listener and settings fixes. 1.1.0 is a minor release adding venue-aware gates and completing the MT5 pending/reconciliation path. 1.1.1 is a patch for execution-outage and parser-retry fixes. 1.2.0 is a minor for the simplified gates, venue-sized defaults, channel search and clearer refusals; 1.2.1 restores the full MT5 take-profit ladder and tightens the forex cost buffer; 1.2.2 prices broker closes from the terminal's deals and repairs the cancel/fill race; 1.2.3 announces every take-profit rung and stops trailing a flat position; 1.3.0 makes a fully passed ladder refused by default with an opt-in stop-only entry; 1.4.0 supplies a venue-aware default stop/target when the signal carries none; 1.4.1 shows the venue's symbol on signal cards; 1.4.2 reports why a hosted MT5 account cannot start instead of timing out with a generic conflict; 1.4.3 corrects a startup zero on the MT5 balance card; 1.4.4 syncs the broker's full symbol list, maps WTI crude, and removes the internal :USDT from a denied broker card; 1.4.5 reads the broker's instrument name (XAUUSD/WTIUSD) and keeps MT5's own unrealized profit instead of re-deriving it from lots; 1.4.6 keys each position's P&L by trade id and allows a single take-profit target. Runtime acceptance for live money is recorded separately.",
   "codebase_memory": {
     "source_project": "source-bot",
     "source_indexed_at": "2026-12-02T14:36:32Z",
@@ -97,7 +97,8 @@
     "v1.4.4: the MT5 worker filtered the broker's suffixed names (EURUSD., WTIUSD.) against the canonical MT5_SYMBOLS allow-list, so sync_symbols returned [] for links 6 and 9, symbols_snapshot stayed empty, and every signal was denied unknown_symbol; the card showed the canonical :USDT. The worker now returns the broker's full list, the adapter refuses an empty sync and retries a missing spec once, USOIL/WTI maps to WTIUSD, and a denied broker card drops the settle suffix. Unit tests pin the alias and the card fallback.",
     "v1.4.4 deployed 2026-12-14: tag v1.4.4 at e534f5e (PR #42, head dc346d7), CI run 49214274984 backend/miniapp/docker pass, VPS package 1.4.4 with image sha256:924410ade075fe03f091ac4fd2355128c462518342a0dce586316662fd8eef06 and readiness 200. sync_symbols returned 575 for links 6 and 9; links 4/6/9 all hold 575 and their adapters are healthy. Account 9 holds 10.66 USD and no positions; channel_account_routing is empty, so the next routed signal is the live resolution test.",
     "v1.4.5: a denied MT5 trade's card resolves XAUUSD/WTIUSD/US30 via broker_display instead of the exchange pair; the unknown_symbol sentence uses the same spelling and no longer says 'perpetual'. The mark poll keeps MT5's venue unrealized_pnl (derive=False) instead of price x lots, which had rendered +3.15 as 0.0000315 and the card as 0.00. Unit tests pin both.",
-    "v1.4.5 deployed 2026-12-14: tag v1.4.5 at d1c3abb (PR #44, head b636362), CI run 49218928896 backend/miniapp/docker pass, VPS package 1.4.5 with image sha256:79dcb9e34bce47bc87ae9062f0a74cf2dcf3b945c8e5a0ddf52b8708f43a65f1 and readiness 200. /api/v1/signals returns XAUUSD/WTIUSD; /system/state for account 4 returns EURUSD +3.5, AUDJPY +2.35, EURJPY -1.05, GBPJPY -0.66, EURAUD -6.32. Known limit: same-symbol positions share the last P&L."
+    "v1.4.5 deployed 2026-12-14: tag v1.4.5 at d1c3abb (PR #44, head b636362), CI run 49218928896 backend/miniapp/docker pass, VPS package 1.4.5 with image sha256:79dcb9e34bce47bc87ae9062f0a74cf2dcf3b945c8e5a0ddf52b8708f43a65f1 and readiness 200. /api/v1/signals returns XAUUSD/WTIUSD; /system/state for account 4 returns EURUSD +3.5, AUDJPY +2.35, EURJPY -1.05, GBPJPY -0.66, EURAUD -6.32. Known limit: same-symbol positions share the last P&L.",
+    "v1.4.6: the mark cache, price.update frame and Mini App price store are keyed by trade id instead of symbol, so two positions in one symbol keep their own live P&L; /system/state reads the trade key and falls back to the symbol. The take-profit editor now allows a single target (MIN_TARGETS=1; the server/database already allowed it). A settings test pins dailyLoss and notionalCap in Advanced for a broker account."
   ],
   "in_progress": [
     "Broker/exchange parity audit: entry-only channel hints (T919), ping retention (T914), notifications/reports/streams for MT5, and the remaining T901-T916 items (tasks/09-broker-parity.md)",
@@ -115,8 +116,7 @@
     "trading_enabled and production_ready are true by explicit owner instruction (2026-12-09). The connected account is the Aron demo; no live-money session or restore exercise has been executed, so the flags are an owner override, not live-money evidence.",
     "The hosted MT5 host is one 3.8 GB / 2 vCPU VPS with three Wine prefixes; MT5_MAX_HOSTED_ACCOUNTS=3 is the measured ceiling. More accounts need another bridge host sharing the same BRIDGE_TOKEN.",
     "The account card reads the latest five-minute balance sample, so a closed-trade balance change can lag up to five minutes. The MT5 startup zero is corrected in 1.4.3.",
-    "The dashboard headline P&L is realized-only; open positions carry a separate unrealized figure fed by the mark poll. A new account with no closed trades therefore reads 0 in the headline even while an open position moves.",
-    "The mark cache and the client price store are keyed by symbol, so two open positions in the same symbol on one account share the last position's P&L (the profile allows up to five per symbol). Fixing it needs a per-trade key across the server and the Mini App."
+    "The dashboard headline P&L is realized-only; open positions carry a separate unrealized figure fed by the mark poll. A new account with no closed trades therefore reads 0 in the headline even while an open position moves."
   ],
   "open_gates": [
     "manual Telegram login acceptance on a real account",
@@ -143,7 +143,8 @@
       "specs/001-platform-v1/tasks/17-hosted-mt5-capacity.md",
       "specs/001-platform-v1/tasks/18-mt5-zero-balance.md",
       "specs/001-platform-v1/tasks/19-mt5-symbol-sync.md",
-      "specs/001-platform-v1/tasks/20-mt5-display-and-pnl.md"
+      "specs/001-platform-v1/tasks/20-mt5-display-and-pnl.md",
+      "specs/001-platform-v1/tasks/21-per-position-pnl.md"
     ]
   }
 }

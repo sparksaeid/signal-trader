@@ -236,7 +236,9 @@ export function adaptTrade(trade: TradeSummary, price?: Price): AdaptedTrade {
 }
 
 export function adaptTrades(trades: TradeSummary[], prices: Record<string, Price>): AdaptedTrade[] {
-  return trades.map((trade) => adaptTrade(trade, prices[trade.symbol]))
+  return trades.map((trade) =>
+    adaptTrade(trade, prices[String(trade.trade_id)] ?? prices[trade.symbol]),
+  )
 }
 
 // ------------------------------------------------------------------ timeline

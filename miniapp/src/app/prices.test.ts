@@ -43,6 +43,28 @@ describe('the price store', () => {
     expect(result.current?.mark).toBe('3000')
   })
 
+  it('keys a position frame by its trade id, not its symbol', () => {
+    act(() => {
+      usePrices.getState().record({
+        symbol: 'EURAUD',
+        tradeId: 103,
+        mark: '1.65552',
+        unrealizedPnl: '7.39',
+      })
+      usePrices.getState().record({
+        symbol: 'EURAUD',
+        tradeId: 115,
+        mark: '1.65552',
+        unrealizedPnl: '-5.41',
+      })
+    })
+
+    const { result: first } = renderHook(() => usePrice('103'))
+    const { result: second } = renderHook(() => usePrice('115'))
+    expect(first.current?.unrealizedPnl).toBe('7.39')
+    expect(second.current?.unrealizedPnl).toBe('-5.41')
+  })
+
   it('answers nothing for a symbol it has never seen', () => {
     const { result } = renderHook(() => usePrice('SOL/USDT:USDT'))
     expect(result.current).toBeUndefined()

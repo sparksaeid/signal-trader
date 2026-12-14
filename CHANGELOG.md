@@ -6,6 +6,23 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.4.6] - 2026-12-14
+
+### Fixed
+
+- Each open position keeps its **own** live P&L. The mark cache, the price
+  frames and the Mini App price store were keyed by symbol, so two positions in
+  one symbol (the two EURAUD and two GBPJPY on Aron Demo) showed whichever one
+  the poll processed last. They are keyed by trade id; a symbol fallback
+  remains for a cold start.
+- The take-profit ladder can be reduced to a **single** target. The server and
+  the database already allowed one; the editor stopped at two.
+
+### Verified
+
+- The daily loss cap is in the **Advanced** gates for a broker account, beside
+  the stop-out count. A regression test now holds it there.
+
 ## [1.4.5] - 2026-12-14
 
 ### Fixed

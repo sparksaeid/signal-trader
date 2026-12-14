@@ -201,7 +201,7 @@ export function adaptPositions(
 ): AdaptedPosition[] {
   if (!state) return []
   return state.positions.map((position) => {
-    const live = prices[position.symbol]
+    const live = prices[String(position.trade_id)] ?? prices[position.symbol]
     const entry = num(position.avg_entry)
     const mark = live ? num(live.mark, entry) : num(position.mark, entry)
     const pnl = live ? num(live.unrealizedPnl) : num(position.unrealized_pnl)

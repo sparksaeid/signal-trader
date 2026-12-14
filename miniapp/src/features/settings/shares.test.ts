@@ -34,7 +34,7 @@ describe('the sum is always a hundred', () => {
     }
   })
 
-  it('holds for every count from two to six', () => {
+  it('holds for every count from one to five', () => {
     for (let n = MIN_TARGETS; n <= MAX_TARGETS; n++) {
       const start = equalise(open(Array.from({ length: n }, () => 0)))
       expect(total(start.shares)).toBe(100)

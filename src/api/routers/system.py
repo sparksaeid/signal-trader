@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import datetime as dt
 from decimal import Decimal
+from typing import Any
 
 from fastapi import APIRouter, Request, Response, status
 
@@ -86,8 +87,13 @@ def _project(
     four minutes ago -- which is the reading somebody would act on.
     """
 
-    def mark_for(symbol: str) -> Mark | None:
-        return marks.fresh(symbol) if marks is not None else None
+    def mark_for(line: Any) -> Mark | None:
+        if marks is None:
+            return None
+        # The trade id is the position's own mark. A stream frame that arrived
+        # before the poll may only have the symbol; fall back to it rather than
+        # showing no price at all.
+        return marks.fresh(line.trade_id) or marks.fresh(line.symbol)
 
     return SystemState(
         generated_at=snapshot.generated_at,
@@ -115,9 +121,9 @@ def _project(
             OpenPosition(
                 trade_id=line.trade_id,
                 symbol=line.symbol,
-                mark=_price_of(mark_for(line.symbol)),
-                price_source=_source_of(mark_for(line.symbol)),
-                unrealized_pnl=_upnl_of(mark_for(line.symbol)),
+                mark=_price_of(mark_for(line)),
+                price_source=_source_of(mark_for(line)),
+                unrealized_pnl=_upnl_of(mark_for(line)),
                 side=line.side,
                 status=line.status,
                 qty=line.qty,
