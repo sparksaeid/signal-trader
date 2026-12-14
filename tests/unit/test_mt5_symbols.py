@@ -57,6 +57,13 @@ def test_a_suffixed_broker_symbol_is_matched_by_prefix() -> None:
     assert _resolve_symbol({"EURUSDA": _spec("EURUSDA")}, "EUR/USD:USDT") == "EURUSDA"
 
 
+def test_a_bare_index_does_not_prefix_match_a_longer_instrument() -> None:
+    """The live broker lists US30YTBond. but no US30 index; US30 must not
+    become the 30-year bond and then fail "no price"."""
+    with pytest.raises(SymbolNotSupportedError):
+        _resolve_symbol({"US30YTBond": _spec("US30YTBond")}, "US30/USDT:USDT")
+
+
 def test_the_exact_broker_name_survives_the_lookup() -> None:
     """Aron publishes `EURUSD.`; the terminal will not price the cleaned name."""
     broker = _spec("EURUSD")

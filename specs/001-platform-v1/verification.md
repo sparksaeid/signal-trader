@@ -118,6 +118,8 @@
 | Release v1.4.8 | tag `v1.4.8` at `745478b`, PR #50 | pass | versions 1.4.8; CI run `49276194127` backend/miniapp/docker all pass |
 | Production deploy v1.4.8 | VPS `/home/signal/app` at `745478b` | pass | image `sha256:7796471c801e3464c6578f2fd40cb4cdb7bad7e92a00cdf5553b2dc1f703c5db`; readiness 200; package 1.4.8 |
 | Corrected XAUUSD refusal | test signal 2505 / trade 154, 2026-12-14 | pass | stop 3684 accepted (no wrong-side); refusal is `risk_exceeded`, loss `46.31` USD = `434.43%` of the 10.66 account against the 100% cap |
+| US30 vs US30YTBond | unit | pass | bare `US30` is exact-only; it no longer resolves to the 30-year bond |
+| Live no-price signals | signals 2621/2622/2623, 2026-12-14 | cause fixed, live pending | US30 mapped to the bond; USDCAD/GBPNZD were unselected and the 5s tick wait expired. v1.4.9 selects unconditionally, waits 15s, and refreshes all tick values at sync. |
 | Release v1.4.7 | tag `v1.4.7` at `7d74a56`, PR #48 | pass | versions 1.4.7; CI run `49269157338` backend/miniapp/docker all pass |
 | Production deploy v1.4.7 | VPS `/home/signal/app` at `7d74a56` | pass | image `sha256:9839707d2453b0e4895dd1377c8f6e81340efd4ba7a521a1d8fb3ab3b822bbaa`; readiness 200; package 1.4.7 |
 | Release v1.4.5 | tag `v1.4.5` at `d1c3abb`, PR #44 | pass | versions 1.4.5; CI run `49218928896` backend/miniapp/docker all pass |
@@ -292,6 +294,24 @@ readiness 200, package 1.4.8). Test signal 2505 (same XAUUSD BUY NOW, stop 3684)
 produced trade 154: `denied` / `risk_exceeded`, loss `46.31` USD, risk
 `434.43%` of the 10.66 account against the 100% cap. The stop was accepted; the
 refusal is now the real size/risk problem.
+
+## v1.4.9 - US30, USDCAD and GBPNZD read a price
+
+Signals 2621/2622/2623 failed with "the bridge did not return a price". The
+live Aron account has no US30 index; only `US30YTBond.` (the 30-year bond). The
+resolver's prefix pass matched the bare `US30` against it, and the price request
+to the bond returned nothing. Bare bases are now exact-only; `US30` is refused
+`unknown_symbol`.
+
+`USDCAD.` and `GBPNZD.` exist on the live account but were not in Market Watch
+and had `tick_value = 0`. `_tick` only selected an invisible symbol and waited
+5 seconds for a quote; the live feed did not answer in time. The worker now
+selects unconditionally, waits 15 seconds, and the sync selects every symbol and
+refreshes its tick value. Existing links need an agent restart and a fresh sync.
+
+Live evidence after deploy: the fresh snapshot has non-zero USDCAD/GBPNZD tick
+values and no US30; a test signal reads a price and reaches sizing; US30 is
+`unknown_symbol`.
 
 ## Manual acceptance gates
 

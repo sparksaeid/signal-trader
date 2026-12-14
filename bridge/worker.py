@@ -198,13 +198,16 @@ def _symbol(symbol: str) -> Any:
     info = mt5.symbol_info(symbol)
     if info is None:
         return None
-    if not info.visible:
-        mt5.symbol_select(symbol, True)
-        info = mt5.symbol_info(symbol)
-    return info
+    # Select unconditionally: a symbol can be visible in the broker list but
+    # not subscribed to a feed, and its tick then stays (0, 0, 0). The 2026-12-14
+    # USDCAD/GBPNZD signals were refused with "the bridge did not return a
+    # price" because the first tick never arrived for a symbol not in Market
+    # Watch.
+    mt5.symbol_select(symbol, True)
+    return mt5.symbol_info(symbol) or info
 
 
-def _tick(symbol: str, *, attempts: int = 10, delay: float = 0.5) -> Any:
+def _tick(symbol: str, *, attempts: int = 30, delay: float = 0.5) -> Any:
     """A quote with a real price, not the zero a just-selected symbol returns.
 
     ``symbol_select`` makes a symbol visible, but the first ``symbol_info_tick``
@@ -213,6 +216,11 @@ def _tick(symbol: str, *, attempts: int = 10, delay: float = 0.5) -> Any:
     at 15:19 on 2026-12-07: the tick existed, all three fields were zero, and
     the planner refused the market entry. Wait for a positive quote; return
     ``None`` if the venue never produces one.
+
+    Fifteen seconds (30 * 0.5), not five: a live symbol that was not in Market
+    Watch can take longer than five seconds to receive its first quote, and the
+    bridge ping timeout is 30 seconds. The 2026-12-14 USDCAD/GBPNZD signals
+    exhausted the old five-second wait and were reported as no price.
     """
     if _symbol(symbol) is None:
         return None
@@ -436,20 +444,29 @@ def _symbols() -> list[dict]:
     account unable to resolve any signal. The adapter resolves canonical names
     against the broker's list; the list itself must be the broker's, unfiltered.
     """
+    rows = list(mt5.symbols_get() or ())
+    # Select every symbol, not just the configured list: a symbol absent from
+    # Market Watch reports trade_tick_value 0, and a non-USD quote then has no
+    # USD fallback (GBPNZD's tick value was 0 while it was unselected). One
+    # selection pass at sync time gives every spec a real tick value.
+    for info in rows:
+        mt5.symbol_select(info.name, True)
+    time.sleep(1)
     out: list[dict] = []
-    for info in mt5.symbols_get() or ():
+    for info in rows:
+        fresh = mt5.symbol_info(info.name) or info
         out.append(
             {
-                "symbol": info.name,
-                "digits": int(info.digits),
-                "point": str(info.point),
-                "tick_size": str(info.trade_tick_size or info.point),
-                "tick_value": str(info.trade_tick_value),
-                "contract_size": str(info.trade_contract_size),
-                "volume_min": str(info.volume_min),
-                "volume_step": str(info.volume_step),
-                "volume_max": str(info.volume_max),
-                "stops_level": int(info.trade_stops_level),
+                "symbol": fresh.name,
+                "digits": int(fresh.digits),
+                "point": str(fresh.point),
+                "tick_size": str(fresh.trade_tick_size or fresh.point),
+                "tick_value": str(fresh.trade_tick_value),
+                "contract_size": str(fresh.trade_contract_size),
+                "volume_min": str(fresh.volume_min),
+                "volume_step": str(fresh.volume_step),
+                "volume_max": str(fresh.volume_max),
+                "stops_level": int(fresh.trade_stops_level),
             }
         )
     return out
