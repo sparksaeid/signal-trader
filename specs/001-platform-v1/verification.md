@@ -112,7 +112,9 @@
 | Production deploy v1.4.6 | VPS `/home/signal/app` at `c6c5595` | pass | image `sha256:94fcfeea90c637e3a2a74dab4b1762a8930654c1e3e434adf9739cf3f50be630`; readiness 200; package 1.4.6 |
 | Per-position P&L (live) | `/system/state` account 4, 2026-12-14 | pass | EURAUD trade 103 `+8.52` vs trade 115 `-3.52`; GBPJPY trade 114 `-0.58` vs trade 134 `-1.39` |
 | Funded MT5 zero equity | unit | pass | balance `10.66`, equity/free `0`, no positions -> equity/free `10.66` |
-| Real gold pending order | account 9, 2026-12-14 | pending | 0.01 XAUUSD at 1:100 may need ~37 USD margin against 10.66 USD; exact refusal or resting ticket to be recorded after v1.4.7 |
+| Real gold pending order | account 9, 2026-12-14 | blocked | test signal 2485 / trade 152 reached the planner and was denied `invalid_stop` (distance 5, inside the 20 bps cost buffer). It passed the balance gate. 0.01 XAUUSD at 100 oz / 1:100 needs ~37 USD margin against 10.66 USD; no order placed. |
+| Release v1.4.7 | tag `v1.4.7` at `7d74a56`, PR #48 | pass | versions 1.4.7; CI run `49269157338` backend/miniapp/docker all pass |
+| Production deploy v1.4.7 | VPS `/home/signal/app` at `7d74a56` | pass | image `sha256:9839707d2453b0e4895dd1377c8f6e81340efd4ba7a521a1d8fb3ab3b822bbaa`; readiness 200; package 1.4.7 |
 | Release v1.4.5 | tag `v1.4.5` at `d1c3abb`, PR #44 | pass | versions 1.4.5; CI run `49218928896` backend/miniapp/docker all pass |
 | Production deploy v1.4.5 | VPS `/home/signal/app` at `d1c3abb` | pass | image `sha256:79dcb9e34bce47bc87ae9062f0a74cf2dcf3b945c8e5a0ddf52b8708f43a65f1`; readiness 200; package 1.4.5 |
 | Broker card live | `/api/v1/signals` on the VPS, 2026-12-14 | pass | `XAU/USDT:USDT` -> `XAUUSD`, `USOIL/USDT:USDT` -> `WTIUSD`, `EUR/USDT:USDT` -> `EURUSD` |
@@ -256,6 +258,14 @@ editing a channel's rules.
 
 Live evidence after the deploy: a funded account no longer denies `no_balance`;
 the real gold pending-order attempt and its exact result are recorded next.
+
+Live: v1.4.7 is deployed at `7d74a56` (image
+`sha256:9839707d2453b0e4895dd1377c8f6e81340efd4ba7a521a1d8fb3ab3b822bbaa`,
+readiness 200, package 1.4.7). Test signal 2485 (XAUUSD buy limit 3600, SL 3595,
+TP 3615) produced trade 152: `denied` / `invalid_stop` / distance `5`, which
+means it passed the balance gate. The gold order was not placed: the 5 USD stop
+is inside the 20 bps cost buffer, and 0.01 XAUUSD at 100 oz / 1:100 needs about
+37 USD margin against 10.66 USD.
 
 ## Manual acceptance gates
 

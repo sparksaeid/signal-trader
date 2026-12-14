@@ -28,22 +28,30 @@ rules.
 - [x] T2202 **Open the channel's Advanced gates.** The gates sheet opens the
   Advanced section by default when it is editing a channel's rules, so the
   daily loss cap and notional cap are visible.
-- [ ] T2203 **Place a real pending gold order on 111344.** Pending deployment and
-  a margin check. The account holds 10.66 USD; Aron's demo XAUUSD contract is
-  100 oz, so 0.01 lot at 1:100 needs roughly 37 USD of margin and the planner
-  denies before the venue. If the live symbol matches, the account must be
-  funded, leverage raised, or a smaller instrument tested instead.
+- [ ] T2203 **Place a real pending gold order on 111344.** Attempted on 2026-12-14
+  with test signal 2485 (XAUUSD buy limit 3600, SL 3595, TP 3615): the executor
+  reached trade 152 and denied `invalid_stop` (distance `5`) because a 5 USD stop
+  is inside the 20 bps cost buffer. The account also holds only 10.66 USD, and
+  0.01 XAUUSD at the live 100 oz contract and 1:100 needs roughly 37 USD of
+  margin. No order was placed; no simulated order is called success. Funding the
+  account or raising leverage is required for gold.
 
 ## Acceptance
 
-- A funded MT5 account with zero reported equity no longer denies `no_balance`.
+- A funded MT5 account with zero reported equity no longer denies `no_balance`
+  (test signal 2485 reached `invalid_stop`, past the balance gate).
 - The daily loss cap is visible without opening Advanced on a channel sheet.
-- A gold pending order on `111344` either rests at the broker or the exact
-  margin/balance refusal is recorded; no simulated order is called a success.
+- A gold pending order on `111344` is either placed or its exact refusal is
+  recorded; it is not reported as placed when it was not.
 - `ruff`, `mypy`, full `pytest`, Mini App typecheck/tests/build pass.
 
 ## Evidence
 
 Unit tests pin the balance fallback (zero equity with no positions becomes the
-balance; a position keeps the zero). The live order attempt is recorded after
-the v1.4.7 deployment with the account balance and the planner's answer.
+balance; a position keeps the zero). v1.4.7 is deployed at `7d74a56` (image
+`sha256:9839707d2453b0e4895dd1377c8f6e81340efd4ba7a521a1d8fb3ab3b822bbaa`,
+readiness 200, package 1.4.7). The real test signal 2485 produced trade 152:
+`XAUUSD` long, status `denied`, `invalid_stop`, distance `5` -- the balance gate
+was passed. The gold pending order was **not** placed: a 5 USD stop is inside
+the cost buffer, and 0.01 XAUUSD at 100 oz / 1:100 needs about 37 USD margin
+against 10.66 USD.
