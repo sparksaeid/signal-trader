@@ -6,6 +6,19 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.4.7] - 2026-12-14
+
+### Fixed
+
+- A funded MT5 account no longer reports **no balance** when the terminal has
+  not populated equity. The real Aron account read balance `10.66` with equity
+  `0` and free margin `0`; trades 146 and 147 were denied `no_balance`. With no
+  positions open, the balance is the settled cash and is used for equity/free;
+  with a position open, the venue's zero is kept rather than hidden.
+- The channel gates sheet opens **Advanced** by default, so the daily loss cap
+  and the notional cap are visible when editing a channel's rules instead of
+  sitting behind a collapsed section.
+
 ## [1.4.6] - 2026-12-14
 
 ### Fixed
