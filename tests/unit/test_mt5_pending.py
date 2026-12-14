@@ -15,7 +15,7 @@ from types import SimpleNamespace
 import pytest
 
 from src.domain.enums import InstrumentKind, OrderSide, OrderStatus, OrderType
-from src.exchanges.errors import ExchangeUnavailableError, NoMarketPriceError
+from src.exchanges.errors import NoMarketPriceError
 from src.exchanges.models import SymbolSpec
 from src.exchanges.mt5 import (
     Mt5Adapter,
