@@ -79,6 +79,7 @@ from src.domain.enums import (
     EntryMode,
     EntryOrderType,
     Environment,
+    ExchangeCode,
     LegKind,
     LegStatus,
     MarginMode,
@@ -532,14 +533,33 @@ class Executor:
             # Not an error path. An unlisted symbol is a decision, with a deny
             # code the owner can read, rather than an exception -- and it is
             # taken here because the gate that would take it needs a market.
-            return await self._deny_early(
-                parsed_signal_id,
-                route,
-                account,
-                profile,
-                intent,
-                Denial(DenyCode.UNKNOWN_SYMBOL, {"symbol": intent.symbol}),
-            )
+            #
+            # A newly connected MT5 link is the one exception: the terminal can
+            # answer `sync_symbols` before it has published its instrument list,
+            # and the old adapter persisted that empty answer. Ask once more
+            # before denying; the worker is up by the time a signal arrives.
+            if adapter.code == ExchangeCode.MT5.value:
+                try:
+                    await adapter.load_markets(reload=True)
+                    spec = adapter.spec(intent.symbol)
+                except ExchangeError:
+                    return await self._deny_early(
+                        parsed_signal_id,
+                        route,
+                        account,
+                        profile,
+                        intent,
+                        Denial(DenyCode.UNKNOWN_SYMBOL, {"symbol": intent.symbol}),
+                    )
+            else:
+                return await self._deny_early(
+                    parsed_signal_id,
+                    route,
+                    account,
+                    profile,
+                    intent,
+                    Denial(DenyCode.UNKNOWN_SYMBOL, {"symbol": intent.symbol}),
+                )
         # Carry the venue's own symbol from here on. MT5 reports `EURUSD` while
         # the parser canonicalises `EUR/USD:USDT`; trade rows, positions and
         # bracket lookups all have to speak one name or the reconciler sees a

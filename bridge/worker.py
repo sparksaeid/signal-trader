@@ -427,13 +427,17 @@ def _account(account: Any) -> dict:
 
 
 def _symbols() -> list[dict]:
-    wanted = {
-        name.strip().upper() for name in os.environ.get("ST_SYMBOLS", "").split(",") if name.strip()
-    }
+    """Every symbol the terminal reports, with the specs sizing needs.
+
+    The broker's names carry suffixes (``EURUSD.``, ``WTIUSD.``) and some
+    instruments have broker-specific names (``WTIUSD`` for the signal's
+    ``USOIL``). Filtering this list against a canonical allow-list dropped
+    every one of them and persisted an empty snapshot, which made a connected
+    account unable to resolve any signal. The adapter resolves canonical names
+    against the broker's list; the list itself must be the broker's, unfiltered.
+    """
     out: list[dict] = []
     for info in mt5.symbols_get() or ():
-        if wanted and info.name.upper() not in wanted:
-            continue
         out.append(
             {
                 "symbol": info.name,

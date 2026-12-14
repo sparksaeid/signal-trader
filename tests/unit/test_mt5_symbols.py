@@ -92,3 +92,10 @@ def test_candidates_prefer_the_brokers_usd_name() -> None:
     """
     assert _symbol_candidates("XAU/USD:USDT")[:2] == ("XAUUSD", "XAU")
     assert _symbol_candidates("XAU/USDT:USDT")[:2] == ("XAUUSD", "XAUUSDT")
+
+
+def test_oil_signals_find_the_brokers_wti_name() -> None:
+    """Aron lists WTI crude as WTIUSD.; the parser calls it USOIL."""
+    specs = {"WTIUSD": _spec("WTIUSD")}
+    assert _resolve_symbol(specs, "USOIL/USDT:USDT") == "WTIUSD"
+    assert "WTIUSD" in _symbol_candidates("USOIL/USDT:USDT")

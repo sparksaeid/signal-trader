@@ -150,6 +150,13 @@ class Mt5Adapter:
             if status != "ok":
                 raise ExchangeUnavailableError(f"MT5 symbol sync failed: {result}")
             symbols = list(result.get("symbols") or [])
+            if not symbols:
+                # An empty answer is a terminal that is not ready, not a broker
+                # with no instruments. Persisting it marked the adapter started
+                # with no specs, and every signal then denied `unknown_symbol`.
+                raise ExchangeUnavailableError(
+                    "MT5 returned no symbols; the terminal is not ready for sizing"
+                )
             async with self._uow() as uow:
                 link = await uow.mt5_links.get_for_update(self._link_id)
                 if link is not None:
@@ -744,6 +751,18 @@ def _clean_symbol(value: str) -> str:
     return _SYMBOL_CLEAN.sub("", value.upper())
 
 
+#: Canonical base -> broker names for instruments the parser spells in ccxt's
+#: crypto vocabulary. Aron lists WTI crude as ``WTIUSD.``; the signal calls it
+#: ``USOIL``. Without this alias the candidate list asks for ``USOILUSD`` and
+#: ``USOILUSDT``, neither of which the terminal publishes.
+_SYMBOL_ALIASES: dict[str, tuple[str, ...]] = {
+    "USOIL": ("WTIUSD", "USOIL", "XTIUSD", "CRUDOIL"),
+    "WTI": ("WTIUSD", "USOIL", "XTIUSD", "CRUDOIL"),
+    "UKOIL": ("BRENTUSD", "UKOIL", "XBRUSD"),
+    "BRENT": ("BRENTUSD", "UKOIL", "XBRUSD"),
+}
+
+
 def _symbol_candidates(symbol: str) -> tuple[str, ...]:
     """Broker names to try for a canonical signal symbol.
 
@@ -768,6 +787,7 @@ def _symbol_candidates(symbol: str) -> tuple[str, ...]:
     if not out:
         out.append(cleaned)
     if base:
+        out.extend(_clean_symbol(alias) for alias in _SYMBOL_ALIASES.get(base, ()))
         out.append(_clean_symbol(base))
     out.append(cleaned)
     return tuple(dict.fromkeys(name for name in out if name))

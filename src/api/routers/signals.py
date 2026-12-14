@@ -97,7 +97,13 @@ def _display_symbol(
     if trades:
         first = trades[0]
         if venues.get(int(first.exchange_account_id)) is VenueKind.MT5:
-            return str(first.symbol)
+            symbol = str(first.symbol)
+            if ":" in symbol:
+                # A denied trade never reached the venue, so it has no broker
+                # spelling. Do not show the internal ccxt settle suffix on a
+                # broker card; the pair is the honest fallback.
+                return _display_pair(symbol) or symbol
+            return symbol
         return _display_pair(str(first.symbol))
 
     canonical = signal.symbol_canonical
