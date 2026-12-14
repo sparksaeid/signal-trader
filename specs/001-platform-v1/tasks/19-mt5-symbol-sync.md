@@ -52,3 +52,13 @@ Aron lists it as `WTIUSD.`; the candidate list only tried `USOILUSD` and
 Unit tests pin the WTI alias and the card fallback. Live evidence after the
 v1.4.4 deployment: links 6 and 9 re-synced with a non-empty symbol list and the
 next broker signal resolved. Recorded in `verification.md`.
+
+Deployed 2026-12-14: VPS at `e534f5e` / package 1.4.4, image
+`sha256:924410ade075fe03f091ac4fd2355128c462518342a0dce586316662fd8eef06`,
+readiness 200. The MT5 agent was restarted first (the worker copies take the new
+`worker.py`), then the app. `sync_symbols` returned **575** symbols for links 6
+and 9 (previously `[]`), and links 4/6/9 all hold 575. The adapters for accounts
+4, 6 and 9 started and report `healthy`. Account 9 holds `10.66 USD` and no
+positions; `channel_account_routing` is empty, so the next signal is the live
+resolution test once a channel is routed. The card fallback and WTI alias are
+pinned by unit tests.
