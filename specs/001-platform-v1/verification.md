@@ -124,6 +124,9 @@
 | Tick value from ping | code | pass | worker `ping` returns `trade_tick_value`; adapter applies it; executor re-reads the spec after `mark_price` |
 | No quote is a denial | code | pass | `NoMarketPriceError` when the bridge replies null/zero; the executor writes one `no_market_price` denial |
 | Live link-9 quotes | direct ping, 2026-12-14 | pass | `XAUUSD.` `3729.9`; `USDCAD.` `null`; snapshot `trade_mode=4` for USDCAD/GBPNZD/XAUUSD; US30 absent |
+| Release v1.4.11 | tag `v1.4.11` at `0485d94`, PR #54 | pass | versions 1.4.11; CI run `49361926898` backend/miniapp/docker all pass |
+| Production deploy v1.4.11 | VPS `/home/signal/app` at `0485d94` | pass | image `sha256:c7b7fa01286f89af0fefe94f65739ec5c5a63e039f47e67f38584ba06c25df2d`; readiness 200; package 1.4.11 |
+| No-market-price live | test signal 2628 / trade 165, 2026-12-14 | pass | USDCAD short denied once with `no_market_price` (`{"symbol": "USDCAD"}`), no retry loop |
 | Release v1.4.7 | tag `v1.4.7` at `7d74a56`, PR #48 | pass | versions 1.4.7; CI run `49269157338` backend/miniapp/docker all pass |
 | Production deploy v1.4.7 | VPS `/home/signal/app` at `7d74a56` | pass | image `sha256:9839707d2453b0e4895dd1377c8f6e81340efd4ba7a521a1d8fb3ab3b822bbaa`; readiness 200; package 1.4.7 |
 | Release v1.4.5 | tag `v1.4.5` at `d1c3abb`, PR #44 | pass | versions 1.4.5; CI run `49218928896` backend/miniapp/docker all pass |
@@ -350,6 +353,12 @@ US30 now denies `unknown_symbol`.
 Live evidence after deploy: a new USDCAD/GBPNZD signal is one denied row with
 `no_market_price`; the test channel should route those symbols to the demo
 account or use gold on 111344.
+
+Live: v1.4.11 is deployed at `0485d94` (image
+`sha256:c7b7fa01286f89af0fefe94f65739ec5c5a63e039f47e67f38584ba06c25df2d`,
+readiness 200, package 1.4.11). Test signal 2628 (USDCAD short) produced trade
+165: status `denied`, `deny_reason=no_market_price`, `deny_details={"symbol":
+"USDCAD"}` -- one row, no retry.
 
 ## Manual acceptance gates
 
