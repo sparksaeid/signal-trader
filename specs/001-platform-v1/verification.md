@@ -101,9 +101,11 @@
 | Release v1.4.3 | tag `v1.4.3` at `d036723`, PR #40 | pass | versions 1.4.3; CI run `48952969368` backend/miniapp/docker all pass |
 | Production deploy v1.4.3 | VPS `/home/signal/app` at `d036723` | pass | image `sha256:d5c6844e15fd21aa1e7b9aa1285df08d90662d4f6f4a650319145656f2d4ab16`; readiness 200; package 1.4.3; accounts 3, unhealthy 0 |
 | MT5 funded balance (live) | account 9, VPS, 2026-12-12 | pass | latest sample `2496` is `10.66 USD`, free `10.66`, equity `10.66`; the false zero sample `2484` was deleted; `mt5_link.account_snapshot` holds balance/equity `10.66` and leverage `100` |
-| MT5 symbol sync | links 6 and 9, VPS, 2026-12-14 | code pass, live pending | `sync_symbols` returned `[]` at 08:44 because the worker filtered Aron's `EURUSD.`/`WTIUSD.` names against the canonical list. v1.4.4 returns the broker's full list and refuses an empty sync. |
+| MT5 symbol sync | links 6 and 9, VPS, 2026-12-14 | pass | `sync_symbols` returned `[]` at 08:44 on 12-12 because the worker filtered Aron's `EURUSD.`/`WTIUSD.` names against the canonical list. v1.4.4 returns the broker's full list; the 04:53 re-sync returned **575** for links 6 and 9, and links 4/6/9 all hold 575. |
 | MT5 WTI alias | unit | pass | `USOIL/USDT:USDT` resolves to the broker's `WTIUSD` |
 | Broker card suffix | unit | pass | a denied MT5 trade with no `exchange_symbol` reads `XAU/USDT`, not `XAU/USDT:USDT` |
+| Release v1.4.4 | tag `v1.4.4` at `e534f5e`, PR #42 | pass | versions 1.4.4; CI run `49214274984` backend/miniapp/docker all pass |
+| Production deploy v1.4.4 | VPS `/home/signal/app` at `e534f5e` | pass | image `sha256:924410ade075fe03f091ac4fd2355128c462518342a0dce586316662fd8eef06`; readiness 200; package 1.4.4; accounts 3, unhealthy 0; adapters for 4/6/9 started and healthy |
 
 ## v1.4.2 - hosted MT5 capacity and a refused login's reason
 
@@ -162,8 +164,16 @@ published.
 v1.4.4 returns the broker's full list, refuses an empty sync, retries a missing
 spec once, maps `USOIL` / `WTI` to `WTIUSD`, and drops `:USDT` from a denied
 broker card and its sentence. Unit tests pin the alias and the card fallback.
-Live evidence after the deploy: links 6/9 re-synced with a non-empty list and the
-next broker signal resolved; recorded below.
+
+Live evidence: v1.4.4 is deployed at `e534f5e` (image
+`sha256:924410ade075fe03f091ac4fd2355128c462518342a0dce586316662fd8eef06`,
+readiness 200, package 1.4.4). The 04:53 re-sync returned **575** symbols for
+links 6 and 9 (previously `[]`), links 4/6/9 all hold 575, and the adapters for
+accounts 4, 6 and 9 started and report `healthy`. Account 9 holds `10.66 USD`
+and no positions; `channel_account_routing` is empty, so the next routed signal
+is the live resolution test. With specs loaded, the mark poll can now publish
+the venue's unrealized P&L for an open MT5 position; the dashboard's headline
+P&L remains realized-only.
 
 ## Manual acceptance gates
 
