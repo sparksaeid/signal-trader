@@ -7,9 +7,12 @@ the card prefers it; these pin the two conversions.
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
-from src.api.routers.signals import _display_broker, _display_pair
+from src.api.routers.signals import _display_broker, _display_pair, _display_symbol
+from src.domain.enums import VenueKind
 
 pytestmark = pytest.mark.unit
 
@@ -27,3 +30,26 @@ def test_a_pair_keeps_its_quote_without_the_settle_suffix() -> None:
 def test_a_backslashless_symbol_is_left_alone() -> None:
     assert _display_broker("XAUUSD") == "XAUUSD"
     assert _display_pair(None) is None
+
+
+def _mt5_trade(symbol: str, exchange_symbol: str | None = None) -> SimpleNamespace:
+    return SimpleNamespace(
+        exchange_account_id=9,
+        symbol=symbol,
+        exchange_symbol=exchange_symbol,
+    )
+
+
+def test_a_resolved_broker_trade_keeps_the_broker_name() -> None:
+    signal = SimpleNamespace(symbol_canonical="XAU/USDT:USDT", symbol_raw="XAU")
+    raw = SimpleNamespace(channel_id=1)
+    trade = _mt5_trade("XAUUSD", "XAUUSD.")
+    assert _display_symbol(signal, raw, [trade], {9: VenueKind.MT5}, {}) == "XAUUSD"
+
+
+def test_a_denied_broker_trade_hides_the_settle_suffix() -> None:
+    """A denied trade never reached the venue, so it has no broker spelling."""
+    signal = SimpleNamespace(symbol_canonical="XAU/USDT:USDT", symbol_raw="XAU")
+    raw = SimpleNamespace(channel_id=1)
+    trade = _mt5_trade("XAU/USDT:USDT")
+    assert _display_symbol(signal, raw, [trade], {9: VenueKind.MT5}, {}) == "XAU/USDT"

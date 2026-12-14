@@ -6,6 +6,22 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.4.4] - 2026-12-14
+
+### Fixed
+
+- A newly connected hosted MT5 account now syncs the broker's **full** symbol
+  list. The worker filtered it against the canonical allow-list (`EURUSD`,
+  `XAUUSD`), which dropped every suffixed Aron name (`EURUSD.`, `WTIUSD.`) and
+  persisted an empty snapshot; every signal was then denied `unknown_symbol`.
+  The adapter also refuses an empty sync, retries a missing spec once, and maps
+  `USOIL` / `WTI` to the broker's `WTIUSD`.
+- Broker cards no longer render the internal `:USDT` suffix when a trade was
+  denied before it reached the venue; the denial sentence drops it too.
+- With the specs loaded, the mark poll can publish the venue's unrealized P&L
+  for open MT5 positions. The dashboard's headline P&L remains realized-only;
+  open P&L is the separate figure.
+
 ## [1.4.3] - 2026-12-12
 
 ### Fixed

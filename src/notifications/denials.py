@@ -172,10 +172,13 @@ def _unknown_symbol(d: Mapping[str, Any], lang: Language) -> str | None:
     symbol = d.get("symbol")
     if not symbol:
         return None
+    # A canonical ccxt pair carries the internal settle suffix (`:USDT`); the
+    # owner should read the pair, not the parser's storage detail.
+    display = str(symbol).split(":", 1)[0]
     return (
-        f"مقصد معامله، قرارداد آتی {symbol} را ندارد."
+        f"مقصد معامله، قرارداد آتی {display} را ندارد."
         if lang is Language.FA
-        else f"The venue lists no perpetual for {symbol}."
+        else f"The venue lists no perpetual for {display}."
     )
 
 
