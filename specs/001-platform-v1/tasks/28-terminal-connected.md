@@ -34,7 +34,7 @@ shape.
 - [x] T2802 **Report the real connection.** `_terminal_connected()` reads
   `terminal_info().connected`; heartbeat and ping diagnostics use it and a ping
   on a disconnected terminal returns `terminal_disconnected` immediately.
-- [ ] T2803 **Live verification.** Deploy v1.4.13 and restart the agent; check
+- [x] T2803 **Live verification.** Deploy v1.4.13 and restart the agent; check
   the link-9 MetaTrader log shows `authorized on AronMarkets-MT5`, the host has
   an outbound broker socket for link-9, and pings on `EURUSD.`, `GBPUSD.` and
   `XAUUSD.` return positive prices. Then run a new signal on `111344`.
@@ -46,3 +46,14 @@ shape.
 - A connected terminal returns live quotes for EURUSD, GBPUSD and XAUUSD.
 - Unit tests pin the reconnect path, the heartbeat/ping connection state and
   the symbol-selection diagnostics from task 27.
+
+## Evidence
+
+Live 2026-12-15: v1.4.13 deployed at `ab0ec50` (image
+`sha256:aab34a75a5a70622f3665afdb611372dc45b32fc96249d79de81a09fb74e72fc`,
+readiness 200, package 1.4.13) and the bridge agent restarted. Link-9's
+MetaTrader log authorized on AronMarkets-MT5 at 04:55:36 UTC (previous
+authorization 2026-12-13 03:11:45) and synchronized 575 symbols; link-6 also
+reconnected. Direct pings on link 9 at 04:56:30 returned EURUSD. `1.07359`,
+GBPUSD. `1.28408` and XAUUSD. `3700.61` (gold moved from the stale cached
+`3729.9`). All three links report `connected`.

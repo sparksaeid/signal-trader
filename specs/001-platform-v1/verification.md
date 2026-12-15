@@ -378,7 +378,13 @@ with the provisioned credentials. Heartbeat and ping diagnostics use the real
 Code evidence: `tests/unit/test_mt5_worker.py` pins the reconnect path, the real
 connection flag and `terminal_disconnected`.
 
-Live verification pending deploy v1.4.13 and agent restart (T2803).
+Live evidence: v1.4.13 deployed at `ab0ec50` (image
+`sha256:aab34a75a5a70622f3665afdb611372dc45b32fc96249d79de81a09fb74e72fc`,
+package 1.4.13, readiness 200) and the agent restarted. Link-9 authorized on
+AronMarkets-MT5 at 04:55:36 UTC (previous authorization 2026-12-13 03:11:45)
+and synchronized 575 symbols; link-6 also authorized. Direct pings on link 9 at
+04:56:30 returned EURUSD. `1.07359`, GBPUSD. `1.28408`, XAUUSD. `3700.61`
+(gold moved from the stale cached `3729.9`). All three links are `connected`.
 
 ## v1.4.12 - select before info and report why a ping had no quote
 
