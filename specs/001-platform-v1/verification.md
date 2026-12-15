@@ -360,6 +360,25 @@ readiness 200, package 1.4.11). Test signal 2628 (USDCAD short) produced trade
 165: status `denied`, `deny_reason=no_market_price`, `deny_details={"symbol":
 "USDCAD"}` -- one row, no retry.
 
+## v1.4.12 - select before info and report why a ping had no quote
+
+Owner report 2026-12-15: signals #177 (EURUSD long) and #178 (GBPUSD long) on
+live account `111344` were denied `no_market_price` at 07:38-07:39. The account
+snapshot has 575 broker symbols, so the refusal is a quote failure, not
+`unknown_symbol`.
+
+`bridge/worker.py::_symbol` now calls `symbol_select` before `symbol_info`, and
+`_tick` re-selects every ten attempts during the 15-second wait. A null ping
+returns a diagnostic `message` and `result` (`symbol_missing`, `symbol_disabled`,
+`not_selected`, or `no_quote`) plus visibility, trade mode and terminal
+connection; `Mt5Adapter._price` keeps the reason on `NoMarketPriceError`.
+
+Code evidence: `tests/unit/test_mt5_worker.py` pins selection-before-info, the
+live quote returned by ping, and each diagnostic reason;
+`tests/unit/test_mt5_pending.py` pins the adapter's reason retention.
+
+Live verification pending deploy v1.4.12 and bridge agent restart (T2704).
+
 ## Manual acceptance gates
 
 - [ ] A real Telegram account completes phone + code + optional 2FA, and only

@@ -232,7 +232,11 @@ class Mt5Adapter:
             raise ExchangeUnavailableError(f"MT5 price request failed: {result.get('message')}")
         value = result.get("price") or result.get("ask") or result.get("bid")
         if value is None:
-            raise NoMarketPriceError(f"the broker returned no live price for {symbol}")
+            reason = result.get("message")
+            raise NoMarketPriceError(
+                f"the broker returned no live price for {symbol}",
+                reason=str(reason) if reason else "no_quote",
+            )
         price = Decimal(str(value))
         if price <= 0:
             # A just-selected symbol answers (0, 0, 0) before its feed starts.

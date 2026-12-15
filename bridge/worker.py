@@ -195,16 +195,20 @@ def _as_dict(result: Any) -> dict:
 
 
 def _symbol(symbol: str) -> Any:
+    # Select before reading info. A symbol outside Market Watch can have no
+    # symbol_info until it is selected; checking info first returned None and
+    # skipped symbol_select entirely, so the feed never started. The live
+    # account 111344 streamed gold while EURUSD/GBPUSD/USDCAD/GBPNZD stayed
+    # silent. Select unconditionally too: visible in the broker list is not
+    # the same as subscribed to a feed.
+    mt5.symbol_select(symbol, True)
     info = mt5.symbol_info(symbol)
     if info is None:
         return None
-    # Select unconditionally: a symbol can be visible in the broker list but
-    # not subscribed to a feed, and its tick then stays (0, 0, 0). The 2026-12-14
-    # USDCAD/GBPNZD signals were refused with "the bridge did not return a
-    # price" because the first tick never arrived for a symbol not in Market
-    # Watch.
-    mt5.symbol_select(symbol, True)
-    return mt5.symbol_info(symbol) or info
+    if not getattr(info, "visible", True):
+        mt5.symbol_select(symbol, True)
+        info = mt5.symbol_info(symbol) or info
+    return info
 
 
 def _tick(symbol: str, *, attempts: int = 30, delay: float = 0.5) -> Any:
@@ -221,15 +225,46 @@ def _tick(symbol: str, *, attempts: int = 30, delay: float = 0.5) -> Any:
     Watch can take longer than five seconds to receive its first quote, and the
     bridge ping timeout is 30 seconds. The 2026-12-14 USDCAD/GBPNZD signals
     exhausted the old five-second wait and were reported as no price.
+
+    Re-select periodically during the wait: one ``symbol_select`` while the
+    terminal is still settling can be ignored, and a symbol that never entered
+    Market Watch then waits out the whole window without a chance to recover.
     """
     if _symbol(symbol) is None:
         return None
-    for _ in range(max(1, attempts)):
+    for attempt in range(max(1, attempts)):
         tick = mt5.symbol_info_tick(symbol)
         if tick is not None and (tick.bid > 0 or tick.ask > 0 or tick.last > 0):
             return tick
+        if attempt and attempt % 10 == 0:
+            mt5.symbol_select(symbol, True)
         time.sleep(delay)
     return None
+
+
+def _ping_diagnostic(symbol: str) -> dict[str, Any]:
+    """Why a ping produced no price, in terms the core can keep in a denial."""
+    info = mt5.symbol_info(symbol)
+    if info is None:
+        reason = "symbol_missing"
+    else:
+        try:
+            trade_mode = int(getattr(info, "trade_mode", 4))
+        except (TypeError, ValueError):
+            trade_mode = 4
+        if trade_mode in (0, 3):
+            reason = "symbol_disabled"
+        elif not bool(getattr(info, "visible", True)):
+            reason = "not_selected"
+        else:
+            reason = "no_quote"
+    return {
+        "symbol": symbol,
+        "reason": reason,
+        "visible": bool(getattr(info, "visible", False)) if info is not None else False,
+        "trade_mode": int(getattr(info, "trade_mode", 0) or 0) if info is not None else None,
+        "terminal_connected": mt5.terminal_info() is not None,
+    }
 
 
 def _order_send(request: dict) -> Any:
@@ -253,14 +288,27 @@ def execute(command: dict) -> dict:
     if kind == "ping":
         price = None
         tick_value = None
+        tried: list[str] = []
         for symbol in payload.get("symbols") or []:
-            tick = _tick(str(symbol))
+            name = str(symbol)
+            tried.append(name)
+            tick = _tick(name)
             if tick is not None:
                 price = str(tick.ask or tick.bid or tick.last)
-                info = mt5.symbol_info(str(symbol))
+                info = mt5.symbol_info(name)
                 if info is not None and info.trade_tick_value:
                     tick_value = str(info.trade_tick_value)
                 break
+        if price is None:
+            diagnostic = _ping_diagnostic(tried[-1]) if tried else None
+            return {
+                "status": "OK",
+                "price": price,
+                "tick_value": tick_value,
+                "retcode": None,
+                "message": diagnostic["reason"] if diagnostic else None,
+                "result": diagnostic,
+            }
         return {"status": "OK", "price": price, "tick_value": tick_value, "retcode": None}
 
     if kind == "sync_account":

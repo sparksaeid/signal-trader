@@ -183,3 +183,20 @@ async def test_a_zero_price_is_not_a_market_price() -> None:
 
     with pytest.raises(NoMarketPriceError, match="no positive price"):
         await adapter.mark_price("EUR/USD:USDT")
+
+
+@pytest.mark.asyncio
+async def test_a_null_price_keeps_the_worker_diagnostic_reason() -> None:
+    adapter = object.__new__(Mt5Adapter)
+    adapter._specs = {"EURUSD": _spec()}
+    adapter._settings = SimpleNamespace(mt5_command_timeout_seconds=30)
+
+    async def fake_command(kind: str, payload: dict, **_kwargs: object):
+        assert kind == "ping"
+        return "ok", {"price": None, "message": "symbol_missing", "result": {}}
+
+    adapter._command = fake_command  # type: ignore[method-assign]
+
+    with pytest.raises(NoMarketPriceError, match="no live price") as raised:
+        await adapter.mark_price("EUR/USD:USDT")
+    assert raised.value.context["reason"] == "symbol_missing"

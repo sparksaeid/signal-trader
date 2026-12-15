@@ -6,6 +6,20 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.4.12] - 2026-12-15
+
+### Fixed
+
+- The MT5 worker now selects a symbol **before** asking the terminal for its
+  `symbol_info`, and retries selection while waiting for the first tick. On the
+  live account `111344`, EURUSD and GBPUSD (like USDCAD/GBPNZD before them)
+  resolved from the broker list but returned `no_market_price`; a symbol outside
+  Market Watch could have no info yet, so the worker returned before selecting
+  it and never subscribed the feed.
+- A null ping now reports why there was no quote (`symbol_missing`,
+  `symbol_disabled`, `not_selected`, `no_quote`) with visibility, trade mode and
+  terminal connection, instead of an unexplained null price.
+
 ## [1.4.11] - 2026-12-14
 
 ### Fixed
