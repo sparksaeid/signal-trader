@@ -360,6 +360,26 @@ readiness 200, package 1.4.11). Test signal 2628 (USDCAD short) produced trade
 165: status `denied`, `deny_reason=no_market_price`, `deny_details={"symbol":
 "USDCAD"}` -- one row, no retry.
 
+## v1.4.13 - a cached account on a dead terminal is not connected
+
+v1.4.12 deployed at `591e247` on 2026-12-15 (VPS `/home/signal/app`, package
+1.4.12, readiness 200) and the bridge agent was restarted. Live diagnostics on
+link 9 showed `EURUSD.` and `GBPUSD.` with `visible=true`, `trade_mode=4`,
+`terminal_connected=true` (the old check) and `no_quote`; `XAUUSD.` returned the
+same `3729.9` seen the day before. The host had a broker socket only for link-4.
+The link-9 MetaTrader log had no authorization after 2026-12-13 03:11, proving
+the terminal was a cached account on a dead session.
+
+`bridge/worker.py::_initialize` now requires `terminal_info().connected` and a
+matching `account_info`; otherwise it shuts down the cached attach and logs in
+with the provisioned credentials. Heartbeat and ping diagnostics use the real
+`connected` flag, and a disconnected ping returns `terminal_disconnected`.
+
+Code evidence: `tests/unit/test_mt5_worker.py` pins the reconnect path, the real
+connection flag and `terminal_disconnected`.
+
+Live verification pending deploy v1.4.13 and agent restart (T2803).
+
 ## v1.4.12 - select before info and report why a ping had no quote
 
 Owner report 2026-12-15: signals #177 (EURUSD long) and #178 (GBPUSD long) on

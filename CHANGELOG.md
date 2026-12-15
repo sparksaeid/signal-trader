@@ -6,6 +6,21 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.4.13] - 2026-12-15
+
+### Fixed
+
+- The MT5 worker now requires `terminal_info().connected` and a matching
+  `account_info` before attaching to a running terminal. Account `111344` kept
+  a cached login/server after the agent restart while the terminal was not
+  authorized; the worker skipped the credential login, reported the link
+  connected and served a stale cached XAUUSD price while EURUSD/GBPUSD had no
+  ticks. It now falls through to the credential login and fails instead of
+  reporting a dead terminal as connected.
+- Heartbeats and ping diagnostics report the terminal's real `connected` state,
+  so a disconnected terminal marks the link degraded and a ping returns
+  `terminal_disconnected` instead of waiting for a quote.
+
 ## [1.4.12] - 2026-12-15
 
 ### Fixed

@@ -57,5 +57,11 @@ had previously shown the same answer for USDCAD/GBPNZD while streaming XAUUSD.
 ## Evidence
 
 Unit tests in `tests/unit/test_mt5_worker.py` and
-`tests/unit/test_mt5_pending.py`. Live evidence is recorded after deploy and
-agent restart in `specs/001-platform-v1/verification.md`.
+`tests/unit/test_mt5_pending.py`.
+
+Live follow-up 2026-12-15: v1.4.12 was deployed and the agent restarted. The
+ping on `EURUSD.`/`GBPUSD.` returned `visible=true`, `trade_mode=4` and
+`no_quote`; MetaTrader logs showed the terminal had not authorized since
+2026-12-13, so the actual blocker was the dead terminal session fixed in task 28
+(`28-terminal-connected.md`). T2704 stays open until the connected terminal
+returns positive quotes on a new signal.

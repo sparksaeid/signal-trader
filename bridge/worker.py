@@ -127,24 +127,29 @@ class Journal:
         }
 
 
+def _terminal_connected() -> bool:
+    info = mt5.terminal_info()
+    return bool(getattr(info, "connected", False)) if info is not None else False
+
+
 def _initialize(config: dict) -> None:
-    kwargs: dict[str, Any] = {
-        "login": int(config["login"]),
-        "password": config["password"],
-        "server": config["server"],
-        "portable": bool(config.get("portable", True)),
-        "timeout": 60_000,
-    }
     terminal = config.get("terminal")
     login = int(config["login"])
     server = config["server"]
 
     def matches() -> bool:
+        if not _terminal_connected():
+            return False
         info = mt5.account_info()
         return info is not None and info.login == login and info.server == server
 
     # First attach to a terminal the agent already started; a saved account
-    # there logs itself in. Only a fresh prefix needs the credentials.
+    # there logs itself in. Only a fresh prefix needs the credentials. The
+    # terminal can keep a cached account_info after a restart while its network
+    # session is dead (account 111344 did on 2026-12-15: login/server matched,
+    # connected was false, no ticks arrived and the worker still reported the
+    # link connected because terminal_info() was not None). Require a live
+    # connection and fall through to the credential login when it is absent.
     ok = mt5.initialize(terminal, portable=True, timeout=60_000) if terminal else mt5.initialize()
     if ok:
         deadline = time.time() + 45.0
@@ -230,7 +235,7 @@ def _tick(symbol: str, *, attempts: int = 30, delay: float = 0.5) -> Any:
     terminal is still settling can be ignored, and a symbol that never entered
     Market Watch then waits out the whole window without a chance to recover.
     """
-    if _symbol(symbol) is None:
+    if not _terminal_connected() or _symbol(symbol) is None:
         return None
     for attempt in range(max(1, attempts)):
         tick = mt5.symbol_info_tick(symbol)
@@ -244,8 +249,11 @@ def _tick(symbol: str, *, attempts: int = 30, delay: float = 0.5) -> Any:
 
 def _ping_diagnostic(symbol: str) -> dict[str, Any]:
     """Why a ping produced no price, in terms the core can keep in a denial."""
+    connected = _terminal_connected()
     info = mt5.symbol_info(symbol)
-    if info is None:
+    if not connected:
+        reason = "terminal_disconnected"
+    elif info is None:
         reason = "symbol_missing"
     else:
         try:
@@ -263,7 +271,7 @@ def _ping_diagnostic(symbol: str) -> dict[str, Any]:
         "reason": reason,
         "visible": bool(getattr(info, "visible", False)) if info is not None else False,
         "trade_mode": int(getattr(info, "trade_mode", 0) or 0) if info is not None else None,
-        "terminal_connected": mt5.terminal_info() is not None,
+        "terminal_connected": connected,
     }
 
 
@@ -627,7 +635,7 @@ def _heartbeat(client: Client, link_id: int) -> None:
     client.heartbeat(
         {
             "link_id": link_id,
-            "terminal_connected": mt5.terminal_info() is not None,
+            "terminal_connected": _terminal_connected(),
             "account": _account(mt5.account_info()),
             "positions": _positions(),
             "server_time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
