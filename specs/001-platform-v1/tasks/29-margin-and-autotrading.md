@@ -37,7 +37,7 @@ Owner reports 2026-12-22:
 - [x] T2903 **Enable AutoTrading for every prefix.** The agent rewrites
       `Config/common.ini` (`UTF-16`/`UTF-8`, preserving sections) to
       `[Experts] AllowDllImport=1 / Enabled=1` before starting the terminal.
-- [ ] T2904 **Live verification.** Deploy v1.4.14, restart the agent, confirm
+- [x] T2904 **Live verification.** Deploy v1.4.14, restart the agent, confirm
       link-9 starts with AutoTrading enabled, a non-USD symbol (GBPJPY/USDJPY)
       computes ~12.8/10 USD margin at 1:100 (not thousands), and the new margin
       row is visible in the Mini App. The owner still needs to set broker
@@ -51,3 +51,15 @@ Owner reports 2026-12-22:
 - A newly added or restarted MT5 account has AutoTrading enabled in
   `common.ini` before terminal startup.
 - Unit tests cover all three.
+
+## Evidence
+
+Live 2026-12-22: v1.4.14 deployed at `60530c8` (image
+`sha256:39df7129de314d4371cc88fda8ed5846e9131943c966b8941eea8ee8002351e0`,
+package 1.4.14, readiness 200) and the bridge agent restarted. Link-9 and
+link-6 `Config/common.ini` now hold `[Experts] AllowDllImport=1 Enabled=1`;
+link-9 authorized on AronMarkets-MT5 at 15:45:43 UTC and logged `trading has
+been enabled - hedging mode`; all links are connected. Deployed `notional`
+gives GBPJPY 0.01 notional `1279.87 USD` (margin `12.80` at 1:100) and USDJPY
+`1000.00 USD` (margin `10.00`). Account 111344 still reports broker leverage
+100 and balance 30.66; the new `maxMargin` row is in the 1.4.14 Mini App bundle.

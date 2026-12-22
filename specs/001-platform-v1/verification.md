@@ -380,7 +380,16 @@ writes `[Experts] Enabled=1` and `AllowDllImport=1` before starting a terminal.
 Code evidence: `tests/unit/test_symbol_spec.py` (GBPJPY tick-value notional),
 `tests/unit/test_bridge_agent.py` (AutoTrading enabled/updated in UTF-16
 common.ini), `tests/unit/test_templates.py` (all templates cover maxMargin).
-Live deploy verification tracked as T2904.
+
+Live 2026-12-22: v1.4.14 deployed at `60530c8` (image
+`sha256:39df7129de314d4371cc88fda8ed5846e9131943c966b8941eea8ee8002351e0`,
+package 1.4.14, readiness 200) and the agent restarted. Link-9 and link-6
+`common.ini` hold `[Experts] AllowDllImport=1 Enabled=1`; link-9 authorized at
+15:45:43 UTC and logged `trading has been enabled - hedging mode`; all links
+connected. Deployed notional: GBPJPY 0.01 = 1279.87 USD, margin 12.80 at 1:100;
+USDJPY = 1000.00 USD, margin 10.00. Account 111344 still reports leverage 100
+and balance 30.66; margin cap remains 50 until changed with the new maxMargin
+field.
 
 ## v1.4.13 - a cached account on a dead terminal is not connected
 
