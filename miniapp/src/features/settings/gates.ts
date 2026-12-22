@@ -161,6 +161,16 @@ export const GATES: readonly GateSpec[] = [
     group: 'advanced',
   },
   {
+    key: 'maxMargin',
+    field: 'max_margin_utilization_pct',
+    kind: 'number',
+    min: 1,
+    max: 100,
+    step: 5,
+    money: true,
+    group: 'advanced',
+  },
+  {
     key: 'maxLeverage',
     field: 'max_leverage',
     kind: 'number',

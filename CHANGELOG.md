@@ -6,6 +6,23 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.4.14] - 2026-12-22
+
+### Fixed
+
+- MT5 margin and notional now convert a non-USD quote through the broker's
+  `tick_value / tick_size`. GBPJPY 0.01 lot required 2,068.80 USD of margin
+  instead of about 12.80 at 1:100 because the yen price was treated as USD;
+  USDJPY, AUDNZD and other non-USD-quoted symbols were wrong by the quote rate.
+- The hidden 50% `max_margin_utilization_pct` is now editable on the gates
+  sheet ("Margin utilization cap") and accepted by the risk-profile patch
+  schema. Setting "hard risk ceiling" to 100% is a different setting; a $30.66
+  balance still allowed only $15.33 of margin under the seeded 50% cap.
+- The hosted agent writes `[Experts] Enabled=1` (AutoTrading) and
+  `AllowDllImport=1` into a cloned MT5 prefix's `common.ini` before starting
+  the terminal. The template lacked the section, so live account 111344
+  rejected orders with retcode 10027 "AutoTrading disabled by client".
+
 ## [1.4.13] - 2026-12-15
 
 ### Fixed

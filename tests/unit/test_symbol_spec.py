@@ -13,6 +13,8 @@ from decimal import Decimal
 
 import pytest
 
+from src.domain.enums import InstrumentKind
+from src.domain.money import notional as domain_notional
 from src.exchanges.errors import MinNotionalError, SymbolNotSupportedError
 from src.exchanges.models import RoundDir, SymbolSpec, quantize_to_step
 
@@ -180,6 +182,30 @@ def test_a_realistic_order_passes() -> None:
 def test_below_the_quantity_minimum_is_rejected() -> None:
     with pytest.raises(MinNotionalError, match="below the minimum"):
         BTC.validate(price=LAST, amount=D("0.00001"))
+
+
+def test_mt5_tick_value_converts_a_non_usd_quote_to_account_currency() -> None:
+    """A JPY-quoted broker symbol must not be valued as if its quote were USD.
+
+    The live GBPJPY ping reported tick_value 0.61865492047191 per 0.001 tick for
+    one lot. 0.01 lot at 206.88 is about 1,280 USD, not 206,880 USD; using the
+    raw quote price as USD required 2,068.80 USD of margin at 1:100.
+    """
+    spec = SymbolSpec(
+        symbol="GBPJPY",
+        exchange_symbol="GBPJPY.",
+        base="GBP",
+        quote="JPY",
+        settle="USD",
+        tick_size=D("0.001"),
+        step_size=D("0.01"),
+        contract_size=D("100000"),
+        tick_value=D("0.5"),
+        instrument_kind=InstrumentKind.FOREX,
+    )
+    expected = D("1000")  # 200 * 0.01 * (0.5 / 0.001)
+    assert spec.notional(D("200"), D("0.01")) == expected
+    assert domain_notional(spec, D("200"), D("0.01")) == expected
 
 
 def test_below_the_notional_minimum_is_rejected() -> None:

@@ -195,10 +195,22 @@ def round_amount(market: Market, amount: Decimal, direction: RoundDir = RoundDir
 
 
 def notional(market: Market, price: Decimal, amount: Decimal) -> Decimal:
-    """Quote-currency value, including the contract multiplier.
+    """Position value in the account currency, for sizing and margin.
 
-    ``contract_size`` is in here rather than at the call sites because forgetting
-    it is not a rounding error -- it is wrong by exactly that factor, which on
-    some venues is 10 or 100.
+    Crypto perps multiply quantity by the contract size directly. An MT5 symbol
+    quoted in another currency (GBPJPY, USDJPY, AUDNZD) is worth ``price`` in
+    that quote currency, not USD; treating it as USD overstated a GBPJPY
+    position by the USDJPY rate (0.01 lot required 2,068 USD of margin instead
+    of about 12.8 at 1:100). The broker's ``trade_tick_value`` is already in the
+    account currency, so ``tick_value / tick_size`` is the contract's USD value
+    per price unit.
     """
+    tick_value = market.tick_value
+    if (
+        market.instrument_kind is not InstrumentKind.CRYPTO_PERP
+        and tick_value is not None
+        and tick_value > ZERO
+        and market.tick_size > ZERO
+    ):
+        return price * amount * tick_value / market.tick_size
     return price * amount * market.contract_size

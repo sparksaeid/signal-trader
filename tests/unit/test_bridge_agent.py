@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import tempfile
+from pathlib import Path
+
 import pytest
 
 import bridge.agent as agent_module
-from bridge.agent import Agent
+from bridge.agent import Agent, ensure_autotrading_enabled
 
 pytestmark = pytest.mark.unit
 
@@ -67,3 +70,42 @@ def test_a_freed_slot_admits_the_refused_link(monkeypatch) -> None:
 
     assert set(agent.accounts) == {1, 2, 3}
     assert len(posts) == 1
+
+
+def test_a_prefixed_terminal_starts_with_autotrading_enabled() -> None:
+    """The template had no [Experts] section, so every new account rejected
+    orders with retcode 10027 AutoTrading disabled by client."""
+    with tempfile.TemporaryDirectory() as raw:
+        prefix = Path(raw)
+        config = prefix / "drive_c" / "Program Files" / "MetaTrader 5" / "Config"
+        config.mkdir(parents=True)
+        path = config / "common.ini"
+        path.write_bytes("[Common]\r\nLogin=111344\r\nServer=AronMarkets-MT5\r\n".encode("utf-16"))
+
+        ensure_autotrading_enabled(prefix)
+
+        text = path.read_bytes().decode("utf-16")
+        assert "[Experts]" in text
+        assert "Enabled=1" in text
+        assert "AllowDllImport=1" in text
+        assert "Login=111344" in text
+
+
+def test_an_existing_disabled_experts_section_is_enabled() -> None:
+    with tempfile.TemporaryDirectory() as raw:
+        prefix = Path(raw)
+        config = prefix / "drive_c" / "Program Files" / "MetaTrader 5" / "Config"
+        config.mkdir(parents=True)
+        path = config / "common.ini"
+        path.write_bytes(
+            "[Experts]\r\nAllowDllImport=1\r\nEnabled=0\r\n[Notification]\r\nTrade=1\r\n".encode(
+                "utf-16"
+            )
+        )
+
+        ensure_autotrading_enabled(prefix)
+
+        text = path.read_bytes().decode("utf-16")
+        assert "Enabled=1" in text
+        assert "Enabled=0" not in text
+        assert "Trade=1" in text

@@ -278,6 +278,10 @@ class RiskProfileUpdate(ApiRequest):
     risk_mode: RiskMode | None = None
     risk_value: Annotated[Amount, Field(gt=0)] | None = None
     max_risk_pct: Annotated[Amount, Field(gt=0, le=100)] | None = None
+    #: Share of free margin one position may consume. It was a seeded 50% with
+    #: no row on the gates screen or field in this schema, so an owner who set
+    #: "risk 100%" still saw "allowed 15.33" on a 30.66 balance.
+    max_margin_utilization_pct: Annotated[Amount, Field(gt=0, le=100)] | None = None
     on_insufficient_margin: OnInsufficientMargin | None = None
 
     leverage_mode: LeverageMode | None = None

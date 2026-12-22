@@ -360,6 +360,28 @@ readiness 200, package 1.4.11). Test signal 2628 (USDCAD short) produced trade
 165: status `denied`, `deny_reason=no_market_price`, `deny_details={"symbol":
 "USDCAD"}` -- one row, no retry.
 
+## v1.4.14 - margin cap, non-USD notional and AutoTrading
+
+Owner reports 2026-12-22: account `111344` showed "allowed 15.33" on a 30.66
+balance after the owner set 100%, and live orders failed with `AutoTrading
+disabled by client`.
+
+Live diagnosis: all profiles still had `max_margin_utilization_pct = 50`
+(hidden from the gates sheet and absent from the patch schema); the owner had
+set `max_risk_pct = 100`, a different field. Account 111344 still reported
+broker leverage `100`, so XAUUSD 0.01 needed 36.09 against 15.33 allowed.
+GBPJPY 0.01 was priced in yen as USD (2068.80 instead of ~12.80 at 1:100).
+`common.ini` in the template had no `[Experts] Enabled=1`, causing retcode
+10027 on orders 343-345 and earlier.
+
+Fixes: tick-value notional conversion; `maxMargin` gate + schema field; agent
+writes `[Experts] Enabled=1` and `AllowDllImport=1` before starting a terminal.
+
+Code evidence: `tests/unit/test_symbol_spec.py` (GBPJPY tick-value notional),
+`tests/unit/test_bridge_agent.py` (AutoTrading enabled/updated in UTF-16
+common.ini), `tests/unit/test_templates.py` (all templates cover maxMargin).
+Live deploy verification tracked as T2904.
+
 ## v1.4.13 - a cached account on a dead terminal is not connected
 
 v1.4.12 deployed at `591e247` on 2026-12-15 (VPS `/home/signal/app`, package

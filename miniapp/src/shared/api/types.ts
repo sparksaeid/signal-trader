@@ -467,6 +467,7 @@ export type RiskProfilePatch = Partial<
     | 'risk_mode'
     | 'risk_value'
     | 'max_risk_pct'
+    | 'max_margin_utilization_pct'
     | 'max_leverage'
     | 'leverage'
     | 'leverage_mode'

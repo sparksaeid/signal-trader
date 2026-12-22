@@ -105,6 +105,7 @@ CONSERVATIVE = RiskTemplate(
         "signal_expiration_minutes": 60,
         # Shrink rather than refuse: a trade sized down to what the margin
         # allows is the conservative answer, not skipping the signal.
+        "max_margin_utilization_pct": Decimal("50"),
         "on_insufficient_margin": OnInsufficientMargin.SHRINK,
         # A position whose stop never landed is the one thing this posture will
         # not hold.
@@ -149,6 +150,7 @@ AGGRESSIVE = RiskTemplate(
         "entry_mode": EntryMode.LADDER,
         "max_entries": 3,
         "signal_expiration_minutes": 60,
+        "max_margin_utilization_pct": Decimal("50"),
         "on_insufficient_margin": OnInsufficientMargin.SHRINK,
         "on_unprotected": OnUnprotected.CLOSE,
         "side_filter": SideFilter.BOTH,
@@ -187,6 +189,7 @@ FOREX_CONSERVATIVE = RiskTemplate(
         # A forex signal can stay valid through a session; an hour is a crypto
         # convention that would cancel most of them before the London open.
         "signal_expiration_minutes": 240,
+        "max_margin_utilization_pct": Decimal("50"),
         "on_insufficient_margin": OnInsufficientMargin.SHRINK,
         "on_unprotected": OnUnprotected.CLOSE,
         "side_filter": SideFilter.BOTH,
@@ -223,6 +226,7 @@ FOREX_ACTIVE = RiskTemplate(
         "entry_mode": EntryMode.FIRST_ONLY,
         "max_entries": 1,
         "signal_expiration_minutes": 240,
+        "max_margin_utilization_pct": Decimal("50"),
         "on_insufficient_margin": OnInsufficientMargin.SHRINK,
         "on_unprotected": OnUnprotected.CLOSE,
         "side_filter": SideFilter.BOTH,

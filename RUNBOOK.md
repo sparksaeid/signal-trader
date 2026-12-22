@@ -200,7 +200,10 @@ live quote as `no_market_price` instead of an exchange outage; `v1.4.12` selects
 an MT5 symbol before reading its info, retries selection during the first-quote
 wait, and reports why a ping had no price; `v1.4.13` requires a connected MT5
 terminal and matching account before attaching and reports the real terminal
-connection in heartbeats and pings.
+connection in heartbeats and pings; `v1.4.14` converts non-USD MT5 notionals
+through the broker tick value, exposes the margin-utilization cap on the gates
+sheet, and enables AutoTrading in every cloned prefix before the terminal
+starts.
 `trading_enabled` and `production_ready` stay false until the manual gates have
 evidence, regardless of the code version. On 2026-12-09 the owner explicitly
 overrode this: both are true, the runtime live gate is on and the tenant is

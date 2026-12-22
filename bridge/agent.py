@@ -68,6 +68,67 @@ def _drain(proc: subprocess.Popen[bytes], path: Path) -> None:
             log.flush()
 
 
+def ensure_autotrading_enabled(prefix: Path) -> None:
+    """Make sure a cloned MT5 prefix starts with AutoTrading enabled.
+
+    The broker terminal keeps the toolbar AutoTrading switch in
+    ``Config/common.ini`` under ``[Experts] Enabled=1``. The template prefix
+    did not have that section, so every new account opened with AutoTrading
+    disabled and every order was rejected with retcode 10027 ("AutoTrading
+    disabled by client"). The terminal only reads this file at startup, so fix
+    it before starting the terminal.
+    """
+    path = (
+        prefix
+        / "drive_c"
+        / "Program Files"
+        / "MetaTrader 5"
+        / "Config"
+        / "common.ini"
+    )
+    if not path.is_file():
+        return
+    raw = path.read_bytes()
+    encoding = "utf-16" if raw.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig"
+    text = raw.decode(encoding)
+    newline = "\r\n" if "\r\n" in text else "\n"
+    lines = text.splitlines()
+    start: int | None = None
+    end = len(lines)
+    for index, line in enumerate(lines):
+        stripped = line.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            if start is not None:
+                end = index
+                break
+            if stripped.lower() == "[experts]":
+                start = index
+    if start is None:
+        lines.extend(["[Experts]", "AllowDllImport=1", "Enabled=1"])
+    else:
+        enabled_at: int | None = None
+        allow_at: int | None = None
+        for index in range(start + 1, end):
+            lowered = lines[index].strip().lower()
+            if lowered.startswith("enabled="):
+                enabled_at = index
+            elif lowered.startswith("allowdllimport="):
+                allow_at = index
+        if enabled_at is None:
+            lines.insert(start + 1, "Enabled=1")
+        elif lines[enabled_at].strip() != "Enabled=1":
+            lines[enabled_at] = "Enabled=1"
+        if allow_at is None:
+            insert_at = start + 1
+            if insert_at < len(lines) and lines[insert_at].strip().lower().startswith(
+                "enabled="
+            ):
+                insert_at += 1
+            lines.insert(insert_at, "AllowDllImport=1")
+    updated = newline.join(lines) + newline
+    path.write_bytes(updated.encode(encoding))
+
+
 @dataclass
 class Account:
     link_id: int
@@ -238,6 +299,7 @@ class Agent:
         # worker then attaches without touching the credentials. If the
         # prefix has no saved account, the worker falls back to a login.
         if account.terminal is None:
+            ensure_autotrading_enabled(prefix)
             self.start_terminal(account, prefix)
             time.sleep(12)
         if account.worker is None or account.worker.poll() is not None:

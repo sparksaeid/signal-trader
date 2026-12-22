@@ -1335,7 +1335,7 @@ wheels = [
 
 [[package]]
 name = "signal-trader"
-version = "1.4.13"
+version = "1.4.14"
 source = { editable = "." }
 dependencies = [
     { name = "aiogram" },

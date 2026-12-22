@@ -99,7 +99,20 @@ class SymbolSpec:
     # -- sizing ------------------------------------------------------------
 
     def notional(self, price: Decimal, amount: Decimal) -> Decimal:
-        """Quote-currency value of ``amount`` at ``price``."""
+        """Position value in the account currency at ``price``.
+
+        For a non-crypto symbol with a broker tick value, converting through
+        ``tick_value / tick_size`` turns a quote-currency price (JPY, NZD, CAD)
+        into the account currency. Without the conversion a GBPJPY position was
+        valued in yen as if it were USD.
+        """
+        if (
+            self.instrument_kind is not InstrumentKind.CRYPTO_PERP
+            and self.tick_value is not None
+            and self.tick_value > ZERO
+            and self.tick_size > ZERO
+        ):
+            return price * amount * self.tick_value / self.tick_size
         return price * amount * self.contract_size
 
     def min_tradable_amount(self, price: Decimal) -> Decimal:

@@ -665,6 +665,11 @@
         "value": "{{n}}%",
         "hint": "Only used by the fixed-quantity and fixed-margin modes: a trade whose loss at the stop would exceed this share of the balance is refused. In percent mode it follows the risk per trade, so it is hidden."
       },
+      "maxMargin": {
+        "label": "Margin utilization cap",
+        "value": "{{n}}%",
+        "hint": "The most free margin one trade may consume. At 50%, a 30 USD balance allows only 15 USD of margin per trade; set 100% to use the whole balance."
+      },
       "expiry": {
         "label": "Entry order expiry",
         "hint": "An entry order (limit or breakout) that has not filled in this time is cancelled and no position opens. Market entries fill at once and have no expiry.",
