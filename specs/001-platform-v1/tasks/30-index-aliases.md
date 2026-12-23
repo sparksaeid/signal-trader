@@ -18,8 +18,13 @@ errored; is this a bug or a correct refusal?
       US500/SPX500/SPX -> SPXUSD.
 - [ ] T3002 Consider a pre-send pending-order distance check against
       `trade_stops_level`, returning a clear refusal instead of broker 10015.
-- [ ] T3003 Live: deploy v1.4.15 and verify a NAS100/NASDAQ signal resolves
+- [x] T3003 Live: deploy v1.4.15 and verify a NAS100/NASDAQ signal resolves
       NDXUSD. on link 9.
+
+Live 2026-12-23: v1.4.15 deployed at `d972957` (image
+`sha256:83adf70078c4903d72aee0cd027e10aa333146cb5f3a543bffd8cc09f58431fe`,
+package 1.4.15, readiness 200). Deployed resolver maps NAS100/NASDAQ to NDXUSD
+and a direct ping on link 9 `NDXUSD.` returned `27418.4`.
 
 ## Evidence
 

@@ -374,7 +374,10 @@ Recent trades on `111344`:
 - 352 BTCUSD short: past_stop is correct (stop 4692 below market 45260.08).
 
 Code evidence: `tests/unit/test_mt5_symbols.py` pins index aliases.
-Live verification pending deploy v1.4.15.
+Live 2026-12-23: v1.4.15 deployed at `d972957` (image
+`sha256:83adf70078c4903d72aee0cd027e10aa333146cb5f3a543bffd8cc09f58431fe`,
+package 1.4.15, readiness 200); resolver maps NAS100/NASDAQ to NDXUSD and a
+direct ping on link 9 `NDXUSD.` returned `27418.4`.
 
 ## v1.4.14 - margin cap, non-USD notional and AutoTrading
 
