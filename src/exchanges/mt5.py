@@ -817,6 +817,16 @@ _SYMBOL_ALIASES: dict[str, tuple[str, ...]] = {
     "WTI": ("WTIUSD", "USOIL", "XTIUSD", "CRUDOIL"),
     "UKOIL": ("BRENTUSD", "UKOIL", "XBRUSD"),
     "BRENT": ("BRENTUSD", "UKOIL", "XBRUSD"),
+    # Aron lists the Nasdaq 100 as NDXUSD. and the S&P 500 as SPXUSD.; signal
+    # channels spell them NAS100 / NASDAQ / USTEC and US500 / SPX500 / SPX.
+    "NAS100": ("NDXUSD",),
+    "NASDAQ": ("NDXUSD",),
+    "USTEC": ("NDXUSD",),
+    "NDX100": ("NDXUSD",),
+    "US100": ("NDXUSD",),
+    "US500": ("SPXUSD",),
+    "SPX500": ("SPXUSD",),
+    "SPX": ("SPXUSD",),
 }
 
 

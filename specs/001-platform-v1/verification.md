@@ -360,6 +360,22 @@ readiness 200, package 1.4.11). Test signal 2628 (USDCAD short) produced trade
 165: status `denied`, `deny_reason=no_market_price`, `deny_details={"symbol":
 "USDCAD"}` -- one row, no retry.
 
+## v1.4.15 - index aliases and triage of live errors
+
+Recent trades on `111344`:
+- 348-350 NAS100/NASDAQ: missing alias though link-9 lists active `NDXUSD.`.
+  Fixed: NAS100/NASDAQ/USTEC/NDX100/US100 -> NDXUSD; US500/SPX500/SPX ->
+  SPXUSD.
+- 356-357 EURUSD/GBPUSD buy limits: broker 10015 Invalid price is correct —
+  limits were 2 points from market while stops_level is 5/10 points. A pre-send
+  distance check is tracked as T3002.
+- 351/353/354/355 XAUUSD: insufficient_margin is correct (balance 30.66 at
+  1:100; 0.01 lot needs ~36.0; allowed 30.66 at 100% cap).
+- 352 BTCUSD short: past_stop is correct (stop 4692 below market 45260.08).
+
+Code evidence: `tests/unit/test_mt5_symbols.py` pins index aliases.
+Live verification pending deploy v1.4.15.
+
 ## v1.4.14 - margin cap, non-USD notional and AutoTrading
 
 Owner reports 2026-12-22: account `111344` showed "allowed 15.33" on a 30.66

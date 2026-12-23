@@ -108,6 +108,15 @@ def test_oil_signals_find_the_brokers_wti_name() -> None:
     assert "WTIUSD" in _symbol_candidates("USOIL/USDT:USDT")
 
 
+def test_index_signals_find_the_brokers_ndx_and_spx_names() -> None:
+    """Aron lists NDXUSD. and SPXUSD., while signals say NAS100/NASDAQ/US500."""
+    specs = {"NDXUSD": _spec("NDXUSD"), "SPXUSD": _spec("SPXUSD")}
+    assert _resolve_symbol(specs, "NAS100/USDT:USDT") == "NDXUSD"
+    assert _resolve_symbol(specs, "NASDAQ/USDT:USDT") == "NDXUSD"
+    assert _resolve_symbol(specs, "US500/USDT:USDT") == "SPXUSD"
+    assert "NDXUSD" in _symbol_candidates("NAS100/USDT:USDT")
+
+
 def test_a_zero_tick_value_falls_back_for_a_usd_quote() -> None:
     """The live terminal reported XAUUSD tick_value 0; sizing then died as
     invalid_stop although the stop was on the right side. For a USD quote the

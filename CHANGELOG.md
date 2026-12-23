@@ -6,6 +6,15 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.4.15] - 2026-12-23
+
+### Fixed
+
+- MT5 symbol aliases now map Nasdaq 100 signals (`NAS100`, `NASDAQ`, `USTEC`,
+  `NDX100`, `US100`) to Aron's `NDXUSD.` and S&P 500 signals (`US500`,
+  `SPX500`, `SPX`) to `SPXUSD.`. Signals 348-350 were denied `unknown_symbol`
+  on live account 111344 although the account lists active `NDXUSD.`.
+
 ## [1.4.14] - 2026-12-22
 
 ### Fixed

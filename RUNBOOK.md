@@ -203,7 +203,8 @@ terminal and matching account before attaching and reports the real terminal
 connection in heartbeats and pings; `v1.4.14` converts non-USD MT5 notionals
 through the broker tick value, exposes the margin-utilization cap on the gates
 sheet, and enables AutoTrading in every cloned prefix before the terminal
-starts.
+starts; `v1.4.15` maps Nasdaq 100 and S&P 500 signal names to the broker's
+`NDXUSD.` / `SPXUSD.` symbols.
 `trading_enabled` and `production_ready` stay false until the manual gates have
 evidence, regardless of the code version. On 2026-12-09 the owner explicitly
 overrode this: both are true, the runtime live gate is on and the tenant is
