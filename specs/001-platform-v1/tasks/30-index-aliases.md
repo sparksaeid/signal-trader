@@ -19,7 +19,10 @@ errored; is this a bug or a correct refusal?
 - [x] T3002 Near-market pending entries: `SymbolSpec.min_stop_distance` now
       carries `trade_stops_level * point`; `shape_entry` sends an entry inside
       that distance as a MARKET order instead of letting MT5 reject it with
-      10015 Invalid price (v1.4.16).
+      10015 Invalid price (v1.4.16). Live 2026-12-23: deployed at `6bb44e6`
+      (image `sha256:e6f0f430958666794ab7ab30af6579d9b5167ceea01a931e6b5c58865426edc1`,
+      readiness 200); deployed shape_entry maps EURUSD 1.06900 against 1.06902
+      with 5-point minimum to market.
 - [x] T3003 Live: deploy v1.4.15 and verify a NAS100/NASDAQ signal resolves
       NDXUSD. on link 9.
 

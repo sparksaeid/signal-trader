@@ -374,7 +374,11 @@ shaping before order intent rows are committed.
 
 Code evidence: `tests/unit/test_entries.py` (limit near market -> market,
 breakout near market -> market, exactly at distance stays limit);
-`tests/unit/test_mt5_symbols.py` (stops_level parsing). Live deploy pending.
+`tests/unit/test_mt5_symbols.py` (stops_level parsing).
+Live 2026-12-23: v1.4.16 deployed at `6bb44e6` (image
+`sha256:e6f0f430958666794ab7ab30af6579d9b5167ceea01a931e6b5c58865426edc1`,
+package 1.4.16, readiness 200); deployed shape_entry maps EURUSD 1.06900 vs
+1.06902 with 0.00005 min distance to `market`.
 
 ## v1.4.15 - index aliases and triage of live errors
 
