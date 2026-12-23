@@ -97,6 +97,40 @@ class TestPreference:
         assert found.market_on_expiry is True
 
 
+class TestVenueMinimumDistance:
+    def test_a_limit_too_close_to_market_is_sent_at_market(self) -> None:
+        """EURUSD limit 1.06900 against 1.06902 with a 5-point broker minimum
+        was rejected 10015 Invalid price; it is effectively at-market."""
+        found = shape_entry(
+            side=Side.LONG,
+            entry_price=Decimal("1.06900"),
+            mark_price=Decimal("1.06902"),
+            min_stop_distance=Decimal("0.00005"),
+        )
+        assert found.order_type is OrderType.MARKET
+        assert found.price is None
+        assert "minimum distance" in found.reason
+
+    def test_a_breakout_too_close_to_market_is_also_sent_at_market(self) -> None:
+        found = shape_entry(
+            side=Side.LONG,
+            entry_price=Decimal("100.02"),
+            mark_price=Decimal("100.00"),
+            min_stop_distance=Decimal("0.05"),
+        )
+        assert found.order_type is OrderType.MARKET
+        assert found.trigger_price is None
+
+    def test_a_limit_at_the_minimum_distance_stays_a_limit(self) -> None:
+        found = shape_entry(
+            side=Side.LONG,
+            entry_price=Decimal("100.00"),
+            mark_price=Decimal("100.05"),
+            min_stop_distance=Decimal("0.05"),
+        )
+        assert found.order_type is OrderType.LIMIT
+
+
 class TestRefusals:
     @pytest.mark.parametrize(("entry", "mark"), [("0", "100"), ("-1", "100"), ("100", "0")])
     def test_a_non_positive_price_is_refused(self, entry: str, mark: str) -> None:

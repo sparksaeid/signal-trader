@@ -6,6 +6,17 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.4.16] - 2026-12-23
+
+### Fixed
+
+- An entry within the broker's `trade_stops_level` distance of the market is
+  now shaped as a **market** order instead of a limit/stop that MT5 rejects
+  with 10015 Invalid price. The live EURUSD/GBPUSD limits were 2 points from
+  market against 5/10-point broker minimums. `SymbolSpec.min_stop_distance`
+  carries `stops_level * point` from the synced snapshot and `shape_entry`
+  converts near-market entries to market.
+
 ## [1.4.15] - 2026-12-23
 
 ### Fixed

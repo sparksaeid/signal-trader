@@ -117,6 +117,27 @@ def test_index_signals_find_the_brokers_ndx_and_spx_names() -> None:
     assert "NDXUSD" in _symbol_candidates("NAS100/USDT:USDT")
 
 
+def test_the_broker_stops_level_becomes_a_minimum_entry_distance() -> None:
+    from src.exchanges.mt5 import _spec_from_ea
+
+    spec = _spec_from_ea(
+        {
+            "symbol": "GBPUSD.",
+            "point": "0.00001",
+            "tick_size": "0.00001",
+            "digits": 5,
+            "contract_size": "100000",
+            "tick_value": "1",
+            "volume_step": "0.01",
+            "volume_min": "0.01",
+            "stops_level": 10,
+        },
+        "GBPUSD.",
+        "USD",
+    )
+    assert spec.min_stop_distance == Decimal("0.0001")
+
+
 def test_a_zero_tick_value_falls_back_for_a_usd_quote() -> None:
     """The live terminal reported XAUUSD tick_value 0; sizing then died as
     invalid_stop although the stop was on the right side. For a USD quote the

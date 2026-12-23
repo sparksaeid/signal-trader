@@ -72,6 +72,11 @@ class SymbolSpec:
     instrument_kind: InstrumentKind = InstrumentKind.CRYPTO_PERP
     #: MT5's own pip size, for display and for a broker's stop-level check.
     pip_size: Decimal | None = None
+    #: Minimum distance from the market for a pending entry, in price units
+    #: (broker stops_level * point). MT5 rejects a limit/stop closer with 10015
+    #: Invalid price; the entry shaper uses this to send a near-market entry as
+    #: a market order instead.
+    min_stop_distance: Decimal = ZERO
 
     min_qty: Decimal | None = None
     max_qty: Decimal | None = None

@@ -75,12 +75,20 @@ def shape_entry(
     entry_price: Decimal,
     mark_price: Decimal,
     preference: EntryOrderType = EntryOrderType.LIMIT,
+    min_stop_distance: Decimal = ZERO,
 ) -> EntryShape:
     """Decide the order type for one entry leg.
 
     ``preference`` is the risk profile's ``order_type``. ``MARKET`` overrides
     everything -- an owner who asked to be filled now has asked to be filled
     now, and the price comparison is not a veto over that.
+
+    ``min_stop_distance`` is the venue's minimum distance from market for a
+    pending order. A broker rejects a limit/stop closer than that with 10015
+    Invalid price (EURUSD/GBPUSD live entries were 2 points out against 5/10).
+    A near-market entry is therefore sent at market instead: the signal asked
+    for a price essentially at the current market, and a pending order cannot
+    represent it.
     """
     if entry_price <= ZERO:
         raise ValueError(f"entry price must be positive, got {entry_price}")
@@ -91,6 +99,15 @@ def shape_entry(
         return EntryShape(order_type=OrderType.MARKET, reason="profile asks for market entries")
 
     market_on_expiry = preference is EntryOrderType.LIMIT_THEN_MARKET
+    if min_stop_distance > ZERO and abs(entry_price - mark_price) < min_stop_distance:
+        return EntryShape(
+            order_type=OrderType.MARKET,
+            reason=(
+                f"entry {entry_price} is within the venue's {min_stop_distance} minimum "
+                f"distance from market {mark_price}; sent at market instead of a pending order"
+            ),
+            market_on_expiry=market_on_expiry,
+        )
     breakout = entry_price > mark_price if side is Side.LONG else entry_price < mark_price
 
     if breakout:

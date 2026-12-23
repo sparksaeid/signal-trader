@@ -909,6 +909,7 @@ class Executor:
                 entry_price=leg.price,
                 mark_price=inputs.mark_price,
                 preference=preference,
+                min_stop_distance=inputs.spec.min_stop_distance,
             )
             for leg in plan.sizing.legs
         )

@@ -975,6 +975,11 @@ def _spec_from_ea(raw: dict[str, Any], name: str, settle: str) -> SymbolSpec:
         trade_mode = 4
     # 0 disabled, 3 close-only: this account cannot open a new position.
     is_active = trade_mode not in (0, 3)
+    try:
+        stops = int(raw.get("stops_level") or 0)
+    except (TypeError, ValueError):
+        stops = 0
+    point = _dec_or_none(raw.get("point")) or tick
     return SymbolSpec(
         symbol=name,
         exchange_symbol=str(raw.get("symbol") or name),
@@ -987,6 +992,7 @@ def _spec_from_ea(raw: dict[str, Any], name: str, settle: str) -> SymbolSpec:
         tick_value=tick_value,
         instrument_kind=instrument,
         pip_size=pip,
+        min_stop_distance=point * max(0, stops),
         min_qty=_dec_or_none(raw.get("volume_min")) or Decimal("0.01"),
         max_qty=_dec_or_none(raw.get("volume_max")),
         max_leverage=None,

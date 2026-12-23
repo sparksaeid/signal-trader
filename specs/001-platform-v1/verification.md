@@ -360,6 +360,22 @@ readiness 200, package 1.4.11). Test signal 2628 (USDCAD short) produced trade
 165: status `denied`, `deny_reason=no_market_price`, `deny_details={"symbol":
 "USDCAD"}` -- one row, no retry.
 
+## v1.4.16 - near-market entries are sent at market
+
+Owner direction 2026-12-23: when a pending entry is too close to market for
+the broker, send it as a market order instead of a limit that MT5 rejects.
+
+`SymbolSpec.min_stop_distance` carries `stops_level * point` from the synced
+MT5 snapshot (EURUSD 5 points, GBPUSD 10 points). `shape_entry` returns
+`OrderType.MARKET` when `abs(entry - mark) < min_stop_distance`, including
+breakout entries inside the distance; entries at or beyond the distance keep
+their LIMIT/STOP_MARKET shape. The executor passes the spec distance into
+shaping before order intent rows are committed.
+
+Code evidence: `tests/unit/test_entries.py` (limit near market -> market,
+breakout near market -> market, exactly at distance stays limit);
+`tests/unit/test_mt5_symbols.py` (stops_level parsing). Live deploy pending.
+
 ## v1.4.15 - index aliases and triage of live errors
 
 Recent trades on `111344`:

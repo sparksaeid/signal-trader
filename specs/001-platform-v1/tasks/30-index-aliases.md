@@ -16,8 +16,10 @@ errored; is this a bug or a correct refusal?
 
 - [x] T3001 Map index aliases: NAS100/NASDAQ/USTEC/NDX100/US100 -> NDXUSD;
       US500/SPX500/SPX -> SPXUSD.
-- [ ] T3002 Consider a pre-send pending-order distance check against
-      `trade_stops_level`, returning a clear refusal instead of broker 10015.
+- [x] T3002 Near-market pending entries: `SymbolSpec.min_stop_distance` now
+      carries `trade_stops_level * point`; `shape_entry` sends an entry inside
+      that distance as a MARKET order instead of letting MT5 reject it with
+      10015 Invalid price (v1.4.16).
 - [x] T3003 Live: deploy v1.4.15 and verify a NAS100/NASDAQ signal resolves
       NDXUSD. on link 9.
 
